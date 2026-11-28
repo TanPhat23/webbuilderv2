@@ -21,7 +21,7 @@ import { useCollaborationOptional } from "@/features/collaboration/context/Colla
 import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import { readStoredPreamble, savePreamble } from "@/features/editor/lib/code/customCode";
-import { readPageCodePreamble, sameCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import { nextSaveFailureStreak, readPageCodePreamble, SAVE_FAILED_TOAST_ID, sameCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
 import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
 import { elementService } from "@/features/elements/services/element.service";
 import { getProjectById, getProjectPages, updateProject } from "@/features/projects/api/project.api";
@@ -57,6 +57,7 @@ export function AgentHost(): null {
   const { createComponent } = useComponentActions();
   const componentAction = useRef(createComponent);
   componentAction.current = createComponent;
+  const saveFailing = useRef(false);
 
   const canEdit = !editor.isReadOnly && !editor.isLocked && editingMode !== "code" && !!permissions?.canEditElements;
   const ready = !editor.isLoading && (collab ? collab.isSynced : true);
@@ -355,15 +356,27 @@ export function AgentHost(): null {
       },
       getPreamble: () => readStoredPreamble(pageOf()),
       setPreamble: (next) => savePreamble(pageOf(), next),
+      getPersistedCode: (pageId) => {
+        const { projectId } = live.current;
+        if (!projectId) return undefined;
+        return readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId);
+      },
       persistCodeRuntime: (pageId, codePreamble) => {
         const { projectId } = live.current;
         if (!projectId) return;
         const pages = queryClient.getQueryData<Page[]>(projectKeys.pages(projectId));
         if (sameCodePreamble(readPageCodePreamble(pages, pageId), codePreamble)) return;
-        savePageCodePreamble(queryClient, projectId, pageId, codePreamble).catch((err: unknown) => {
-          console.error("Failed to save the page code", err);
-          toast.error("Couldn't save the page code from your CLI.");
-        });
+        savePageCodePreamble(queryClient, projectId, pageId, codePreamble).then(
+          () => {
+            saveFailing.current = nextSaveFailureStreak(saveFailing.current, "saved").failing;
+          },
+          (err: unknown) => {
+            console.error("Failed to save the page code", err);
+            const streak = nextSaveFailureStreak(saveFailing.current, "failed");
+            saveFailing.current = streak.failing;
+            if (streak.notify) toast.error("Couldn't save the page code from your CLI.", { id: SAVE_FAILED_TOAST_ID });
+          },
+        );
       },
       notifyChanged: (summary) => {
         useAgentActivity.getState().mark(false);

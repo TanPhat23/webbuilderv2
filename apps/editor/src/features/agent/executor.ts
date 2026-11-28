@@ -16,8 +16,7 @@ import {
   parseCode,
 } from "@/features/editor/lib/code/parseCode";
 import type { Preamble } from "@/features/editor/lib/code/customCode";
-import { compilePageRuntime } from "@/features/editor/lib/code/compileRuntime";
-import { toPersistedCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import { buildPersistOnCompileFailure, toPersistedCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 import { generateThemeFile, parseThemeFile } from "@/features/editor/lib/workspace/themeFile";
 import {
@@ -115,6 +114,8 @@ export interface AgentHost {
   setPreamble(next: Preamble): void;
   /** Saves the page's compiled code to the server so Preview and the live site run it; null clears it. */
   persistCodeRuntime?(pageId: string, codePreamble: PersistedCodePreamble | null): void;
+  /** The page's stored code, so code that cannot run keeps the last compiled version; undefined when not known. */
+  getPersistedCode?(pageId: string): PersistedCodePreamble | null | undefined;
   /** After a successful write: for the toast and the status badge. */
   notifyChanged(summary: string): void;
 }
@@ -425,8 +426,16 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       host.replaceTree(finalElements);
       host.notifyChanged("code updated");
     }
+    // Babel loads on first use, so it stays out of the editor's initial chunk.
+    const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
     const runtime = compilePageRuntime(parsed.preamble, finalElements);
-    if (runtime.ok) host.persistCodeRuntime?.(pageId, toPersistedCodePreamble(parsed.preamble, runtime.compiledJs));
+    // Code that cannot run still saves its source, with the last compiled code that worked, as the code view does.
+    host.persistCodeRuntime?.(
+      pageId,
+      runtime.ok
+        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs)
+        : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
+    );
     return {
       ok: true,
       createdComponents: parsed.extractedComponents.map((c) => c.name),

@@ -40,6 +40,7 @@ import {
   readPageCodePreamble,
   resolveInitialPreamble,
   runtimeCompileDiagnostic,
+  SAVE_FAILED_TOAST_ID,
   sameCodePreamble,
   toPersistedCodePreamble,
   type PreambleSync,
@@ -65,7 +66,6 @@ function useDebouncedValue<T>(value: T, delay = 50) {
 /** How long typing pauses before the code is applied to the design. */
 const APPLY_DELAY_MS = 500;
 const MARKER_OWNER = "webbuilder-code";
-const SAVE_FAILED_TOAST_ID = "page-code-save-failed";
 
 export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const monaco = useMonaco();

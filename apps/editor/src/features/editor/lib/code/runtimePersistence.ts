@@ -69,6 +69,9 @@ export function adoptServerPreamble(
   return isEqual(next, current) ? null : next;
 }
 
+/** The sonner id shared by the code view and the CLI agent, so a failed save shows one toast. */
+export const SAVE_FAILED_TOAST_ID = "page-code-save-failed";
+
 /** Tracks a run of failed saves so the user is told once, not on every apply. */
 export function nextSaveFailureStreak(
   failing: boolean,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createExecutor, type AgentHost } from "../apps/editor/src/features/agent/executor";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 
 const PAGE = "page_1";
 const el = (id: string, type: string, extra: Record<string, unknown> = {}) =>
@@ -775,8 +776,11 @@ test("write_file new page fails with editor_locked or whyNotEditable and does no
 });
 
 test("set_code saves the compiled page code so it runs live, and reports code that cannot run", async () => {
-  const saved: { pageId: string; codePreamble: unknown }[] = [];
-  const { h } = host({ persistCodeRuntime: (pageId, codePreamble) => saved.push({ pageId, codePreamble }) });
+  const saved: { pageId: string; codePreamble: PersistedCodePreamble | null }[] = [];
+  const { h } = host({
+    persistCodeRuntime: (pageId, codePreamble) => saved.push({ pageId, codePreamble }),
+    getPersistedCode: () => saved.at(-1)?.codePreamble,
+  });
   const code = [
     'import { useState } from "react";',
     "",
@@ -794,15 +798,20 @@ test("set_code saves the compiled page code so it runs live, and reports code th
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(saved.length, 1);
   assert.equal(saved[0].pageId, PAGE);
-  const persisted = saved[0].codePreamble as { version: number; body: string; compiledJs?: string };
-  assert.equal(persisted.version, 1);
-  assert.equal(persisted.body, "const [count, setCount] = useState(0);");
-  assert.match(persisted.compiledJs ?? "", /useCompiledPageBindings/);
+  const persisted = saved[0].codePreamble;
+  assert.equal(persisted?.version, 1);
+  assert.equal(persisted?.body, "const [count, setCount] = useState(0);");
+  assert.match(persisted?.compiledJs ?? "", /useCompiledPageBindings/);
   assert.equal(JSON.stringify(out).includes("runtimeWarning"), false);
 
   const broken = code.replace('import { useState } from "react";', 'import { useState } from "react";\nimport fs from "fs";');
   const warned = await createExecutor(h)(req("set_code", { code: broken }));
   assert.equal(warned.ok, true, JSON.stringify(warned));
   assert.match(JSON.stringify(warned), /The code was applied but cannot run live: imports \(line 2\)/);
-  assert.equal(saved.length, 1, "code that cannot run is not saved");
+  assert.equal(saved.length, 2, "code that cannot run still saves its source");
+  const kept = saved[1].codePreamble;
+  assert.equal(saved[1].pageId, PAGE);
+  assert.match(kept?.imports ?? "", /from "fs"/);
+  assert.equal(kept?.body, "const [count, setCount] = useState(0);");
+  assert.equal(kept?.compiledJs, persisted?.compiledJs, "the last compiled code that worked is kept");
 });
