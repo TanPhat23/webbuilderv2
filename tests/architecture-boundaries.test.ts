@@ -625,3 +625,30 @@ test("boundary rule 11: the Editor never imports the live code runtime or SitePa
     `apps/editor must not import the live code runtime or SitePageView; page code may only execute on the sites origin:\n${importers.join("\n")}`,
   );
 });
+
+test("the published render path never statically imports codeRuntimeModules (it would bundle lucide, zod, sonner and lodash into every page)", () => {
+  const dir = path.resolve(REPO_ROOT, "packages/site-runtime/src/preview");
+  const offenders: string[] = [];
+  for (const name of ["runtimeElementProps.ts", "PreviewElementLoader.tsx", "CodeBindingsContext.tsx"]) {
+    const fileName = path.join(dir, name);
+    const source = ts.createSourceFile(
+      fileName,
+      fs.readFileSync(fileName, "utf8"),
+      ts.ScriptTarget.Latest,
+      false,
+      name.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    for (const statement of source.statements) {
+      const isImport = ts.isImportDeclaration(statement);
+      const isExport = ts.isExportDeclaration(statement);
+      if (!isImport && !isExport) continue;
+      const specifier = statement.moduleSpecifier;
+      if (!specifier || !ts.isStringLiteral(specifier)) continue;
+      const typeOnly = isImport
+        ? statement.importClause?.isTypeOnly === true
+        : statement.isTypeOnly;
+      if (!typeOnly && lastSegment(specifier.text) === "codeRuntimeModules") offenders.push(`${name} -> ${specifier.text}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

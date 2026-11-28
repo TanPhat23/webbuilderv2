@@ -17,6 +17,12 @@ export type RuntimeModuleSpecifier = (typeof RUNTIME_ALLOWED_MODULES)[number];
 export const CODE_PREAMBLE_VERSION = 1;
 export const MAX_CODE_PREAMBLE_PART_LENGTH = 50_000;
 export const MAX_COMPILED_JS_LENGTH = 150_000;
+/** Whole-payload cap in UTF-8 bytes of the JSON, matching the API's check on the raw codePreamble field. */
+export const MAX_CODE_PREAMBLE_BYTES = 250_000;
+
+export function codePreambleByteLength(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
 
 export function isRuntimeModuleSpecifier(value: string): value is RuntimeModuleSpecifier {
   return RUNTIME_ALLOWED_MODULES.some((specifier) => specifier === value);

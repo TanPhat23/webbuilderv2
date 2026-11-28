@@ -38,7 +38,7 @@ import {
   buildPersistOnCompileFailure,
   nextSaveFailureStreak,
   readPageCodePreamble,
-  resolveInitialPreamble,
+  resolvePagePreamble,
   runtimeCompileDiagnostic,
   SAVE_FAILED_TOAST_ID,
   sameCodePreamble,
@@ -128,12 +128,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   // Imports and hooks the user wrote around the JSX: the server's copy, else the one kept in this browser.
   const readInitialPreamble = useCallback(
     (id: string | undefined): Preamble =>
-      resolveInitialPreamble(
-        readPageCodePreamble(
-          projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined,
-          id,
-        ),
-        () => readStoredPreamble(id),
+      resolvePagePreamble(
+        projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined,
+        id,
+        readStoredPreamble,
       ),
     [projectId, queryClient],
   );
@@ -148,7 +146,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     const persisted = projectId
       ? readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId)
       : undefined;
-    preambleSyncRef.current = { fromStorage: persisted === undefined, edited: false };
+    preambleSyncRef.current = { fromStorage: !persisted, edited: false };
     setPreamble(readInitialPreamble(pageId));
   }, [pageId, projectId, queryClient, readInitialPreamble, updatePendingComponentNames]);
   // The pages can load after the editor opens: switch to the server's copy unless the user has edited since.
@@ -157,7 +155,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     const adopt = (): void => {
       const persisted = readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId);
       const adopted = adoptServerPreamble(preambleSyncRef.current, persisted, preambleRef.current);
-      if (persisted !== undefined) preambleSyncRef.current = { ...preambleSyncRef.current, fromStorage: false };
+      if (persisted) preambleSyncRef.current = { ...preambleSyncRef.current, fromStorage: false };
       if (!adopted || !pageId) return;
       savePreamble(pageId, adopted);
       setPreamble(adopted);

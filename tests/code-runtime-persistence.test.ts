@@ -7,6 +7,7 @@ import {
   nextSaveFailureStreak,
   readPageCodePreamble,
   resolveInitialPreamble,
+  resolvePagePreamble,
   runtimeCompileDiagnostic,
   sameCodePreamble,
   toPersistedCodePreamble,
@@ -34,8 +35,18 @@ test("toPersistedCodePreamble stores version 1 and clears to null when there is 
 test("the server preamble wins; the browser copy is used only when the server has none", () => {
   const readStored = () => stored;
   assert.deepEqual(resolveInitialPreamble(persisted, readStored), { imports: "", top: "const x = 1;", body: "" });
-  assert.deepEqual(resolveInitialPreamble(null, readStored), { imports: "", top: "", body: "" });
+  assert.deepEqual(resolveInitialPreamble(null, readStored), stored, "the server has none: keep the browser copy");
   assert.deepEqual(resolveInitialPreamble(undefined, readStored), stored);
+  assert.deepEqual(resolveInitialPreamble({ version: 1, imports: "", top: " ", body: "" }, readStored), stored);
+});
+
+test("resolvePagePreamble reads the pages cache first and the browser copy otherwise", () => {
+  const pages = [page("a", { CodePreamble: persisted }), page("b", { CodePreamble: null }), page("c")];
+  const readStored = (): typeof stored => stored;
+  assert.deepEqual(resolvePagePreamble(pages, "a", readStored), { imports: "", top: "const x = 1;", body: "" });
+  assert.deepEqual(resolvePagePreamble(pages, "b", readStored), stored);
+  assert.deepEqual(resolvePagePreamble(pages, "c", readStored), stored);
+  assert.deepEqual(resolvePagePreamble(undefined, "a", readStored), stored);
 });
 
 test("readPageCodePreamble and withPageCodePreamble work on the pages cache", () => {
@@ -93,7 +104,8 @@ test("buildPersistOnCompileFailure keeps the new source and the last good compil
 test("adoptServerPreamble adopts only for an unedited browser-copy fallback once the server copy arrives", () => {
   const fallback = { fromStorage: true, edited: false };
   assert.deepEqual(adoptServerPreamble(fallback, persisted, stored), { imports: "", top: "const x = 1;", body: "" });
-  assert.deepEqual(adoptServerPreamble(fallback, null, stored), { imports: "", top: "", body: "" });
+  assert.equal(adoptServerPreamble(fallback, null, stored), null, "a server with no code never replaces the browser copy");
+  assert.equal(adoptServerPreamble(fallback, { version: 1, imports: "", top: "", body: "" }, stored), null);
   assert.equal(adoptServerPreamble(fallback, undefined, stored), null, "server copy not here yet");
   assert.equal(adoptServerPreamble({ fromStorage: true, edited: true }, persisted, stored), null, "never clobber edits");
   assert.equal(adoptServerPreamble({ fromStorage: false, edited: false }, persisted, stored), null, "already from the server");

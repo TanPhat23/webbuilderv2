@@ -26,14 +26,28 @@ export function readPageCodePreamble(
   return pages?.find((page) => page.Id === pageId)?.CodePreamble;
 }
 
-/** The server's preamble when it has one for the page, otherwise the copy kept in this browser. */
+/** True when the server has code source for the page; null, undefined and an all-blank preamble mean it has none. */
+function hasServerSource(persisted: PersistedCodePreamble | null | undefined): persisted is PersistedCodePreamble {
+  if (!persisted) return false;
+  return !isEmptyPreamble({ imports: persisted.imports, top: persisted.top, body: persisted.body });
+}
+
+/** The server's preamble when it has source for the page, otherwise the copy kept in this browser. */
 export function resolveInitialPreamble(
   persisted: PersistedCodePreamble | null | undefined,
   readStored: () => Preamble,
 ): Preamble {
-  if (persisted === undefined) return readStored();
-  if (persisted === null) return emptyPreamble();
+  if (!hasServerSource(persisted)) return readStored();
   return { imports: persisted.imports, top: persisted.top, body: persisted.body };
+}
+
+/** A page's preamble from the pages cache (server copy first), falling back to the browser copy. */
+export function resolvePagePreamble(
+  pages: readonly Page[] | undefined,
+  pageId: string | undefined,
+  readStored: (pageId: string | undefined) => Preamble,
+): Preamble {
+  return resolveInitialPreamble(readPageCodePreamble(pages, pageId), () => readStored(pageId));
 }
 
 /**
@@ -64,7 +78,7 @@ export function adoptServerPreamble(
   persisted: PersistedCodePreamble | null | undefined,
   current: Preamble,
 ): Preamble | null {
-  if (!sync.fromStorage || sync.edited || persisted === undefined) return null;
+  if (!sync.fromStorage || sync.edited || !hasServerSource(persisted)) return null;
   const next = resolveInitialPreamble(persisted, emptyPreamble);
   return isEqual(next, current) ? null : next;
 }

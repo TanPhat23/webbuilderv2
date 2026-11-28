@@ -11,7 +11,9 @@ import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 import {
   MAX_CODE_PREAMBLE_PART_LENGTH,
+  MAX_CODE_PREAMBLE_BYTES,
   MAX_COMPILED_JS_LENGTH,
+  codePreambleByteLength,
 } from "@webbuilder/site-runtime/preview/codeRuntimeContract";
 import { deletePageInputSchema } from "@/features/projects/schema/page-deletion";
 import { getAuthToken } from "@/features/auth/lib/gettoken";
@@ -55,6 +57,9 @@ const updatePageSchema = z.object({
       top: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
       body: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
       compiledJs: z.string().max(MAX_COMPILED_JS_LENGTH).optional(),
+    })
+    .refine((value) => codePreambleByteLength(value) <= MAX_CODE_PREAMBLE_BYTES, {
+      message: `codePreamble must be ${MAX_CODE_PREAMBLE_BYTES} bytes or fewer`,
     })
     .nullable()
     .optional(),

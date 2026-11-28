@@ -12,6 +12,7 @@ const { mapApiPageToPage } = await import("../apps/editor/src/features/projects/
 const { updateProjectPage } = await import("../apps/editor/src/features/projects/api/page.api");
 const { savePageCodePreamble } = await import("../apps/editor/src/features/editor/services/code-runtime.service");
 const { projectKeys } = await import("../apps/editor/src/features/projects/hooks/useProjects");
+const { MAX_CODE_PREAMBLE_BYTES, codePreambleByteLength } = await import("../packages/site-runtime/src/preview/codeRuntimeContract");
 const { QueryClient } = await import("@tanstack/react-query");
 
 const API_PAGE = {
@@ -70,6 +71,8 @@ test("updateProjectPage rejects a malformed codePreamble before calling the API"
     { imports: "", top: "" },
     { ...PREAMBLE, top: "x".repeat(50_001) },
     { ...PREAMBLE, compiledJs: "x".repeat(150_001) },
+    // Each part is within its own limit but the whole is over the 250,000-byte total.
+    { ...PREAMBLE, imports: "x".repeat(50_000), top: "x".repeat(50_000), body: "x".repeat(50_000), compiledJs: "x".repeat(100_001) },
   ];
   for (const codePreamble of bad) {
     await assert.rejects(
@@ -78,6 +81,19 @@ test("updateProjectPage rejects a malformed codePreamble before calling the API"
       JSON.stringify(codePreamble).slice(0, 60),
     );
   }
+  assert.deepEqual(bodies, []);
+});
+
+test("the total payload cap counts UTF-8 bytes of the JSON, like the API", async () => {
+  assert.equal(codePreambleByteLength({ a: "é" }), 10);
+  const fill = (compiledJs: string) => ({ ...PREAMBLE, imports: "", top: "", body: "", compiledJs });
+  const overhead = codePreambleByteLength(fill(""));
+  const atLimit = fill("x".repeat(MAX_CODE_PREAMBLE_BYTES - overhead));
+  assert.equal(codePreambleByteLength(atLimit), MAX_CODE_PREAMBLE_BYTES);
+  assert.equal(codePreambleByteLength(fill("x".repeat(MAX_CODE_PREAMBLE_BYTES - overhead + 1))), MAX_CODE_PREAMBLE_BYTES + 1);
+  // 3-byte characters: within the per-field length limit, over the byte total.
+  const wide = { ...PREAMBLE, imports: "€".repeat(50_000), top: "€".repeat(20_000), body: "", compiledJs: "€".repeat(30_000) };
+  await assert.rejects(updateProjectPage({ data: { projectId: "p1", pageId: "pg1", codePreamble: wide } }));
   assert.deepEqual(bodies, []);
 });
 

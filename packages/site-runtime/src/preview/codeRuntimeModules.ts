@@ -5,6 +5,7 @@ import * as TailwindMerge from "tailwind-merge";
 import * as Zod from "zod";
 import * as Sonner from "sonner";
 import * as LodashEs from "lodash-es";
+import { runtimeCn } from "./runtimeCn";
 import { RUNTIME_ALLOWED_MODULES, isRuntimeModuleSpecifier, type RuntimeModuleSpecifier } from "./codeRuntimeContract";
 
 export { RUNTIME_ALLOWED_MODULES };
@@ -50,7 +51,4 @@ export function createRuntimeRequire(themeTokens: Readonly<Record<string, unknow
   };
 }
 
-/** `cn` for compiled page code. */
-export function runtimeCn(...inputs: Clsx.ClassValue[]): string {
-  return TailwindMerge.twMerge(Clsx.clsx(...inputs));
-}
+export { runtimeCn };

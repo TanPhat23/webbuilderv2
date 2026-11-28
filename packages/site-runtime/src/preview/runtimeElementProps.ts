@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { ViewRootProps } from "../elements/view-props";
 import type { EditorElement } from "../types/global.type";
-import { runtimeCn } from "./codeRuntimeModules";
+import { runtimeCn } from "./runtimeCn";
 
 const EVENT_KEYS: ReadonlySet<string> = new Set([
   "onClick", "onDoubleClick", "onChange", "onInput", "onSubmit", "onFocus", "onBlur",

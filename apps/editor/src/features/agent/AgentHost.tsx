@@ -21,7 +21,7 @@ import { useCollaborationOptional } from "@/features/collaboration/context/Colla
 import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import { readStoredPreamble, savePreamble } from "@/features/editor/lib/code/customCode";
-import { nextSaveFailureStreak, readPageCodePreamble, SAVE_FAILED_TOAST_ID, sameCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import { nextSaveFailureStreak, readPageCodePreamble, resolvePagePreamble, SAVE_FAILED_TOAST_ID, sameCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
 import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
 import { elementService } from "@/features/elements/services/element.service";
 import { getProjectById, getProjectPages, updateProject } from "@/features/projects/api/project.api";
@@ -348,13 +348,24 @@ export function AgentHost(): null {
           ElementStore.getState().elements,
           {},
           { variables, flows },
-          readStoredPreamble(pageId ?? undefined),
+          resolvePagePreamble(
+            id ? queryClient.getQueryData<Page[]>(projectKeys.pages(id)) : undefined,
+            pageId ?? undefined,
+            readStoredPreamble,
+          ),
           components,
           pageMeta,
         );
         return result.code;
       },
-      getPreamble: () => readStoredPreamble(pageOf()),
+      getPreamble: () => {
+        const { projectId } = live.current;
+        return resolvePagePreamble(
+          projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined,
+          pageOf(),
+          readStoredPreamble,
+        );
+      },
       setPreamble: (next) => savePreamble(pageOf(), next),
       getPersistedCode: (pageId) => {
         const { projectId } = live.current;
