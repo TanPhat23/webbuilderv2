@@ -552,31 +552,141 @@ function mergeCallSiteClassName(
 function collectReachableHelperNames(
   root: t.JSXElement | t.JSXFragment,
   helpersByName: ReadonlyMap<string, NormalizedHelper>,
-): Set<string> {
-  const reachable = new Set<string>();
+): {
+  readonly direct: Set<string>;
+  readonly all: Set<string>;
+} {
+  const direct = new Set<string>();
+  const all = new Set<string>();
   const queue: string[] = [];
 
-  const scanNode = (node: t.Node): void => {
+  const scanNode = (node: t.Node, isDirect: boolean): void => {
     const tags: Array<{
       readonly name: string;
       readonly loc: t.SourceLocation | null | undefined;
     }> = [];
     collectJsxTagsInNode(node, tags);
     for (const tagRef of tags) {
-      if (helpersByName.has(tagRef.name) && !reachable.has(tagRef.name)) {
-        reachable.add(tagRef.name);
+      if (!helpersByName.has(tagRef.name)) continue;
+      if (isDirect) direct.add(tagRef.name);
+      if (!all.has(tagRef.name)) {
+        all.add(tagRef.name);
         queue.push(tagRef.name);
       }
     }
   };
 
-  scanNode(root);
+  scanNode(root, true);
   while (queue.length > 0) {
     const name = queue.shift()!;
     const helper = helpersByName.get(name);
-    if (helper) scanNode(helper.normalizedRoot);
+    if (helper) scanNode(helper.normalizedRoot, false);
   }
-  return reachable;
+  return { direct, all };
+}
+
+function inlineHelperElement(
+  node: t.JSXElement,
+  helpersByName: ReadonlyMap<string, NormalizedHelper>,
+  staticConsts: ReadonlyMap<string, StaticValue>,
+  onInline?: (helperName: string) => void,
+): t.JSXElement {
+  const tag = t.isJSXIdentifier(node.openingElement.name)
+    ? node.openingElement.name.name
+    : null;
+  const helper = tag ? helpersByName.get(tag) : undefined;
+  if (helper) {
+    const badChild = hasDisallowedCallChildren(node);
+    if (badChild) {
+      throw new CodeError(
+        `Edit the ${helper.decl.name} component to change its children.`,
+        badChild.loc ?? node.loc,
+      );
+    }
+    onInline?.(helper.decl.name);
+    const { byLocalName, byPropName, classAttr } = buildCallSiteSubstitutions(
+      node,
+      helper.paramDefaults,
+      staticConsts,
+    );
+    const cloned = t.cloneNode(helper.normalizedRoot, true, false);
+    substituteJsxNodeProps(cloned, {
+      byLocalName,
+      byPropName,
+      propsObjectName: helper.paramDefaults.propsObjectName,
+    });
+    mergeCallSiteClassName(cloned, classAttr);
+    return inlineHelperElement(cloned, helpersByName, staticConsts, onInline);
+  }
+
+  const nextChildren = inlineHelperChildren(
+    node.children,
+    helpersByName,
+    staticConsts,
+    onInline,
+  );
+  const out = t.jsxElement(
+    node.openingElement,
+    node.closingElement,
+    nextChildren,
+    node.openingElement.selfClosing,
+  );
+  out.loc = node.loc;
+  return out;
+}
+
+function inlineHelperChildren(
+  children: readonly t.JSXElement["children"][number][],
+  helpersByName: ReadonlyMap<string, NormalizedHelper>,
+  staticConsts: ReadonlyMap<string, StaticValue>,
+  onInline?: (helperName: string) => void,
+): t.JSXElement["children"][number][] {
+  return children.map((child) => {
+    if (t.isJSXElement(child)) {
+      return inlineHelperElement(child, helpersByName, staticConsts, onInline);
+    }
+    if (
+      t.isJSXExpressionContainer(child) &&
+      !t.isJSXEmptyExpression(child.expression)
+    ) {
+      const expr = unparen(child.expression);
+      if (expr && t.isLogicalExpression(expr) && expr.operator === "&&") {
+        const right = unparen(expr.right);
+        if (right && t.isJSXElement(right)) {
+          const inlinedRight = inlineHelperElement(
+            right,
+            helpersByName,
+            staticConsts,
+            onInline,
+          );
+          const nextLogical = t.logicalExpression("&&", expr.left, inlinedRight);
+          nextLogical.loc = expr.loc;
+          const container = t.jsxExpressionContainer(nextLogical);
+          container.loc = child.loc;
+          return container;
+        }
+      }
+    }
+    return child;
+  });
+}
+
+function inlineHelperCallsInRoot(
+  root: t.JSXElement | t.JSXFragment,
+  helpersByName: ReadonlyMap<string, NormalizedHelper>,
+  staticConsts: ReadonlyMap<string, StaticValue>,
+  onInline?: (helperName: string) => void,
+): t.JSXElement | t.JSXFragment {
+  if (t.isJSXFragment(root)) {
+    const frag = t.jsxFragment(
+      root.openingFragment,
+      root.closingFragment,
+      inlineHelperChildren(root.children, helpersByName, staticConsts, onInline),
+    );
+    frag.loc = root.loc;
+    return frag;
+  }
+  return inlineHelperElement(root, helpersByName, staticConsts, onInline);
 }
 
 /**
@@ -652,9 +762,15 @@ export function processLocalComponents(input: {
       decl.fn,
       helperScope.staticConsts,
     );
+    // Expand already-processed nested local helper calls before hydrating the parent helper root.
+    const expandedRoot = inlineHelperElement(
+      normRoot,
+      normalizedByName,
+      helperScope.staticConsts,
+    );
     const hydratedSpec = hydrateHelperRoot(
       decl,
-      normRoot,
+      expandedRoot,
       helperScope,
       paramDefaults,
       input.lucideImports,
@@ -684,95 +800,24 @@ export function processLocalComponents(input: {
     });
   }
 
-  const reachableNames = collectReachableHelperNames(
-    input.normalizedPageRoot,
-    normalizedByName,
-  );
+  const { direct: directReachableNames, all: allReachableNames } =
+    collectReachableHelperNames(input.normalizedPageRoot, normalizedByName);
 
   if (input.mode === "preview") {
     const pendingNames: string[] = [];
     const seenPending = new Set<string>();
 
-    const inlineElement = (node: t.JSXElement): t.JSXElement => {
-      const tag = t.isJSXIdentifier(node.openingElement.name)
-        ? node.openingElement.name.name
-        : null;
-      const helper = tag ? normalizedByName.get(tag) : undefined;
-      if (helper) {
-        const badChild = hasDisallowedCallChildren(node);
-        if (badChild) {
-          throw new CodeError(
-            `Edit the ${helper.decl.name} component to change its children.`,
-            badChild.loc ?? node.loc,
-          );
+    const nextRoot = inlineHelperCallsInRoot(
+      input.normalizedPageRoot,
+      normalizedByName,
+      input.scope.staticConsts,
+      (name) => {
+        if (!seenPending.has(name)) {
+          seenPending.add(name);
+          pendingNames.push(name);
         }
-        if (!seenPending.has(helper.decl.name)) {
-          seenPending.add(helper.decl.name);
-          pendingNames.push(helper.decl.name);
-        }
-        const { byLocalName, byPropName, classAttr } = buildCallSiteSubstitutions(
-          node,
-          helper.paramDefaults,
-          input.scope.staticConsts,
-        );
-        const cloned = t.cloneNode(helper.normalizedRoot, true, false);
-        substituteJsxNodeProps(cloned, {
-          byLocalName,
-          byPropName,
-          propsObjectName: helper.paramDefaults.propsObjectName,
-        });
-        mergeCallSiteClassName(cloned, classAttr);
-        return inlineElement(cloned);
-      }
-
-      const nextChildren = inlineChildren(node.children);
-      const out = t.jsxElement(
-        node.openingElement,
-        node.closingElement,
-        nextChildren,
-        node.openingElement.selfClosing,
-      );
-      out.loc = node.loc;
-      return out;
-    };
-
-    const inlineChildren = (
-      children: readonly t.JSXElement["children"][number][],
-    ): t.JSXElement["children"][number][] =>
-      children.map((child) => {
-        if (t.isJSXElement(child)) return inlineElement(child);
-        if (
-          t.isJSXExpressionContainer(child) &&
-          !t.isJSXEmptyExpression(child.expression)
-        ) {
-          const expr = unparen(child.expression);
-          if (expr && t.isLogicalExpression(expr) && expr.operator === "&&") {
-            const right = unparen(expr.right);
-            if (right && t.isJSXElement(right)) {
-              const inlinedRight = inlineElement(right);
-              const nextLogical = t.logicalExpression("&&", expr.left, inlinedRight);
-              nextLogical.loc = expr.loc;
-              const container = t.jsxExpressionContainer(nextLogical);
-              container.loc = child.loc;
-              return container;
-            }
-          }
-        }
-        return child;
-      });
-
-    let nextRoot: t.JSXElement | t.JSXFragment;
-    if (t.isJSXFragment(input.normalizedPageRoot)) {
-      const frag = t.jsxFragment(
-        input.normalizedPageRoot.openingFragment,
-        input.normalizedPageRoot.closingFragment,
-        inlineChildren(input.normalizedPageRoot.children),
-      );
-      frag.loc = input.normalizedPageRoot.loc;
-      nextRoot = frag;
-    } else {
-      nextRoot = inlineElement(input.normalizedPageRoot);
-    }
+      },
+    );
 
     return {
       root: nextRoot,
@@ -791,12 +836,14 @@ export function processLocalComponents(input: {
   const omittedHelperStatements = new Set<t.Statement>();
 
   for (const decl of orderedDecls) {
-    if (!reachableNames.has(decl.name)) continue;
+    if (!allReachableNames.has(decl.name)) continue;
     const helper = normalizedByName.get(decl.name);
     if (!helper) continue;
 
     omittedHelperStatements.add(decl.statement);
-    if (helper.matchesExistingCatalog) continue;
+    if (!directReachableNames.has(decl.name) || helper.matchesExistingCatalog) {
+      continue;
+    }
 
     extractedComponents.push(helper.hydratedSpec);
     extraCatalogEntries.push({

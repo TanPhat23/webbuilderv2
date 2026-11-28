@@ -400,3 +400,69 @@ test("aliased project component import and props-object local helper parse clean
     assert.ok(propsHelper.extractedComponents[0]?.propBindings.label);
   }
 });
+
+test("non-cyclic nested local helpers inline cleanly in both preview and commit modes", () => {
+  const src = `
+    function BadgePill({ label = 'New' }: { label?: string }) {
+      return <span className="rounded px-2">{label}</span>;
+    }
+
+    function FeatureCard({ title = 'Fast', badge = 'Pro' }: { title?: string; badge?: string }) {
+      return (
+        <article className="border p-4">
+          <h3>{title}</h3>
+          <BadgePill label={badge} />
+          <BadgePill label="Static" />
+        </article>
+      );
+    }
+
+    export default function Page() {
+      return (
+        <section>
+          <FeatureCard title="Instant" badge="Hot" />
+        </section>
+      );
+    }
+  `;
+
+  const preview = parseCode(src, [], PAGE, { mode: "preview" });
+  assert.ok(preview.ok, preview.ok ? "" : preview.diagnostic.message);
+  if (!preview.ok) return;
+  assert.deepEqual(preview.pendingComponentNames, ["FeatureCard", "BadgePill"]);
+  const previewCard = (preview.elements[0] as unknown as { elements: EditorElement[] }).elements[0]!;
+  const previewCardKids = (previewCard as unknown as { elements: EditorElement[] }).elements;
+  assert.equal(previewCardKids[0]?.content, "Instant");
+  assert.equal(previewCardKids[1]?.type, "Span");
+  assert.equal(previewCardKids[1]?.content, "Hot");
+  assert.equal(previewCardKids[2]?.content, "Static");
+
+  const committed = parseCode(src, [], PAGE, { mode: "commit" });
+  assert.ok(committed.ok, committed.ok ? "" : committed.diagnostic.message);
+  if (!committed.ok) return;
+
+  assert.equal(committed.extractedComponents.length, 1);
+  assert.equal(committed.preamble.top, "");
+
+  const spec = committed.extractedComponents[0]!;
+  assert.equal(spec.pascalName, "FeatureCard");
+  assert.ok(spec.propBindings.title);
+  assert.ok(spec.propBindings.badge);
+
+  const specKids = (spec.root as unknown as { elements: EditorElement[] }).elements;
+  assert.equal(specKids[0]?.content, "Fast");
+  assert.equal(specKids[1]?.type, "Span");
+  assert.equal(specKids[1]?.content, "Pro");
+  assert.equal(specKids[2]?.type, "Span");
+  assert.equal(specKids[2]?.content, "Static");
+
+  const bound = bindExtractedComponentInstances(
+    committed.elements,
+    committed.pendingInstances,
+    new Map([["FeatureCard", { pageId: "cp_feat", rootId: spec.root.id }]]),
+  );
+  const inst = (bound[0] as unknown as { elements: EditorElement[] }).elements[0]!;
+  assert.equal(componentSetting(inst)?.pageId, "cp_feat");
+  assert.equal(componentSetting(inst)?.overrides?.[spec.propBindings.title.nodeId]?.text, "Instant");
+  assert.equal(componentSetting(inst)?.overrides?.[spec.propBindings.badge.nodeId]?.text, "Hot");
+});
