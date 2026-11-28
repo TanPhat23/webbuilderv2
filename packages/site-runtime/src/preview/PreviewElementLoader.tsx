@@ -10,6 +10,8 @@ import {
   shouldRenderForAuthVisibility,
 } from "../lib/site-auth";
 import { PreviewCMSCollection, PreviewCMSItem } from "./PreviewCMSContent";
+import { useElementCodeBindings } from "./CodeBindingsContext";
+import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
 
 const MissingComponentContext = createContext(false);
 
@@ -21,22 +23,25 @@ interface PreviewElementLoaderProps {
   data?: Record<string, unknown>;
 }
 
-function PreviewElement({ element, data, draggableRoot }: {
+function PreviewElement({ element: sourceElement, data, draggableRoot }: {
   element: EditorElement;
   data?: Record<string, unknown>;
   draggableRoot?: boolean;
 }) {
   const showMissing = useContext(MissingComponentContext);
   const siteNav = useSiteNavigationOptional();
+  const binding = useElementCodeBindings(sourceElement.id);
   if (
     siteNav &&
     !shouldRenderForAuthVisibility(
-      readElementAuthVisibility(element.settings),
+      readElementAuthVisibility(sourceElement.settings),
       Boolean(siteNav.user),
     )
   ) {
     return null;
   }
+  if (binding?.visible === false) return null;
+  const element = binding?.text !== undefined ? applyRuntimeText(sourceElement, binding.text) : sourceElement;
   if (isMissingComponent(element)) {
     return showMissing ? <div data-element-id={element.id} draggable={draggableRoot} className="min-h-10 rounded border border-dashed border-border bg-muted px-2 py-1.5 text-xs text-muted-foreground">Missing component</div> : null;
   }
@@ -44,13 +49,16 @@ function PreviewElement({ element, data, draggableRoot }: {
   const View = getView(element.type);
   if (!View) return null;
   const safeStyles = elementUtils.getSafeStyles(element);
-  const rootProps = {
-    id: element.id,
-    "data-element-id": element.id,
-    className: element.tailwindStyles,
-    style: Object.keys(safeStyles).length > 0 ? safeStyles : undefined,
-    draggable: draggableRoot,
-  };
+  const rootProps = mergeRuntimeElementProps(
+    {
+      id: element.id,
+      "data-element-id": element.id,
+      className: element.tailwindStyles,
+      style: Object.keys(safeStyles).length > 0 ? safeStyles : undefined,
+      draggable: draggableRoot,
+    },
+    binding?.props,
+  );
   const props = { rootProps, mode: "preview" as const };
 
   const renderElements = (

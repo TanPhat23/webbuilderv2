@@ -1,0 +1,74 @@
+import { createRuntimeRequire, runtimeCn } from "./codeRuntimeModules";
+
+export interface RuntimeElementBindings {
+  readonly visible?: boolean;
+  readonly text?: string;
+  readonly props?: Readonly<Record<string, unknown>>;
+}
+export type RuntimeBindingsMap = Readonly<Record<string, RuntimeElementBindings>>;
+export type CompiledBindingsHook = () => RuntimeBindingsMap;
+
+const CACHE_LIMIT = 32;
+const factoryCache = new Map<string, CompiledBindingsHook>();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toElementBindings(value: unknown): RuntimeElementBindings | null {
+  if (!isRecord(value)) return null;
+  return {
+    ...(typeof value.visible === "boolean" ? { visible: value.visible } : {}),
+    ...(typeof value.text === "string" ? { text: value.text } : {}),
+    ...(isRecord(value.props) ? { props: value.props } : {}),
+  };
+}
+
+function toBindingsMap(value: unknown): RuntimeBindingsMap {
+  if (!isRecord(value)) throw new Error("Compiled page code did not return a bindings object.");
+  const out: Record<string, RuntimeElementBindings> = {};
+  for (const [id, entry] of Object.entries(value)) {
+    const bindings = toElementBindings(entry);
+    if (bindings) out[id] = bindings;
+  }
+  return out;
+}
+
+function cacheKey(compiledJs: string, themeTokens: Readonly<Record<string, unknown>>): string {
+  return `${JSON.stringify(themeTokens)}\x00${compiledJs}`;
+}
+
+/** Number of loaded factories kept; exported for tests. */
+export function compiledFactoryCacheSize(): number {
+  return factoryCache.size;
+}
+
+/**
+ * Turns compiled page code into the hook that computes element bindings.
+ * Returns null on the server or for empty code; throws when the code fails to load.
+ */
+export function loadCompiledBindingsHook(
+  compiledJs: string,
+  themeTokens: Readonly<Record<string, unknown>>,
+): CompiledBindingsHook | null {
+  if (typeof window === "undefined" || !compiledJs.trim()) return null;
+  const key = cacheKey(compiledJs, themeTokens);
+  const cached = factoryCache.get(key);
+  if (cached) {
+    factoryCache.delete(key);
+    factoryCache.set(key, cached);
+    return cached;
+  }
+  const factory = new Function("__require", "__cn", compiledJs);
+  const produced: unknown = factory(createRuntimeRequire(themeTokens), runtimeCn);
+  if (typeof produced !== "function") {
+    throw new Error("Compiled page code did not produce a bindings hook.");
+  }
+  const hook: CompiledBindingsHook = () => toBindingsMap(produced());
+  factoryCache.set(key, hook);
+  if (factoryCache.size > CACHE_LIMIT) {
+    const oldest = factoryCache.keys().next();
+    if (!oldest.done) factoryCache.delete(oldest.value);
+  }
+  return hook;
+}
