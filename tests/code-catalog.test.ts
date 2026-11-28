@@ -5,6 +5,8 @@ import {
   buildComponentCatalog,
   lucideKebabToPascal,
   lucidePascalToKebab,
+  MAX_CATALOG_COMPONENTS,
+  readStoredComponentProps,
   synthesizeComponentProps,
   toComponentPascalName,
 } from "../apps/editor/src/features/editor/lib/code/catalog";
@@ -105,4 +107,32 @@ test("customCode helpers validate codeText and codeVisible safely", () => {
   assert.equal(readCodeText({ codeText: [{ bad: 1 }] }), undefined);
   assert.equal(readCodeVisible({ codeVisible: "isOpen" }), "isOpen");
   assert.equal(readCodeVisible({ codeVisible: "" }), undefined);
+});
+
+test("buildComponentCatalog and readStoredComponentProps enforce MAX_CATALOG_COMPONENTS and pageId deduplication", () => {
+  const r = makeEl("r", "Section");
+  const inputs = Array.from({ length: MAX_CATALOG_COMPONENTS + 15 }, (_, i) => ({
+    pageId: `cp_${i}`,
+    name: `Comp ${i}`,
+    root: r,
+  }));
+  const capped = buildComponentCatalog(inputs);
+  assert.equal(capped.list.length, MAX_CATALOG_COMPONENTS);
+  assert.equal(capped.byPageId.size, MAX_CATALOG_COMPONENTS);
+
+  const deduped = buildComponentCatalog([
+    { pageId: "cp_dup", name: "First", root: r },
+    { pageId: "cp_dup", name: "Second", root: r },
+    { pageId: "", name: "EmptyPage", root: r },
+  ]);
+  assert.equal(deduped.list.length, 1);
+  assert.equal(deduped.byPageId.get("cp_dup")?.pascalName, "First");
+
+  const storedSource: Record<string, unknown> = {};
+  for (let i = 0; i < MAX_CATALOG_COMPONENTS + 10; i++) {
+    storedSource[`prop${i}`] = { nodeId: "n1", field: "text", defaultValue: `v${i}` };
+  }
+  const stored = readStoredComponentProps({ componentProps: storedSource });
+  assert.ok(stored);
+  assert.equal(Object.keys(stored).length, MAX_CATALOG_COMPONENTS);
 });

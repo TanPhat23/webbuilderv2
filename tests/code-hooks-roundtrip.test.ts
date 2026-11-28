@@ -218,3 +218,62 @@ export default function Banner() {
   if (!reparsed.ok) return;
   assert.deepEqual(diffTrees(parsed.elements, reparsed.elements), []);
 });
+
+test("HTML table rows and cells preserve dynamic className expressions in codeProps", () => {
+  const src = `
+    import React, { useState } from 'react';
+
+    export default function TablePage() {
+      const [open] = useState(true);
+      return (
+        <table>
+          <tbody>
+            <tr className={open ? 'bg-muted' : ''}>
+              <td className={open ? 'font-bold' : ''}>Row 1</td>
+            </tr>
+          </tbody>
+        </table>
+      );
+    }
+  `;
+  const parsed = parseCode(src, [], PAGE);
+  assert.ok(parsed.ok, parsed.ok ? "" : parsed.diagnostic.message);
+  if (!parsed.ok) return;
+
+  const table = parsed.elements[0]!;
+  const row = childrenOf(table)[0]!;
+  assert.equal(row.tailwindStyles, undefined);
+  const rowCodeProps =
+    row.settings && "codeProps" in row.settings && Array.isArray(row.settings.codeProps)
+      ? row.settings.codeProps
+      : [];
+  assert.ok(rowCodeProps.some((p) => typeof p === "string" && p.includes("bg-muted")));
+
+  const cell = childrenOf(row)[0]!;
+  assert.equal(cell.tailwindStyles, undefined);
+  const cellCodeProps =
+    cell.settings && "codeProps" in cell.settings && Array.isArray(cell.settings.codeProps)
+      ? cell.settings.codeProps
+      : [];
+  assert.ok(cellCodeProps.some((p) => typeof p === "string" && p.includes("font-bold")));
+});
+
+test("self-referencing class expression and block-scoped class declaration bind their names cleanly", () => {
+  const src = `
+    import React from 'react';
+    export default function Page() {
+      const handler = () => {
+        class LocalBox {
+          make() { return new LocalBox(); }
+        }
+        const Expr = class InnerBox {
+          self() { return InnerBox; }
+        };
+        return [new LocalBox(), Expr];
+      };
+      return <button onClick={handler}>Run</button>;
+    }
+  `;
+  const parsed = parseCode(src, [], PAGE);
+  assert.ok(parsed.ok, parsed.ok ? "" : parsed.diagnostic.message);
+});

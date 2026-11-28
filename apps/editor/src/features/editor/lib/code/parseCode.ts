@@ -10,6 +10,7 @@ import {
   lucidePascalToKebab,
   type CatalogComponent,
   type ComponentCatalog,
+  type PendingComponentInstance,
 } from "./catalog";
 import {
   extractComponentParamDefaults,
@@ -18,11 +19,11 @@ import {
   type ComponentPropSlots,
 } from "./codecs/componentCodec";
 import type { Preamble } from "./customCode";
+import { updateElementSettings } from "./elementBuilder";
 import { extractPreamble, locatePage, type LocatedPage } from "./extractPreamble";
 import {
   processLocalComponents,
   type ExtractedComponentSpec,
-  type PendingComponentInstance,
 } from "./normalize/extractComponents";
 import { collectShadcnBindings } from "./normalize/shadcnLowering";
 import {
@@ -38,12 +39,12 @@ import {
   convertElement,
   indexById,
   keepUnsupported,
-  updateElementSettings,
   type ParseContext,
 } from "./parseElements";
 
 export type { CodeDiagnostic } from "./astLiterals";
-export type { ExtractedComponentSpec, PendingComponentInstance } from "./normalize/extractComponents";
+export type { PendingComponentInstance } from "./catalog";
+export type { ExtractedComponentSpec } from "./normalize/extractComponents";
 
 export interface ParseCodeOptions {
   readonly catalog?: ComponentCatalog;

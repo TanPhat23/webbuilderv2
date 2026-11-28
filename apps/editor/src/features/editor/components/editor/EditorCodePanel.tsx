@@ -45,6 +45,7 @@ export default function EditorCodePanel() {
           <button
             type="button"
             disabled={isCommitting}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => void commitComponents()}
             className="px-2.5 py-1 rounded text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50"
           >

@@ -52,6 +52,7 @@ function staticValueToAst(
     return node;
   }
   if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
     if (value < 0) {
       const node = t.unaryExpression("-", t.numericLiteral(-value));
       node.loc = loc ?? null;

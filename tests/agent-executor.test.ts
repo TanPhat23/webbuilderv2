@@ -401,3 +401,29 @@ test("set_code rolls back earlier created 'cp' masters if a later master creatio
   assert.deepEqual(deleted, ["cp_1"], "first created master must be rolled back");
   assert.equal(calls.replace.length, 0, "open page tree must remain untouched");
 });
+
+test("set_code rolls back created 'cp' masters and aborts if open page changes mid-flight", async () => {
+  const deleted: string[] = [];
+  let currentPageId = "p1";
+  const { h, calls } = host({
+    getPageId: () => currentPageId,
+    createComponentFromTree: async (name, root) => {
+      currentPageId = "p2";
+      return { id: "cp_mid", name, rootId: root.id };
+    },
+    deleteComponentMaster: async (pageId) => {
+      deleted.push(pageId);
+    },
+  });
+  const code = `
+    function Banner() { return <section>Hello</section>; }
+    export default function Page() {
+      return <main><Banner /></main>;
+    }
+  `;
+  const out = await createExecutor(h)(req("set_code", { code }, { pageId: "p1" }));
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.error.code, "page_not_open");
+  assert.deepEqual(deleted, ["cp_mid"]);
+  assert.equal(calls.replace.length, 0);
+});

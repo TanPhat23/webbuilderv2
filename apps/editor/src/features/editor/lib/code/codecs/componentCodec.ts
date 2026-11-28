@@ -21,16 +21,16 @@ import {
   type CatalogComponent,
   type ComponentPropBinding,
   type OverrideField,
+  type PendingComponentInstance,
 } from "../catalog";
 import { classNameFor, splitClasses, styleClasses } from "../classNames";
-import { HIDDEN_SETTINGS, readCodeVisible } from "../customCode";
+import { HIDDEN_SETTINGS } from "../customCode";
+import { updateElementSettings } from "../elementBuilder";
 import {
   evaluateStaticExpression,
   findUnboundIdentifier,
   type StaticValue,
 } from "../normalize/staticScope";
-import type { PendingComponentInstance } from "../normalize/extractComponents";
-import { updateElementSettings } from "../parseElements";
 import {
   codePropNames,
   decorateGeneratedElement,
@@ -622,11 +622,8 @@ export function parseComponentInstance(
   if (codeProps.length > 0) {
     nextSettings.codeProps = codeProps;
   }
-  const effectiveVisible = codeVisible ?? readCodeVisible(existingSettings);
   if (codeVisible) {
     nextSettings.codeVisible = codeVisible;
-  } else if (effectiveVisible && existing && !codeVisible) {
-    // Only keep codeVisible when explicitly wrapped in `{cond && ...}` in code.
   }
 
   if (Object.keys(nextSettings).length === 0) {

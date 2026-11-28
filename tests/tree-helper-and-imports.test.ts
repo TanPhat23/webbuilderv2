@@ -151,7 +151,7 @@ test('registerComponentImport makes generateImports emit a custom component', ()
 const el = (type: string, extra: Record<string, unknown> = {}) =>
   ({ id: `id-${type}`, type, name: type, content: '', tailwindStyles: '', ...extra }) as never;
 
-test('CMS strategies render a div carrying their settings and child template', () => {
+test('CMS strategies render their CMS tag carrying their settings and child template', () => {
   const cases = [
     [new CMSContentListGenerateStrategy(), 'CMSContentList', { contentTypeId: 'ct1', limit: 10 }],
     [new CMSContentItemGenerateStrategy(), 'CMSContentItem', { contentTypeId: 'ct1', itemSlug: 'hello' }],
@@ -161,7 +161,7 @@ test('CMS strategies render a div carrying their settings and child template', (
     const node = strategy.generate(el(type, { settings, elements: [el('Text', { content: 'tpl' })] }));
     assert.ok(node, type);
     const code = generate(node as t.Node).code;
-    assert.match(code, /^<div/, type);
+    assert.match(code, new RegExp(`^<${type}\\b`), type);
     assert.match(code, /contentTypeId="ct1"/, type);
     assert.match(code, /tpl/, type);
     assert.equal(strategy.generate(el('Text')), null, `${type} ignores other types`);

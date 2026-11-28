@@ -466,3 +466,62 @@ test("non-cyclic nested local helpers inline cleanly in both preview and commit 
   assert.equal(componentSetting(inst)?.overrides?.[spec.propBindings.title.nodeId]?.text, "Instant");
   assert.equal(componentSetting(inst)?.overrides?.[spec.propBindings.badge.nodeId]?.text, "Hot");
 });
+
+test("aliased project import takes precedence when local alias collides with another catalog component", () => {
+  const cardMaster = makeMaster();
+  const cardBoxMaster: EditorElement = {
+    id: "cb_root",
+    type: "Section",
+    pageId: "cp_cardbox",
+    content: "",
+    styles: {},
+    settings: null,
+    elements: [
+      {
+        id: "cb_title",
+        type: "Heading",
+        pageId: "cp_cardbox",
+        parentId: "cb_root",
+        name: "Title",
+        content: "Box Default",
+        styles: {},
+        settings: { level: 3 },
+      },
+    ],
+  } as unknown as EditorElement;
+
+  const catalog = buildComponentCatalog([
+    { pageId: "cp_card", name: "Card", root: cardMaster },
+    { pageId: "cp_cardbox", name: "CardBox", root: cardBoxMaster },
+  ]);
+
+  const parsed = parseCode(
+    `import { Card as CardBox } from '@/components/Card';\nexport default () => <CardBox title="From Card" />;`,
+    [],
+    PAGE,
+    { catalog },
+  );
+  assert.ok(parsed.ok, parsed.ok ? "" : parsed.diagnostic.message);
+  if (!parsed.ok) return;
+  const setting = componentSetting(parsed.elements[0]!);
+  assert.equal(setting?.pageId, "cp_card");
+  assert.equal(setting?.overrides?.m_title?.text, "From Card");
+});
+
+test("non-JSX PascalCase helper calling a use* utility is not misdiagnosed as a stateful component", () => {
+  const src = `
+    function useHelperValue() {
+      return 'ok';
+    }
+    function ComputeLabel() {
+      return useHelperValue();
+    }
+    export default function Page() {
+      return <section><div>{ComputeLabel()}</div></section>;
+    }
+  `;
+  const res = parseCode(src, [], PAGE, { mode: "commit" });
+  assert.ok(res.ok, res.ok ? "" : res.diagnostic.message);
+  if (!res.ok) return;
+  assert.equal(res.extractedComponents.length, 0);
+});

@@ -411,6 +411,14 @@ export function createExecutor(host: AgentHost) {
             );
             return error("internal", err instanceof Error ? err.message : "Failed to create component master.");
           }
+          if (host.getPageId() !== pageId || !host.isReady() || !host.canEdit()) {
+            await Promise.allSettled(
+              createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
+            );
+            return host.getPageId() !== pageId || !host.isReady()
+              ? error("page_not_open", "The open page changed.")
+              : error("forbidden", "The open page is no longer editable.");
+          }
           finalElements = bindExtractedComponentInstances(parsed.elements, parsed.pendingInstances, createdMap);
         }
         if (!isEqual(parsed.preamble, host.getPreamble())) host.setPreamble(parsed.preamble);

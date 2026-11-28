@@ -639,6 +639,18 @@ export function findUnboundIdentifier(
     return findUnboundIdentifier(node.body, inner);
   }
 
+  if (t.isClassDeclaration(node) || t.isClassExpression(node)) {
+    if (node.superClass) {
+      const badSuper = findUnboundIdentifier(node.superClass, allowed);
+      if (badSuper) return badSuper;
+    }
+    const inner = new Set(allowed);
+    if (node.id) {
+      inner.add(node.id.name);
+    }
+    return findUnboundIdentifier(node.body, inner);
+  }
+
   if (t.isCatchClause(node)) {
     const inner = new Set(allowed);
     if (node.param) {
@@ -651,7 +663,7 @@ export function findUnboundIdentifier(
   if (t.isBlockStatement(node)) {
     const inner = new Set(allowed);
     for (const stmt of node.body) {
-      if (t.isFunctionDeclaration(stmt) && stmt.id) {
+      if ((t.isFunctionDeclaration(stmt) || t.isClassDeclaration(stmt)) && stmt.id) {
         inner.add(stmt.id.name);
       } else if (t.isVariableDeclaration(stmt) && stmt.kind === "var") {
         for (const decl of stmt.declarations) {

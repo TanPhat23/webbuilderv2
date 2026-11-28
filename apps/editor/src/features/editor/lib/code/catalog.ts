@@ -3,10 +3,17 @@ import {
   componentOverrideFields,
   componentSetting,
   type ComponentOverride,
+  type ComponentOverrides,
 } from "@webbuilder/site-runtime/projects/components";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
 export type OverrideField = keyof ComponentOverride;
+
+export interface PendingComponentInstance {
+  readonly instanceId: string;
+  readonly pascalName: string;
+  readonly overrides?: ComponentOverrides;
+}
 
 export interface ComponentPropBinding {
   readonly nodeId: string;
@@ -120,6 +127,7 @@ export function readStoredComponentProps(
   Object.setPrototypeOf(out, null);
   let count = 0;
   for (const [propName, raw] of Object.entries(source)) {
+    if (count >= MAX_CATALOG_COMPONENTS) break;
     if (
       !propName ||
       FORBIDDEN_PROP_NAMES.has(propName) ||

@@ -1,5 +1,4 @@
 import * as t from "@babel/types";
-import type { ComponentOverrides } from "@webbuilder/site-runtime/projects/components";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import {
   attributeName,
@@ -7,35 +6,36 @@ import {
   CodeError,
   unparen,
 } from "../astLiterals";
-import type { CatalogComponent, ComponentCatalog, ComponentPropBinding } from "../catalog";
+import type {
+  CatalogComponent,
+  ComponentCatalog,
+  ComponentPropBinding,
+  PendingComponentInstance,
+} from "../catalog";
 import {
   extractComponentParamDefaults,
   toNullProtoPropBindings,
   type ComponentPropSlots,
   type ExtractedParamDefaults,
 } from "../codecs/componentCodec";
+import { updateElementSettings } from "../elementBuilder";
 import type { LocatedPage } from "../extractPreamble";
-import { convertElement, updateElementSettings, type ParseContext } from "../parseElements";
+import { convertElement, type ParseContext } from "../parseElements";
 import {
   analyzeModuleScope,
   collectPatternNames,
-  evaluateStaticExpression,
   type ModuleScope,
   type StaticValue,
 } from "./staticScope";
 import { unrollStaticJsxRoot } from "./unrollStaticJsx";
+
+export type { PendingComponentInstance };
 
 export interface ExtractedComponentSpec {
   readonly name: string;
   readonly pascalName: string;
   readonly root: EditorElement;
   readonly propBindings: Readonly<Record<string, ComponentPropBinding>>;
-}
-
-export interface PendingComponentInstance {
-  readonly instanceId: string;
-  readonly pascalName: string;
-  readonly overrides?: ComponentOverrides;
 }
 
 type ComponentFn =
@@ -711,15 +711,15 @@ export function processLocalComponents(input: {
     if (stmt === input.page.statement) continue;
     for (const { name, fn } of extractHelperBindings(stmt)) {
       if (!isPascalCaseName(name)) continue;
-      const hookCall = findHookCallInNode(fn.body);
       const jsxRoot = returnedJsx(fn);
+      if (!jsxRoot) continue;
+      const hookCall = findHookCallInNode(fn.body);
       if (hookCall) {
         throw new CodeError(
           `Local helper component '${name}' uses React hooks. Keep hooks on the page component for now (stateful extracted components arrive in Sub-project 3).`,
           hookCall.loc ?? fn.loc,
         );
       }
-      if (!jsxRoot) continue;
       if (t.isJSXFragment(jsxRoot)) {
         throw new CodeError(
           `Local helper component '${name}' must return a single root element, not a fragment.`,

@@ -1,35 +1,12 @@
 import { generate } from "@babel/generator";
 import * as t from "@babel/types";
 import { isEqual } from "lodash-es";
-import type { AuthVisibility } from "@webbuilder/site-runtime/lib/site-auth";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
-import { componentSetting, type ComponentSetting } from "@webbuilder/site-runtime/projects/components";
+import { componentSetting } from "@webbuilder/site-runtime/projects/components";
 import type {
-  AudioSettings,
-  BlockquoteSettings,
-  ButtonSettings,
-  CarouselSettings,
-  CheckboxSettings,
-  CMSContentSettings,
-  CodeSettings,
-  ElementEvents,
-  FormSettings,
   FrameElement,
-  HeadingSettings,
-  IconSettings,
-  IFrameSettings,
-  ImageSettings,
-  InputSettings,
-  LabelSettings,
-  ProgressSettings,
-  RadioSettings,
-  ResponsiveStyles,
-  SelectSettings,
   TableColumnDefinition,
-  TableSettings,
-  TextareaSettings,
   TextElement,
-  VideoSettings,
 } from "@webbuilder/site-runtime/types/elements";
 import type { EditorElement, ElementType } from "@webbuilder/site-runtime/types/global.type";
 import {
@@ -43,7 +20,11 @@ import {
   stringAttributeValue,
   tagName,
 } from "./astLiterals";
-import { EMPTY_COMPONENT_CATALOG, type ComponentCatalog } from "./catalog";
+import {
+  EMPTY_COMPONENT_CATALOG,
+  type ComponentCatalog,
+  type PendingComponentInstance,
+} from "./catalog";
 import { splitClasses, styleClasses } from "./classNames";
 import {
   matchPropExpression,
@@ -58,19 +39,13 @@ import {
   readCodeText,
   readCodeVisible,
 } from "./customCode";
+import { instantiateElement, isPlainRecord, type LooseRecord } from "./elementBuilder";
 import { generateStrategies } from "./generatestrategies";
-import type { PendingComponentInstance } from "./normalize/extractComponents";
 import {
   evaluateStaticExpression,
   findUnboundIdentifier,
   type StaticValue,
 } from "./normalize/staticScope";
-
-type LooseRecord = Record<string, unknown>;
-type SettingsEnvelope<S extends object> = (S & {
-  component?: ComponentSetting;
-  authVisibility?: AuthVisibility;
-}) | null;
 
 const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> = new Set([
   "Heading",
@@ -239,10 +214,6 @@ function isDynamicBoundAttr(
   if (!attr || !t.isJSXExpressionContainer(attr.value)) return false;
   if (t.isJSXEmptyExpression(attr.value.expression)) return false;
   return !evaluateStaticExpression(attr.value.expression, staticConsts).ok;
-}
-
-function isPlainRecord(value: unknown): value is LooseRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function hasGenerateStrategy(type: string): boolean {
@@ -592,11 +563,13 @@ function createTextElement(
   tailwindStyles?: string,
   codeText?: readonly CodeTextSegment[],
   codeVisible?: string,
+  codeProps?: readonly string[],
 ): TextElement {
   if (!pageId) throw new CodeError("There's no active page to add elements to.", loc);
   const extraSettings: LooseRecord = {};
   if (codeText && codeText.length > 0) extraSettings.codeText = codeText;
   if (codeVisible) extraSettings.codeVisible = codeVisible;
+  if (codeProps && codeProps.length > 0) extraSettings.codeProps = codeProps;
   return {
     id: newEntityId(),
     type: "Text",
@@ -787,9 +760,13 @@ function convertHtmlTableRow(
   const rowId = newEntityId();
   const trAttrs = readAttributes(tr);
   const consts = constsMap(ctx);
-  const rowClasses = splitClasses(
-    stringAttributeValue(trAttrs, "className", true, consts) ?? "",
-  ).join(" ");
+  const dynamicRowClass = isDynamicBoundAttr(trAttrs.get("className"), consts);
+  const rowClasses = dynamicRowClass
+    ? ""
+    : splitClasses(
+        stringAttributeValue(trAttrs, "className", true, consts) ?? "",
+      ).join(" ");
+  const rowCodeProps = collectCodeProps(tr, "Frame", "tr", consts);
   const { elements: cellNodes } = splitChildren(tr, splitOpts(ctx, false));
 
   const cells: EditorElement[] = cellNodes
@@ -798,10 +775,15 @@ function convertHtmlTableRow(
       assertAttributesScoped(cell, boundSet(ctx), constsMap(ctx));
       const cellSplit = splitChildren(cell, splitOpts(ctx, true));
       const cellAttrs = readAttributes(cell);
-      const cellTw = splitClasses(
-        stringAttributeValue(cellAttrs, "className", true, consts) ?? "",
-      ).join(" ");
+      const cellTag = tagName(cell);
+      const dynamicCellClass = isDynamicBoundAttr(cellAttrs.get("className"), consts);
+      const cellTw = dynamicCellClass
+        ? ""
+        : splitClasses(
+            stringAttributeValue(cellAttrs, "className", true, consts) ?? "",
+          ).join(" ");
       if (cellSplit.elements.length === 0) {
+        const cellCodeProps = collectCodeProps(cell, "Text", cellTag, consts);
         return createTextElement(
           pageId,
           rowId,
@@ -809,12 +791,22 @@ function convertHtmlTableRow(
           cell.loc,
           cellTw || undefined,
           cellSplit.codeText,
+          undefined,
+          cellCodeProps,
         );
       }
       const cellId = newEntityId();
       const nestedChildren = cellSplit.elements.map((el) =>
         convertElement(el, cellId, ctx, cellSplit.visibilityByElement.get(el)),
       );
+      const cellCodeProps = collectCodeProps(cell, "Frame", cellTag, consts);
+      const cellSettings: LooseRecord = {};
+      if (cellSplit.codeText && cellSplit.codeText.length > 0) {
+        cellSettings.codeText = cellSplit.codeText;
+      }
+      if (cellCodeProps.length > 0) {
+        cellSettings.codeProps = cellCodeProps;
+      }
       const frameCell: FrameElement = {
         id: cellId,
         type: "Frame",
@@ -822,12 +814,16 @@ function convertHtmlTableRow(
         parentId: rowId,
         content: cellSplit.text,
         styles: {},
-        settings: cellSplit.codeText ? { codeText: cellSplit.codeText } : null,
+        settings: Object.keys(cellSettings).length > 0 ? cellSettings : null,
         ...(cellTw ? { tailwindStyles: cellTw } : {}),
         elements: nestedChildren,
       };
       return frameCell;
     });
+
+  const rowSettings: LooseRecord = {};
+  if (codeVisible) rowSettings.codeVisible = codeVisible;
+  if (rowCodeProps.length > 0) rowSettings.codeProps = rowCodeProps;
 
   return {
     id: rowId,
@@ -836,7 +832,7 @@ function convertHtmlTableRow(
     parentId: tableId,
     content: "",
     styles: {},
-    settings: codeVisible ? { codeVisible } : null,
+    settings: Object.keys(rowSettings).length > 0 ? rowSettings : null,
     ...(rowClasses ? { tailwindStyles: rowClasses } : {}),
     elements: cells,
   };
@@ -1002,221 +998,6 @@ function toComponentInstance(
   return { ...existing, parentId };
 }
 
-function wrapSettings<S extends object>(
-  seed: S,
-  raw: LooseRecord | null,
-): SettingsEnvelope<S> {
-  if (raw === null) return null;
-  const target: S & { component?: ComponentSetting; authVisibility?: AuthVisibility } = {
-    ...seed,
-  };
-  return Object.assign(target, raw);
-}
-
-interface BuiltElementFields {
-  readonly id: string;
-  readonly pageId: string;
-  readonly parentId: string | undefined;
-  readonly content: string;
-  readonly name: string | undefined;
-  readonly styles: ResponsiveStyles;
-  readonly tailwindStyles: string | undefined;
-  readonly hasTailwindKey: boolean;
-  readonly href: string | undefined;
-  readonly hasHrefKey: boolean;
-  readonly src: string | undefined;
-  readonly hasSrcKey: boolean;
-  readonly order: number | undefined;
-  readonly orderKey: string | undefined;
-  readonly events: ElementEvents | undefined;
-  readonly settings: LooseRecord | null;
-  readonly elements: EditorElement[] | undefined;
-}
-
-function instantiateElement(type: ElementType, f: BuiltElementFields): EditorElement {
-  const common = {
-    id: f.id,
-    pageId: f.pageId,
-    parentId: f.parentId,
-    content: f.content,
-    styles: f.styles,
-    ...(f.name !== undefined ? { name: f.name } : {}),
-    ...(f.hasTailwindKey ? { tailwindStyles: f.tailwindStyles } : {}),
-    ...(f.hasHrefKey ? { href: f.href } : {}),
-    ...(f.hasSrcKey ? { src: f.src } : {}),
-    ...(f.order !== undefined ? { order: f.order } : {}),
-    ...(f.orderKey !== undefined ? { orderKey: f.orderKey } : {}),
-    ...(f.events !== undefined ? { events: f.events } : {}),
-  };
-  const children = f.elements ?? [];
-
-  switch (type) {
-    case "Text":
-      return { ...common, type: "Text", settings: wrapSettings({}, f.settings) };
-    case "Span":
-      return { ...common, type: "Span", settings: wrapSettings({}, f.settings) };
-    case "Heading": {
-      const rawLvl = f.settings?.level;
-      const level: HeadingSettings["level"] =
-        rawLvl === 1 ||
-        rawLvl === 2 ||
-        rawLvl === 3 ||
-        rawLvl === 4 ||
-        rawLvl === 5 ||
-        rawLvl === 6
-          ? rawLvl
-          : 2;
-      const seed: HeadingSettings & {
-        component?: ComponentSetting;
-        authVisibility?: AuthVisibility;
-      } = { level };
-      return {
-        ...common,
-        type: "Heading",
-        settings: Object.assign(seed, f.settings ?? {}, { level }),
-      };
-    }
-    case "Label":
-      return { ...common, type: "Label", settings: wrapSettings<LabelSettings>({}, f.settings) };
-    case "Blockquote":
-      return {
-        ...common,
-        type: "Blockquote",
-        settings: wrapSettings<BlockquoteSettings>({}, f.settings),
-      };
-    case "Code":
-      return { ...common, type: "Code", settings: wrapSettings<CodeSettings>({}, f.settings) };
-    case "Separator":
-      return { ...common, type: "Separator", settings: wrapSettings({}, f.settings) };
-    case "Icon":
-      return { ...common, type: "Icon", settings: wrapSettings<IconSettings>({}, f.settings) };
-    case "Image":
-      return { ...common, type: "Image", settings: wrapSettings<ImageSettings>({}, f.settings) };
-    case "Video":
-      return { ...common, type: "Video", settings: wrapSettings<VideoSettings>({}, f.settings) };
-    case "Audio":
-      return { ...common, type: "Audio", settings: wrapSettings<AudioSettings>({}, f.settings) };
-    case "IFrame":
-      return { ...common, type: "IFrame", settings: wrapSettings<IFrameSettings>({}, f.settings) };
-    case "Button":
-      return { ...common, type: "Button", settings: wrapSettings<ButtonSettings>({}, f.settings) };
-    case "Link":
-      return {
-        ...common,
-        type: "Link",
-        settings: wrapSettings({}, f.settings),
-        ...(f.elements !== undefined ? { elements: f.elements } : {}),
-      };
-    case "Input":
-      return { ...common, type: "Input", settings: wrapSettings<InputSettings>({}, f.settings) };
-    case "Textarea":
-      return {
-        ...common,
-        type: "Textarea",
-        settings: wrapSettings<TextareaSettings>({}, f.settings),
-      };
-    case "Checkbox":
-      return {
-        ...common,
-        type: "Checkbox",
-        settings: wrapSettings<CheckboxSettings>({}, f.settings),
-      };
-    case "Radio":
-      return { ...common, type: "Radio", settings: wrapSettings<RadioSettings>({}, f.settings) };
-    case "Progress":
-      return {
-        ...common,
-        type: "Progress",
-        settings: wrapSettings<ProgressSettings>({}, f.settings),
-      };
-    case "List":
-      return { ...common, type: "List", settings: wrapSettings({}, f.settings), elements: children };
-    case "Select":
-      return {
-        ...common,
-        type: "Select",
-        settings: wrapSettings<SelectSettings>({}, f.settings),
-        elements: children,
-      };
-    case "Form":
-      return {
-        ...common,
-        type: "Form",
-        settings: wrapSettings<FormSettings>({}, f.settings),
-        elements: children,
-      };
-    case "Table":
-      return {
-        ...common,
-        type: "Table",
-        settings: wrapSettings<TableSettings>({}, f.settings),
-        elements: children,
-      };
-    case "Frame":
-      return { ...common, type: "Frame", settings: wrapSettings({}, f.settings), elements: children };
-    case "Section":
-      return {
-        ...common,
-        type: "Section",
-        settings: wrapSettings({}, f.settings),
-        elements: children,
-      };
-    case "Nav":
-      return { ...common, type: "Nav", settings: wrapSettings({}, f.settings), elements: children };
-    case "Header":
-      return {
-        ...common,
-        type: "Header",
-        settings: wrapSettings({}, f.settings),
-        elements: children,
-      };
-    case "Footer":
-      return {
-        ...common,
-        type: "Footer",
-        settings: wrapSettings({}, f.settings),
-        elements: children,
-      };
-    case "Article":
-      return {
-        ...common,
-        type: "Article",
-        settings: wrapSettings({}, f.settings),
-        elements: children,
-      };
-    case "Aside":
-      return { ...common, type: "Aside", settings: wrapSettings({}, f.settings), elements: children };
-    case "CMSContentList":
-      return {
-        ...common,
-        type: "CMSContentList",
-        settings: wrapSettings<CMSContentSettings>({}, f.settings),
-        elements: children,
-      };
-    case "CMSContentItem":
-      return {
-        ...common,
-        type: "CMSContentItem",
-        settings: wrapSettings<CMSContentSettings>({}, f.settings),
-        elements: children,
-      };
-    case "CMSContentGrid":
-      return {
-        ...common,
-        type: "CMSContentGrid",
-        settings: wrapSettings<CMSContentSettings>({}, f.settings),
-        elements: children,
-      };
-    case "Carousel":
-      return {
-        ...common,
-        type: "Carousel",
-        settings: wrapSettings<CarouselSettings>({}, f.settings),
-        elements: children,
-      };
-  }
-}
-
 const ICON_CANDIDATES: readonly ElementType[] = ["Icon"];
 
 const TEXT_OVERRIDE_TYPES: ReadonlySet<ElementType> = new Set([
@@ -1278,34 +1059,6 @@ function recordPropSlotBinding(
   });
 }
 
-/** Returns a cloned `EditorElement` with `settings` transformed by `updater`. */
-export function updateElementSettings(
-  el: EditorElement,
-  updater: (prev: LooseRecord | null) => LooseRecord | null,
-): EditorElement {
-  const prevSettings = isPlainRecord(el.settings) ? el.settings : null;
-  const nextSettings = updater(prevSettings);
-  return instantiateElement(el.type, {
-    id: el.id,
-    pageId: el.pageId,
-    parentId: el.parentId,
-    content: el.content,
-    name: el.name,
-    styles: el.styles ?? {},
-    tailwindStyles: el.tailwindStyles,
-    hasTailwindKey: "tailwindStyles" in el,
-    href: el.href,
-    hasHrefKey: "href" in el,
-    src: el.src,
-    hasSrcKey: "src" in el,
-    order: el.order,
-    orderKey: el.orderKey,
-    events: el.events,
-    settings: nextSettings,
-    elements: "elements" in el && Array.isArray(el.elements) ? el.elements : undefined,
-  });
-}
-
 export function convertElement(
   node: t.JSXElement,
   parentId: string | undefined,
@@ -1315,10 +1068,10 @@ export function convertElement(
   const tag = tagName(node);
   const lucideIconName = ctx.lucideImports?.get(tag);
   if (lucideIconName === undefined && !ctx.uiImports?.has(tag)) {
-    const resolvedName = ctx.projectImportAliases?.get(tag) ?? tag;
-    const catalogEntry =
-      ctx.catalog?.byPascalName.get(tag) ??
-      ctx.catalog?.byPascalName.get(resolvedName);
+    const aliased = ctx.projectImportAliases?.get(tag);
+    const catalogEntry = aliased
+      ? ctx.catalog?.byPascalName.get(aliased)
+      : ctx.catalog?.byPascalName.get(tag);
     if (catalogEntry) {
       const isPending = ctx.pendingComponentNames?.has(catalogEntry.pascalName) ?? false;
       return parseComponentInstance(node, catalogEntry, parentId, ctx, codeVisible, {

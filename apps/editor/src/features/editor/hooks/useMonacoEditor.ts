@@ -66,6 +66,11 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const valueRef = useRef<string>(initialValue);
   valueRef.current = value;
   const [pendingComponentNames, setPendingComponentNames] = useState<readonly string[]>([]);
+  const pendingComponentNamesRef = useRef<readonly string[]>([]);
+  const updatePendingComponentNames = useCallback((names: readonly string[]) => {
+    pendingComponentNamesRef.current = names;
+    setPendingComponentNames(names);
+  }, []);
   const [isCommitting, setIsCommitting] = useState(false);
   const isCommittingRef = useRef(false);
   const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(
@@ -109,9 +114,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const preambleRef = useRef(preamble);
   preambleRef.current = preamble;
   useEffect(() => {
-    forceApplyGeneratedRef.current = false;
+    forceApplyTargetRef.current = null;
+    updatePendingComponentNames([]);
     setPreamble(readStoredPreamble(pageId));
-  }, [pageId]);
+  }, [pageId, updatePendingComponentNames]);
   const replaceTree = useReplaceTree();
   const monacoRef = useRef<Monaco | null>(null);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,7 +127,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const generatedCodeRef = useRef<string | undefined>(undefined);
 
   const isEditorFocusedRef = useRef(false);
-  const forceApplyGeneratedRef = useRef(false);
+  const forceApplyTargetRef = useRef<EditorElement[] | null>(null);
   const lastAppliedCodeRef = useRef<string | null>(null);
   const pendingCodeRef = useRef<string | null>(null);
 
@@ -177,7 +183,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
 
     if (result.extractedComponents.length === 0) {
       clearDiagnostics();
-      setPendingComponentNames([]);
+      updatePendingComponentNames([]);
       if (!isEqual(result.preamble, preambleRef.current)) {
         savePreamble(activePageId, result.preamble);
         setPreamble(result.preamble);
@@ -235,13 +241,13 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       if (useElementStore.getState().activePage?.pageId !== activePageId) return;
 
       clearDiagnostics();
-      setPendingComponentNames([]);
+      updatePendingComponentNames([]);
       if (!isEqual(result.preamble, preambleRef.current)) {
         savePreamble(activePageId, result.preamble);
         setPreamble(result.preamble);
       }
       if (createdMasters.length > 0) {
-        forceApplyGeneratedRef.current = true;
+        forceApplyTargetRef.current = boundElements;
       }
       replaceTree(boundElements);
       toast.success(
@@ -265,6 +271,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     queryClient,
     replaceTree,
     setDiagnosticMarker,
+    updatePendingComponentNames,
     userId,
   ]);
 
@@ -286,6 +293,9 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     editor.onDidFocusEditorWidget(() => (isEditorFocusedRef.current = true));
     editor.onDidBlurEditorWidget(() => {
       isEditorFocusedRef.current = false;
+      if (pendingComponentNamesRef.current.length > 0 || isCommittingRef.current) {
+        return;
+      }
       const pending = pendingCodeRef.current;
       if (pending && editorRef.current) {
         try {
@@ -396,16 +406,28 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (!generated) return;
     const code = generated.code ?? "";
     generatedCodeRef.current = code;
-    if ((!isEditorFocusedRef.current || forceApplyGeneratedRef.current) && editorRef.current) {
+    const shouldForce =
+      forceApplyTargetRef.current !== null &&
+      debouncedElements === forceApplyTargetRef.current &&
+      !isFetching;
+    if ((pendingComponentNamesRef.current.length > 0 && !shouldForce) || isCommittingRef.current) {
+      if (editorRef.current) {
+        pendingCodeRef.current = code;
+      }
+      return;
+    }
+    if ((!isEditorFocusedRef.current || shouldForce) && editorRef.current) {
       try {
-        forceApplyGeneratedRef.current = false;
+        if (shouldForce) {
+          forceApplyTargetRef.current = null;
+        }
         // Set first: the editor reports this write as a change, which must not
         // be mistaken for typing.
         lastAppliedCodeRef.current = code;
         setValue(code);
         editorRef.current.setValue(code);
         pendingCodeRef.current = null;
-        setPendingComponentNames([]);
+        updatePendingComponentNames([]);
         clearDiagnostics();
       } catch (err) {
         console.error("Failed to apply generated code to editor", err);
@@ -416,7 +438,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     } else {
       setValue(code);
     }
-  }, [generated, clearDiagnostics]);
+  }, [generated, isFetching, debouncedElements, clearDiagnostics, updatePendingComponentNames]);
 
   /** Reads the edited code back into the design, or marks what it couldn't read. */
   const applyCode = async (code: string) => {
@@ -436,7 +458,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       return;
     }
     clearDiagnostics();
-    setPendingComponentNames(result.pendingComponentNames);
+    updatePendingComponentNames(result.pendingComponentNames);
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
     if (!isEqual(result.preamble, preambleRef.current)) {
       savePreamble(activePageId, result.preamble);
