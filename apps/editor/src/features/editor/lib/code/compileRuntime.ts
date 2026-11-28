@@ -66,11 +66,17 @@ function isNode(value: unknown): value is t.Node {
   return isRecord(value) && typeof value.type === "string" && value.type in t.VISITOR_KEYS;
 }
 
-function readCodeProps(settings: unknown): readonly string[] | undefined {
+function readCodeProps(id: string, settings: unknown): readonly string[] | undefined {
   if (!isRecord(settings) || !Array.isArray(settings.codeProps)) return undefined;
   const props = settings.codeProps.filter(
-    (entry): entry is string => typeof entry === "string" && entry.trim().length > 0 && entry.length <= MAX_CODE_PROP_LENGTH,
+    (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
   );
+  if (props.some((entry) => entry.length > MAX_CODE_PROP_LENGTH)) {
+    throw new RuntimeCompileError(
+      "binding",
+      `element "${id}" has a code prop longer than ${MAX_CODE_PROP_LENGTH} characters.`,
+    );
+  }
   return props.length > 0 ? props.slice(0, MAX_CODE_PROPS) : undefined;
 }
 
@@ -78,7 +84,7 @@ function collectBoundElements(elements: readonly EditorElement[], out: BoundElem
   for (const element of elements) {
     const visible = readCodeVisible(element.settings);
     const text = readCodeText(element.settings);
-    const props = readCodeProps(element.settings);
+    const props = readCodeProps(element.id, element.settings);
     if (visible !== undefined || text !== undefined || props !== undefined) {
       out.push({ id: element.id, visible, text, props });
     }
@@ -111,6 +117,7 @@ function rejectionFor(node: t.Node): string | null {
     return "exports are not supported in page code.";
   }
   if (t.isImport(node) || t.isImportExpression(node)) return "dynamic import() is not supported at runtime.";
+  if (t.isMetaProperty(node) && node.meta.name === "import") return "import.meta is not supported at runtime.";
   if (t.isTSEnumDeclaration(node)) return "enums are not supported; use a const object.";
   if (t.isTSModuleDeclaration(node)) return "namespaces are not supported.";
   if (t.isTSParameterProperty(node)) return "constructor parameter properties are not supported.";
@@ -134,6 +141,9 @@ function stripNode(section: Section, input: t.Node): t.Node | typeof REMOVE {
   const rejection = rejectionFor(node);
   if (rejection) throw new RuntimeCompileError(section, rejection, node.loc?.start);
 
+  if (t.isFunction(node)) {
+    node.params = node.params.filter((param) => !(t.isIdentifier(param) && param.name === "this"));
+  }
   for (const field of TS_ONLY_FIELDS) Reflect.deleteProperty(node, field);
   if (t.isIdentifier(node) || t.isObjectPattern(node) || t.isArrayPattern(node) || t.isRestElement(node)) {
     node.optional = null;
@@ -252,6 +262,7 @@ function compileImports(source: string): CompiledImports {
     }
     const named: t.ObjectProperty[] = [];
     for (const spec of valueSpecifiers) {
+      assertNotReserved("imports", spec.local);
       bound.add(spec.local.name);
       if (t.isImportDefaultSpecifier(spec)) {
         out.push(
@@ -275,6 +286,22 @@ function compileImports(source: string): CompiledImports {
     }
   }
   return { code: out.map(emit).join("\n"), bound };
+}
+
+const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set(["__wbBindings", "__wbText", "__wbWarn", "__require", "__cn"]);
+
+function assertNotReserved(section: Section, identifier: t.Identifier): void {
+  if (RESERVED_IDENTIFIERS.has(identifier.name)) {
+    throw new RuntimeCompileError(section, `"${identifier.name}" is a reserved identifier; choose another name.`, identifier.loc?.start);
+  }
+}
+
+function assertNoReservedDeclarations(section: Section, statements: readonly t.Statement[]): void {
+  for (const statement of statements) {
+    for (const identifier of Object.values(t.getBindingIdentifiers(statement, false, true))) {
+      if (t.isIdentifier(identifier)) assertNotReserved(section, identifier);
+    }
+  }
 }
 
 function topLevelNames(statements: readonly t.Statement[]): Set<string> {
@@ -345,13 +372,31 @@ const RUNTIME_HELPERS = [
   'const __wbWarn = (id, error) => { if (typeof console !== "undefined") console.warn(`[code-runtime] binding for element ${id} failed`, error); };',
 ].join("\n");
 
+/** The runtime evaluates the output with `new Function`, so it must parse as a plain-script function body. */
+function assertRunsAsFunctionBody(compiledJs: string): void {
+  try {
+    parse(`function __f(__require, __cn) {\n${compiledJs}\n}`, { sourceType: "script" });
+  } catch (err) {
+    const message = err instanceof Error ? err.message.replace(/\s*\(\d+:\d+\)$/, "") : "it could not be parsed.";
+    throw new RuntimeCompileError("binding", `the page code cannot run as a function body: ${message}`);
+  }
+}
+
 function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): string {
   const bound = collectBoundElements(elements, []);
   if (isEmptyPreamble(preamble) && bound.length === 0) return "";
 
   const imports = compileImports(preamble.imports);
-  const top = stripStatements("top", parseStatements("top", preamble.top));
+  const topStatements = parseStatements("top", preamble.top);
+  for (const statement of topStatements) {
+    if (t.isReturnStatement(statement)) {
+      throw new RuntimeCompileError("top", "top-level code cannot return.", statement.loc?.start);
+    }
+  }
+  assertNoReservedDeclarations("top", topStatements);
+  const top = stripStatements("top", topStatements);
   const bodyStatements = parseStatements("body", preamble.body);
+  assertNoReservedDeclarations("body", bodyStatements);
   for (const statement of bodyStatements) {
     if (t.isReturnStatement(statement)) {
       throw new RuntimeCompileError("body", "the component body cannot return before the JSX.", statement.loc?.start);
@@ -372,7 +417,7 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   lines.push("return __wbBindings;", "};");
   const compiledJs = lines.join("\n");
 
-  parseStatements("binding", compiledJs);
+  assertRunsAsFunctionBody(compiledJs);
   return compiledJs;
 }
 

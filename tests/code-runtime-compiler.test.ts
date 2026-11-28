@@ -180,3 +180,49 @@ test("output larger than 150 KB is rejected", () => {
   ]);
   assert.equal(failure.error, "Compiled runtime exceeds 150 KB limit.");
 });
+
+test("code that cannot run as a function body is rejected", () => {
+  const awaited = compileError(preamble({ body: "const r = await Promise.resolve(1);" }));
+  assert.match(awaited.error, /cannot run|await/i);
+  assert.match(compileError(preamble({ top: "const r = await Promise.resolve(1);" })).error, /cannot run|await/i);
+  assert.match(compileError(preamble({ top: "const url = import.meta.url;" })).error, /^top \(line 1\): import\.meta is not supported/);
+  assert.match(compileError(preamble({ body: "const url = import.meta.env;" })).error, /^body \(line 1\): import\.meta is not supported/);
+});
+
+test("a TypeScript this parameter is stripped", () => {
+  const js = compileOk(
+    preamble({ top: "function describe(this: unknown, a: number): number { return a + 1; }" }),
+    [el("n", { codeText: [{ expr: "describe(1)" }] })],
+  );
+  assert.equal(js.includes("this:"), false);
+  assert.deepEqual(firstBindings(js), { n: { text: "2" } });
+});
+
+test("return at the top level of top is rejected", () => {
+  const failure = compileError(preamble({ top: "const a = 1;\nreturn a;" }));
+  assert.match(failure.error, /^top \(line 2\): .*cannot return/);
+  assert.equal(failure.line, 2);
+});
+
+test("reserved internal identifiers are rejected by name", () => {
+  const cases: [Partial<Preamble>, string, string][] = [
+    [{ body: "const __wbBindings = 1;" }, "__wbBindings", "body"],
+    [{ top: "function __wbText() {}" }, "__wbText", "top"],
+    [{ top: "const __wbWarn = 1;" }, "__wbWarn", "top"],
+    [{ top: "const __require = 1;" }, "__require", "top"],
+    [{ body: "let __cn = 1;" }, "__cn", "body"],
+    [{ imports: 'import { z as __cn } from "zod";' }, "__cn", "imports"],
+  ];
+  for (const [parts, name, section] of cases) {
+    const failure = compileError(preamble(parts));
+    assert.match(failure.error, new RegExp(`^${section} \\(line 1\\): "${name}" is a reserved identifier`));
+    assert.equal(failure.line, 1);
+  }
+});
+
+test("a code prop that is too long is an error, not silently dropped", () => {
+  const long = `title="${"x".repeat(2_001)}"`;
+  const failure = compileError(preamble({}), [el("wide", { codeProps: ["disabled", long] })]);
+  assert.match(failure.error, /wide/);
+  assert.match(failure.error, /2000 characters/);
+});
