@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import { readDocument } from "@webbuilder/site-runtime/interactions/logicSnapshot";
 import {
   buildComponentCatalog,
   MAX_CATALOG_COMPONENTS,
@@ -119,11 +120,10 @@ export const Route = createFileRoute("/api/generate-code")({
           // Optional: the variables and flows the elements' interactions use.
           let logic: InteractionLogic | undefined;
           if (body?.logic !== undefined && body.logic !== null) {
-            const rawLogic = isRecord(body.logic) ? body.logic : {};
-            logic = {
-              variables: isRecord(rawLogic.variables) ? rawLogic.variables : {},
-              flows: isRecord(rawLogic.flows) ? rawLogic.flows : {},
-            };
+            const doc = readDocument(body.logic);
+            if (doc) {
+              logic = { variables: doc.variables, flows: doc.flows };
+            }
           }
 
           // Optional: code the user wrote around the JSX. Only formatted, never run.

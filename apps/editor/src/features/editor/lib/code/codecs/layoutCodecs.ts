@@ -26,9 +26,10 @@ function cmsContainerCodec<
   return {
     type,
     generate(element, ctx) {
+      const settings = "settings" in element ? element.settings : undefined;
       const attrs = [
         classNameAttr(element),
-        ...settingsToAttributes(element.settings),
+        ...settingsToAttributes(settings),
       ];
       return jsxEl(type, attrs, buildContainerChildren(element, ctx));
     },
