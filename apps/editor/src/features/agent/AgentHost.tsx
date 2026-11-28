@@ -21,6 +21,8 @@ import { useCollaborationOptional } from "@/features/collaboration/context/Colla
 import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import { readStoredPreamble, savePreamble } from "@/features/editor/lib/code/customCode";
+import { readPageCodePreamble, sameCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
 import { elementService } from "@/features/elements/services/element.service";
 import { getProjectById, getProjectPages, updateProject } from "@/features/projects/api/project.api";
 import { createPage, deleteProjectPage } from "@/features/projects/api/page.api";
@@ -353,6 +355,16 @@ export function AgentHost(): null {
       },
       getPreamble: () => readStoredPreamble(pageOf()),
       setPreamble: (next) => savePreamble(pageOf(), next),
+      persistCodeRuntime: (pageId, codePreamble) => {
+        const { projectId } = live.current;
+        if (!projectId) return;
+        const pages = queryClient.getQueryData<Page[]>(projectKeys.pages(projectId));
+        if (sameCodePreamble(readPageCodePreamble(pages, pageId), codePreamble)) return;
+        savePageCodePreamble(queryClient, projectId, pageId, codePreamble).catch((err: unknown) => {
+          console.error("Failed to save the page code", err);
+          toast.error("Couldn't save the page code from your CLI.");
+        });
+      },
       notifyChanged: (summary) => {
         useAgentActivity.getState().mark(false);
         toast("Your CLI changed the page", {

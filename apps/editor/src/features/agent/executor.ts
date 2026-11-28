@@ -16,6 +16,9 @@ import {
   parseCode,
 } from "@/features/editor/lib/code/parseCode";
 import type { Preamble } from "@/features/editor/lib/code/customCode";
+import { compilePageRuntime } from "@/features/editor/lib/code/compileRuntime";
+import { toPersistedCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 import { generateThemeFile, parseThemeFile } from "@/features/editor/lib/workspace/themeFile";
 import {
   buildVirtualFileTree,
@@ -110,6 +113,8 @@ export interface AgentHost {
   generateCode(): Promise<string>;
   getPreamble(): Preamble;
   setPreamble(next: Preamble): void;
+  /** Saves the page's compiled code to the server so Preview and the live site run it; null clears it. */
+  persistCodeRuntime?(pageId: string, codePreamble: PersistedCodePreamble | null): void;
   /** After a successful write: for the toast and the status badge. */
   notifyChanged(summary: string): void;
 }
@@ -122,6 +127,11 @@ const MAX_THEME_JSON = 20_000;
 const REMEMBER = 50;
 
 const error = (code: string, message: string, issues?: { path: string; message: string }[]): AgentOutcome => ({ ok: false, error: { code, message, ...(issues && { issues }) } });
+
+/** Tells the CLI that applied code will not run live, and why. */
+function runtimeWarning(runtimeError: string | undefined): { runtimeWarning?: string } {
+  return runtimeError ? { runtimeWarning: `The code was applied but cannot run live: ${runtimeError}` } : {};
+}
 
 function toRecord(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -332,7 +342,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     code: string,
     isCompPageOverride?: boolean,
   ): Promise<
-    | { readonly ok: true; readonly createdComponents: readonly string[] }
+    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string }
     | { readonly ok: false; readonly outcome: AgentOutcome }
   > {
     if (!code) {
@@ -415,7 +425,13 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       host.replaceTree(finalElements);
       host.notifyChanged("code updated");
     }
-    return { ok: true, createdComponents: parsed.extractedComponents.map((c) => c.name) };
+    const runtime = compilePageRuntime(parsed.preamble, finalElements);
+    if (runtime.ok) host.persistCodeRuntime?.(pageId, toPersistedCodePreamble(parsed.preamble, runtime.compiledJs));
+    return {
+      ok: true,
+      createdComponents: parsed.extractedComponents.map((c) => c.name),
+      ...(runtime.ok ? {} : { runtimeError: runtime.error }),
+    };
   }
 
   async function listVirtualFiles(): Promise<AgentOutcome> {
@@ -608,6 +624,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           pageId: existing.pageId,
           updated: true,
           ...(applied.createdComponents.length > 0 ? { createdComponents: applied.createdComponents } : {}),
+          ...runtimeWarning(applied.runtimeError),
         },
       };
     }
@@ -872,6 +889,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
             ...(applied.createdComponents.length > 0
               ? { createdComponents: applied.createdComponents }
               : {}),
+            ...runtimeWarning(applied.runtimeError),
           },
         };
       }

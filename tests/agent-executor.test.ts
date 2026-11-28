@@ -773,3 +773,36 @@ test("write_file new page fails with editor_locked or whyNotEditable and does no
   }
   assert.equal(createdPages.length, 0);
 });
+
+test("set_code saves the compiled page code so it runs live, and reports code that cannot run", async () => {
+  const saved: { pageId: string; codePreamble: unknown }[] = [];
+  const { h } = host({ persistCodeRuntime: (pageId, codePreamble) => saved.push({ pageId, codePreamble }) });
+  const code = [
+    'import { useState } from "react";',
+    "",
+    "export default function Generated() {",
+    "  const [count, setCount] = useState(0);",
+    "  return (",
+    '    <section data-element-id="sec">',
+    "      <button onClick={() => setCount((c) => c + 1)}>Clicked {count} times</button>",
+    "    </section>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  const out = await createExecutor(h)(req("set_code", { code }));
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].pageId, PAGE);
+  const persisted = saved[0].codePreamble as { version: number; body: string; compiledJs?: string };
+  assert.equal(persisted.version, 1);
+  assert.equal(persisted.body, "const [count, setCount] = useState(0);");
+  assert.match(persisted.compiledJs ?? "", /useCompiledPageBindings/);
+  assert.equal(JSON.stringify(out).includes("runtimeWarning"), false);
+
+  const broken = code.replace('import { useState } from "react";', 'import { useState } from "react";\nimport fs from "fs";');
+  const warned = await createExecutor(h)(req("set_code", { code: broken }));
+  assert.equal(warned.ok, true, JSON.stringify(warned));
+  assert.match(JSON.stringify(warned), /The code was applied but cannot run live: imports \(line 2\)/);
+  assert.equal(saved.length, 1, "code that cannot run is not saved");
+});
