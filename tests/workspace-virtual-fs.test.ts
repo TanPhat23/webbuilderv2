@@ -79,6 +79,11 @@ test("parseNewVirtualFilePath parses valid pages/components and rejects traversa
     "src/pages/../../evil.tsx",
     "/src/pages/abs.tsx",
     "src/pages/bad\0.tsx",
+    "src/pages/ .tsx",
+    "src/pages/about/ .tsx",
+    "src/pages/About.tsx",
+    `src/pages/${"a".repeat(250)}.tsx`,
+    `src/components/A${"a".repeat(250)}.tsx`,
     "src/pages/pricing.ts",
     "src/components/lowercase.tsx",
     "src/components/nested/Card.tsx",
@@ -111,11 +116,21 @@ test("themeFile generateThemeFile and parseThemeFile round-trip valid tokens and
     });
   }
 
-  const badToken = parseThemeFile(`export const theme = { borderRadius: 999 } as const;`);
+  const badToken = parseThemeFile(
+    `export const theme = {\n  primary: "#2563eb",\n  borderRadius: 999,\n} as const;`,
+  );
   assert.equal(badToken.ok, false);
+  if (!badToken.ok) {
+    assert.equal(badToken.diagnostic.line, 3);
+    assert.equal(badToken.diagnostic.column, 17);
+  }
 
   const badExpr = parseThemeFile(`export const theme = { primary: getColor() } as const;`);
   assert.equal(badExpr.ok, false);
+  if (!badExpr.ok) {
+    assert.equal(badExpr.diagnostic.line, 1);
+    assert.equal(badExpr.diagnostic.column, 33);
+  }
 
   const protoKey = parseThemeFile(`export const theme = { ["__proto__"]: "#fff" } as const;`);
   assert.equal(protoKey.ok, false);
@@ -125,6 +140,10 @@ test("themeFile generateThemeFile and parseThemeFile round-trip valid tokens and
 
   const unknownKey = parseThemeFile(`export const theme = { unknownToken: "#fff" } as const;`);
   assert.equal(unknownKey.ok, false);
+  if (!unknownKey.ok) {
+    assert.equal(unknownKey.diagnostic.line, 1);
+    assert.equal(unknownKey.diagnostic.column, 24);
+  }
 
   const syntaxErr = parseThemeFile(`export const theme = { primary: "#fff" `);
   assert.equal(syntaxErr.ok, false);

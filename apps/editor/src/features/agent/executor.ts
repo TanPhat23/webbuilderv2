@@ -143,6 +143,9 @@ function validateRawVirtualPath(
   if (raw.includes("\0")) {
     return { ok: false, message: "File path must not contain null bytes" };
   }
+  if (raw.length > 255) {
+    return { ok: false, message: "File path must be 255 characters or fewer" };
+  }
   const normalized = normalizeVirtualPath(raw);
   if (!normalized) {
     return { ok: false, message: "a file path is required" };
@@ -649,6 +652,10 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       };
     }
 
+    if (!host.canEdit()) {
+      const why = host.whyNotEditable?.();
+      return error(why?.code ?? "editor_locked", why?.message ?? "Cannot edit the current page.");
+    }
     const parsed = parseCode(args.content, [], "$pending", {
       catalog,
       mode: "commit",

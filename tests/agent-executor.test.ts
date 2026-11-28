@@ -728,3 +728,48 @@ test("read_file, write_file, and delete_file consistently reject leading slash, 
     assert.ok(!d.ok && d.error.code === "invalid_edit", `delete_file should reject ${badPath}`);
   }
 });
+
+test("write_file new page fails with editor_locked or whyNotEditable and does not create an orphan page when canEdit is false", async () => {
+  const createdPages: string[] = [];
+  const lockedHost = host({
+    canEdit: () => false,
+    canCreatePages: () => true,
+    createPage: async (name) => {
+      createdPages.push(name);
+      return { id: "p_orphan", name };
+    },
+  });
+  const lockedRes = await createExecutor(lockedHost.h)(
+    req("write_file", {
+      path: "src/pages/pricing.tsx",
+      content: "export default function Pricing() { return <section><h1>Pricing</h1></section>; }",
+    }, { pageId: undefined }),
+  );
+  assert.equal(lockedRes.ok, false);
+  if (!lockedRes.ok) {
+    assert.equal(lockedRes.error.code, "editor_locked");
+  }
+  assert.equal(createdPages.length, 0);
+
+  const customReasonHost = host({
+    canEdit: () => false,
+    whyNotEditable: () => ({ code: "forbidden", message: "Another editor holds the lock." }),
+    canCreatePages: () => true,
+    createPage: async (name) => {
+      createdPages.push(name);
+      return { id: "p_orphan", name };
+    },
+  });
+  const customRes = await createExecutor(customReasonHost.h)(
+    req("write_file", {
+      path: "src/pages/pricing.tsx",
+      content: "export default function Pricing() { return <section><h1>Pricing</h1></section>; }",
+    }, { pageId: undefined }),
+  );
+  assert.equal(customRes.ok, false);
+  if (!customRes.ok) {
+    assert.equal(customRes.error.code, "forbidden");
+    assert.equal(customRes.error.message, "Another editor holds the lock.");
+  }
+  assert.equal(createdPages.length, 0);
+});

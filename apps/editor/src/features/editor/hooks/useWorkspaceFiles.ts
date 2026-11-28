@@ -54,6 +54,7 @@ export type DeleteWorkspaceFileResult =
 export interface UseWorkspaceFilesReturn {
   readonly files: readonly VirtualFileEntry[];
   readonly activeFile: VirtualFileEntry;
+  readonly activePageFile: VirtualFileEntry | undefined;
   readonly activeNonPageFile: string | null;
   readonly cssValue: string;
   readonly themeValue: string;
@@ -145,13 +146,17 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
       : null;
   }, [selectedNonPagePath, files]);
 
+  const activePageFile = useMemo<VirtualFileEntry | undefined>(
+    () => findVirtualFileByPageId(files, pageId),
+    [files, pageId],
+  );
+
   const activeFile = useMemo<VirtualFileEntry>(() => {
     if (activeNonPageFile) {
       const nonPage = findVirtualFileByPath(files, activeNonPageFile);
       if (nonPage) return nonPage;
     }
-    const currentPageFile = findVirtualFileByPageId(files, pageId);
-    if (currentPageFile) return currentPageFile;
+    if (activePageFile) return activePageFile;
     const firstPage = files.find((entry) => entry.kind === "page");
     if (firstPage) return firstPage;
     const first = files[0];
@@ -163,7 +168,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
       readOnly: !canEditProject,
       label: "globals.css",
     };
-  }, [activeNonPageFile, files, pageId, canEditProject]);
+  }, [activeNonPageFile, activePageFile, files, canEditProject]);
 
   const serverCss = project?.header?.cssStyles ?? "";
   const generatedTheme = useMemo(
@@ -181,6 +186,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
 
   const cssDirtyRef = useRef(false);
   const themeDirtyRef = useRef(false);
+  const themeEditVersionRef = useRef(0);
   const cssTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const themeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastProjectIdRef = useRef<string | null>(projectId);
@@ -196,6 +202,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
       lastProjectIdRef.current = projectId;
       cssDirtyRef.current = false;
       themeDirtyRef.current = false;
+      themeEditVersionRef.current += 1;
       if (cssTimerRef.current) {
         clearTimeout(cssTimerRef.current);
         cssTimerRef.current = null;
@@ -441,10 +448,14 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
           },
         });
         queryClient.setQueryData<Project>(projectKeys.detail(projectId), updated);
-        cssDirtyRef.current = false;
+        if (!cssTimerRef.current && sanitizeProjectCss(cssValueRef.current) === nextCss) {
+          cssDirtyRef.current = false;
+        }
         return true;
       } catch (err: unknown) {
-        cssDirtyRef.current = false;
+        if (!cssTimerRef.current && sanitizeProjectCss(cssValueRef.current) === nextCss) {
+          cssDirtyRef.current = false;
+        }
         toast.error(errorMessageFrom(err, `Failed to save ${VIRTUAL_CSS_PATH}.`));
         return false;
       }
@@ -464,9 +475,18 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
               clearTimeout(cssTimerRef.current);
               cssTimerRef.current = null;
             }
+            const preUndoCss = cssValueRef.current;
             cssDirtyRef.current = true;
             void writeProjectCss(previousCss).then((reverted) => {
-              if (reverted) setCssValue(previousCss);
+              if (
+                reverted &&
+                !cssTimerRef.current &&
+                cssValueRef.current === preUndoCss
+              ) {
+                cssValueRef.current = previousCss;
+                cssDirtyRef.current = false;
+                setCssValue(previousCss);
+              }
             });
           },
         },
@@ -478,6 +498,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
   const handleCssChange = useCallback(
     (next: string | undefined): void => {
       const raw = next ?? "";
+      cssValueRef.current = raw;
       setCssValue(raw);
       if (!canEditProject || !projectId) return;
 
@@ -491,7 +512,9 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
         const previousCss = latest?.header?.cssStyles ?? "";
         const sanitized = sanitizeProjectCss(raw);
         if (sanitized === previousCss) {
-          cssDirtyRef.current = false;
+          if (!cssTimerRef.current && sanitizeProjectCss(cssValueRef.current) === sanitized) {
+            cssDirtyRef.current = false;
+          }
           return;
         }
         void persistCss(sanitized, previousCss);
@@ -501,7 +524,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
   );
 
   const writeProjectTheme = useCallback(
-    async (nextStyles: JsonRecord): Promise<boolean> => {
+    async (nextStyles: JsonRecord, saveVersion: number): Promise<boolean> => {
       if (!projectId) return false;
       try {
         const updated = await updateProject({
@@ -513,11 +536,15 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
           },
         });
         queryClient.setQueryData<Project>(projectKeys.detail(projectId), updated);
-        themeDirtyRef.current = false;
+        if (!themeTimerRef.current && themeEditVersionRef.current === saveVersion) {
+          themeDirtyRef.current = false;
+        }
         setThemeDiagnostic(null);
         return true;
       } catch (err: unknown) {
-        themeDirtyRef.current = false;
+        if (!themeTimerRef.current && themeEditVersionRef.current === saveVersion) {
+          themeDirtyRef.current = false;
+        }
         toast.error(errorMessageFrom(err, `Failed to save ${VIRTUAL_THEME_PATH}.`));
         return false;
       }
@@ -529,8 +556,9 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
     async (
       nextStyles: JsonRecord,
       previousStyles: JsonRecord | null,
+      saveVersion: number,
     ): Promise<void> => {
-      const ok = await writeProjectTheme(nextStyles);
+      const ok = await writeProjectTheme(nextStyles, saveVersion);
       if (!ok) return;
       toast.success(`Updated ${VIRTUAL_THEME_PATH}`, {
         action: {
@@ -540,11 +568,19 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
               clearTimeout(themeTimerRef.current);
               themeTimerRef.current = null;
             }
+            themeEditVersionRef.current += 1;
+            const undoVersion = themeEditVersionRef.current;
             themeDirtyRef.current = true;
             const restore = previousStyles ?? {};
-            void writeProjectTheme(restore).then((reverted) => {
-              if (reverted) {
-                setThemeValue(generateThemeFile(restore));
+            void writeProjectTheme(restore, undoVersion).then((reverted) => {
+              if (
+                reverted &&
+                !themeTimerRef.current &&
+                themeEditVersionRef.current === undoVersion
+              ) {
+                const nextTheme = generateThemeFile(restore);
+                themeValueRef.current = nextTheme;
+                setThemeValue(nextTheme);
                 setThemeDiagnostic(null);
               }
             });
@@ -558,9 +594,12 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
   const handleThemeChange = useCallback(
     (next: string | undefined): void => {
       const raw = next ?? "";
+      themeValueRef.current = raw;
       setThemeValue(raw);
       if (!canEditProject || !projectId) return;
 
+      themeEditVersionRef.current += 1;
+      const editVersion = themeEditVersionRef.current;
       themeDirtyRef.current = true;
       if (themeTimerRef.current) clearTimeout(themeTimerRef.current);
       themeTimerRef.current = setTimeout(() => {
@@ -579,10 +618,12 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
           : null;
         const nextStyles = toJsonThemeRecord(parsed.theme);
         if (isEqual(nextStyles, previousStyles ?? {})) {
-          themeDirtyRef.current = false;
+          if (!themeTimerRef.current && themeEditVersionRef.current === editVersion) {
+            themeDirtyRef.current = false;
+          }
           return;
         }
-        void persistTheme(nextStyles, previousStyles);
+        void persistTheme(nextStyles, previousStyles, editVersion);
       }, SAVE_DEBOUNCE_MS);
     },
     [canEditProject, projectId, queryClient, persistTheme],
@@ -591,6 +632,7 @@ export function useWorkspaceFiles(hasInteractions: boolean): UseWorkspaceFilesRe
   return {
     files,
     activeFile,
+    activePageFile,
     activeNonPageFile,
     cssValue,
     themeValue,

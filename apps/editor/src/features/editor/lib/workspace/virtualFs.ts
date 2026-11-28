@@ -56,6 +56,7 @@ const MAX_VIRTUAL_PATH_LENGTH = 255;
 const PAGES_PREFIX = "src/pages/";
 const COMPONENTS_PREFIX = "src/components/";
 const VALID_PASCAL_COMPONENT_RE = /^[A-Z][A-Za-z0-9]*$/;
+const STATIC_PAGE_SEGMENT_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CATCHALL_BRACKET_RE = /^\[\.\.\.([a-z][a-z0-9_]*)\]$/;
 const PARAM_BRACKET_RE = /^\[([a-z][a-z0-9_]*)\]$/;
 
@@ -275,7 +276,16 @@ function parsePageFilePath(rest: string): ParsedNewFilePath {
   }
 
   const segments = rest.split("/");
-  if (segments.some((seg) => seg === "" || seg === "." || seg === "..")) {
+  if (
+    segments.some(
+      (seg) =>
+        seg === "" ||
+        seg === "." ||
+        seg === ".." ||
+        seg !== seg.trim() ||
+        /\s/.test(seg),
+    )
+  ) {
     return { ok: false, message: "Page path contains invalid segments" };
   }
 
@@ -311,6 +321,13 @@ function parsePageFilePath(rest: string): ParsedNewFilePath {
       return {
         ok: false,
         message: `Invalid dynamic route segment "${seg}". Use [param] or [...param].`,
+      };
+    }
+
+    if (!STATIC_PAGE_SEGMENT_RE.test(seg)) {
+      return {
+        ok: false,
+        message: `Page segment "${seg}" must use lowercase letters, numbers, and single hyphens`,
       };
     }
 

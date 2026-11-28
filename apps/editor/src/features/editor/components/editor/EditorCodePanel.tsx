@@ -64,6 +64,7 @@ export default function EditorCodePanel(): ReactElement {
   const {
     files,
     activeFile,
+    activePageFile,
     cssValue,
     themeValue,
     themeDiagnostic,
@@ -99,7 +100,8 @@ export default function EditorCodePanel(): ReactElement {
     activeFile.kind === "page" || activeFile.kind === "component";
   const tsxEntry = isEditingTsx
     ? activeFile
-    : files.find((entry) => entry.kind === "page") ??
+    : activePageFile ??
+      files.find((entry) => entry.kind === "page") ??
       files.find((entry) => entry.kind === "component");
   const tsxModelPath = tsxEntry ? `file:///${tsxEntry.path}` : "file:///src/pages/index.tsx";
   const breadcrumbSegments = activeFile.path.split("/");
