@@ -115,15 +115,7 @@ export interface AgentHost {
 }
 
 const WRITE_TOOLS = new Set(["apply_edits", "set_code", "detach_component", "create_component"]);
-const PROJECT_TOOLS = new Set([
-  "open_page",
-  "set_project_style",
-  "create_page",
-  "list_files",
-  "read_file",
-  "write_file",
-  "delete_file",
-]);
+const PROJECT_TOOLS = new Set(["open_page", "set_project_style", "create_page"]);
 const MAX_CSS = 100_000;
 const MAX_PAGE_NAME = 255;
 const MAX_THEME_JSON = 20_000;
@@ -131,8 +123,41 @@ const REMEMBER = 50;
 
 const error = (code: string, message: string, issues?: { path: string; message: string }[]): AgentOutcome => ({ ok: false, error: { code, message, ...(issues && { issues }) } });
 
-function stripVirtualPathPrefix(rawPath: string): string {
-  return normalizeVirtualPath(rawPath).replace(/^file:\//, "").replace(/^\/+/, "");
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = v;
+  }
+  return out;
+}
+
+function validateRawVirtualPath(
+  raw: unknown,
+): { readonly ok: true; readonly normalized: string } | { readonly ok: false; readonly message: string } {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: false, message: "a file path is required" };
+  }
+  if (raw.includes("\0")) {
+    return { ok: false, message: "File path must not contain null bytes" };
+  }
+  const normalized = normalizeVirtualPath(raw);
+  if (!normalized) {
+    return { ok: false, message: "a file path is required" };
+  }
+  if (/^file:/i.test(normalized)) {
+    return { ok: false, message: "File path must be relative (no file: URI)" };
+  }
+  if (normalized.startsWith("/")) {
+    return { ok: false, message: "File path must be relative (no leading '/')" };
+  }
+  const segments = normalized.split("/");
+  if (segments.some((seg) => seg === ".." || seg === ".")) {
+    return { ok: false, message: "File path must not contain traversal segments" };
+  }
+  return { ok: true, normalized };
 }
 
 function buildCatalogFromSource(source: AgentComponents): ComponentCatalog {
@@ -145,7 +170,7 @@ function buildCatalogFromSource(source: AgentComponents): ComponentCatalog {
   return buildComponentCatalog(catalogInputs);
 }
 
-export function createExecutor(host: AgentHost) {
+export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<AgentOutcome> {
   // Requests can arrive twice (more than one API instance, a reconnect). The
   // first answer is the answer; applying twice would double the edit.
   const done = new Map<string, AgentOutcome>();
@@ -158,7 +183,7 @@ export function createExecutor(host: AgentHost) {
 
   /** Tools about the project, not the open page: they work whichever page is open. */
   async function runProjectTool(req: AgentRequest): Promise<AgentOutcome> {
-    const args = (req.args ?? {}) as Record<string, unknown>;
+    const args = toRecord(req.args);
     if (req.tool === "create_page") {
       if (!host.canCreatePages()) return error("forbidden", "The user cannot create pages in this project.");
       const name = typeof args.name === "string" ? args.name.trim() : "";
@@ -418,10 +443,11 @@ export function createExecutor(host: AgentHost) {
   }
 
   async function readVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
-    if (typeof args.path !== "string" || !args.path.trim()) {
-      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: "a file path is required" }]);
+    const pathCheck = validateRawVirtualPath(args.path);
+    if (!pathCheck.ok) {
+      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: pathCheck.message }]);
     }
-    const lookupPath = stripVirtualPathPrefix(args.path);
+    const lookupPath = pathCheck.normalized;
 
     if (lookupPath === VIRTUAL_CSS_PATH || lookupPath === VIRTUAL_THEME_PATH) {
       if (!host.getProjectStyles) {
@@ -475,9 +501,9 @@ export function createExecutor(host: AgentHost) {
       canEditProject: host.canEditProject(),
       hasInteractions: false,
     });
-    const entry = findVirtualFileByPath(files, args.path);
+    const entry = findVirtualFileByPath(files, lookupPath);
     if (!entry || !entry.pageId) {
-      return error("not_found", `File "${args.path}" was not found in the workspace.`);
+      return error("not_found", `File "${lookupPath}" was not found in the workspace.`);
     }
     if (entry.pageId !== host.getPageId()) {
       return error("page_not_open", "Switch to the target page first.", [{ path: "pageId", message: entry.pageId }]);
@@ -497,13 +523,14 @@ export function createExecutor(host: AgentHost) {
   }
 
   async function writeVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
-    if (typeof args.path !== "string" || !args.path.trim()) {
-      return error("invalid_edit", "Nothing was applied.", [{ path: "path", message: "a file path is required" }]);
+    const pathCheck = validateRawVirtualPath(args.path);
+    if (!pathCheck.ok) {
+      return error("invalid_edit", "Nothing was applied.", [{ path: "path", message: pathCheck.message }]);
     }
     if (typeof args.content !== "string") {
       return error("invalid_edit", "Nothing was applied.", [{ path: "content", message: "content must be a string" }]);
     }
-    const lookupPath = stripVirtualPathPrefix(args.path);
+    const lookupPath = pathCheck.normalized;
 
     if (lookupPath === VIRTUAL_CSS_PATH) {
       if (!host.canEditProject()) {
@@ -556,7 +583,7 @@ export function createExecutor(host: AgentHost) {
       canEditProject: host.canEditProject(),
       hasInteractions: false,
     });
-    const existing = findVirtualFileByPath(files, args.path);
+    const existing = findVirtualFileByPath(files, lookupPath);
 
     if (existing?.pageId) {
       if (existing.pageId !== host.getPageId()) {
@@ -585,11 +612,11 @@ export function createExecutor(host: AgentHost) {
     if (!host.canCreatePages()) {
       return error("forbidden", "The user cannot create pages in this project.");
     }
-    const parsedPath = parseNewVirtualFilePath(args.path);
+    const parsedPath = parseNewVirtualFilePath(lookupPath);
     if (!parsedPath.ok) {
       return error("invalid_edit", "Nothing was applied.", [{ path: "path", message: parsedPath.message }]);
     }
-    const normalizedPath = normalizeVirtualPath(args.path);
+    const normalizedPath = lookupPath;
     const source = await host.getComponents();
     const catalog = buildCatalogFromSource(source);
 
@@ -647,13 +674,14 @@ export function createExecutor(host: AgentHost) {
   }
 
   async function deleteVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
-    if (typeof args.path !== "string" || !args.path.trim()) {
-      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: "a file path is required" }]);
+    const pathCheck = validateRawVirtualPath(args.path);
+    if (!pathCheck.ok) {
+      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: pathCheck.message }]);
     }
     if (args.force !== undefined && typeof args.force !== "boolean") {
       return error("invalid_edit", "Nothing was done.", [{ path: "force", message: "must be true or false" }]);
     }
-    const lookupPath = stripVirtualPathPrefix(args.path);
+    const lookupPath = pathCheck.normalized;
     if (
       lookupPath === VIRTUAL_CSS_PATH ||
       lookupPath === VIRTUAL_THEME_PATH ||
@@ -676,9 +704,9 @@ export function createExecutor(host: AgentHost) {
       canEditProject: host.canEditProject(),
       hasInteractions: false,
     });
-    const entry = findVirtualFileByPath(files, args.path);
+    const entry = findVirtualFileByPath(files, lookupPath);
     if (!entry || !entry.pageId || (entry.kind !== "page" && entry.kind !== "component")) {
-      return error("not_found", `File "${args.path}" was not found in the workspace.`);
+      return error("not_found", `File "${lookupPath}" was not found in the workspace.`);
     }
     if (entry.kind === "page") {
       const routePages = files.filter((file) => file.kind === "page");
@@ -738,7 +766,7 @@ export function createExecutor(host: AgentHost) {
 
   async function run(req: AgentRequest): Promise<AgentOutcome> {
     host.flushPlayback?.();
-    const args = (req.args ?? {}) as Record<string, unknown>;
+    const args = toRecord(req.args);
     if (req.tool === "list_files") return listVirtualFiles();
     if (req.tool === "read_file") return readVirtualFile(args);
     if (req.tool === "write_file") return writeVirtualFile(args);

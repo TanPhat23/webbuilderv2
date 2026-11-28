@@ -707,3 +707,24 @@ test("delete_file protects config files and last page, enforces component usage 
   });
   assert.deepEqual(multiEvents, ["open:p_about", `delete:${PAGE}`]);
 });
+
+test("read_file, write_file, and delete_file consistently reject leading slash, file:, traversal, and null-byte paths", async () => {
+  const { h } = host();
+  const run = createExecutor(h);
+
+  for (const badPath of [
+    "/src/pages/index.tsx",
+    "file:///src/theme.ts",
+    "src/pages/../secret.tsx",
+    "src/pages/bad\0.tsx",
+  ]) {
+    const r = await run(req("read_file", { path: badPath }, { pageId: undefined }));
+    assert.ok(!r.ok && r.error.code === "invalid_edit", `read_file should reject ${badPath}`);
+
+    const w = await run(req("write_file", { path: badPath, content: "export default function X() { return <div />; }" }, { pageId: undefined }));
+    assert.ok(!w.ok && w.error.code === "invalid_edit", `write_file should reject ${badPath}`);
+
+    const d = await run(req("delete_file", { path: badPath }, { pageId: undefined }));
+    assert.ok(!d.ok && d.error.code === "invalid_edit", `delete_file should reject ${badPath}`);
+  }
+});

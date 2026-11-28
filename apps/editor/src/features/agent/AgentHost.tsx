@@ -44,7 +44,7 @@ type Json = Record<string, unknown>;
  * and not just while a page's canvas is on screen: a CLI can switch pages and
  * change project styling without the bridge disappearing under it.
  */
-export function AgentHost() {
+export function AgentHost(): null {
   const { editor, editingMode, projectId } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
   const { userId, getToken } = useAuth();
