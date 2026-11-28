@@ -5,12 +5,25 @@ import { updateProjectPage } from "@/features/projects/api/page.api";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
 import { withPageCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
 
-const pendingSaves = new Map<string, Promise<void>>();
+interface PageSaves {
+  /** Settles when the most recently queued save for the page settles. */
+  tail: Promise<void>;
+  /** Saves queued or running for the page. */
+  pending: number;
+  /** True once any save in the current chain has failed. */
+  failed: boolean;
+}
+
+const pageSaves = new Map<string, PageSaves>();
 
 /**
  * Saves a page's code to the server and the pages cache. Saves for one page run
  * in order, so a slow earlier save cannot overwrite a later one. The cache is set
  * to the new value up front, null included; the response is not merged back.
+ *
+ * When a save fails, the pages are refetched only after the last queued save for
+ * the page has settled. Refetching sooner could replace a later optimistic value
+ * with server state that predates it.
  */
 export function savePageCodePreamble(
   queryClient: QueryClient,
@@ -21,24 +34,28 @@ export function savePageCodePreamble(
   queryClient.setQueryData<Page[]>(projectKeys.pages(projectId), (pages) =>
     withPageCodePreamble(pages, pageId, codePreamble),
   );
-  const previous = pendingSaves.get(pageId) ?? Promise.resolve();
-  const save = previous
-    .catch(() => undefined)
+  const saves = pageSaves.get(pageId) ?? { tail: Promise.resolve(), pending: 0, failed: false };
+  pageSaves.set(pageId, saves);
+  saves.pending += 1;
+  const save = saves.tail
     .then(async () => {
-      await updateProjectPage({ data: { projectId, pageId, codePreamble } });
-    })
-    .catch((error: unknown) => {
-      void queryClient.invalidateQueries({ queryKey: projectKeys.pages(projectId) });
-      throw error;
+      try {
+        await updateProjectPage({ data: { projectId, pageId, codePreamble } });
+      } catch (error: unknown) {
+        saves.failed = true;
+        throw error;
+      } finally {
+        finishSave(queryClient, projectId, pageId, saves);
+      }
     });
-  pendingSaves.set(pageId, save);
-  void save.then(
-    () => clearPending(pageId, save),
-    () => clearPending(pageId, save),
-  );
+  // Later saves wait for this one whether it succeeded or not.
+  saves.tail = save.catch(() => undefined);
   return save;
 }
 
-function clearPending(pageId: string, save: Promise<void>): void {
-  if (pendingSaves.get(pageId) === save) pendingSaves.delete(pageId);
+function finishSave(queryClient: QueryClient, projectId: string, pageId: string, saves: PageSaves): void {
+  saves.pending -= 1;
+  if (saves.pending > 0) return;
+  if (pageSaves.get(pageId) === saves) pageSaves.delete(pageId);
+  if (saves.failed) void queryClient.invalidateQueries({ queryKey: projectKeys.pages(projectId) });
 }

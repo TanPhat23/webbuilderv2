@@ -81,20 +81,51 @@ test("updateProjectPage rejects a malformed codePreamble before calling the API"
   assert.deepEqual(bodies, []);
 });
 
+interface Gate {
+  readonly opened: Promise<void>;
+  open(): void;
+}
+
+function gate(): Gate {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !condition(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(condition(), true, "condition was not met in time");
+}
+
+const settle = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 test("savePageCodePreamble updates the pages cache at once and sends saves for a page in order", async () => {
   const queryClient = new QueryClient();
-  const cached = mapApiPageToPage(API_PAGE);
-  queryClient.setQueryData(projectKeys.pages("p1"), [cached]);
+  queryClient.setQueryData(projectKeys.pages("p1"), [mapApiPageToPage(API_PAGE)]);
   const first = { ...PREAMBLE, body: "first" };
   const second = { ...PREAMBLE, body: "second" };
+  const firstReply = gate();
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const index = bodies.length;
+    bodies.push(typeof init?.body === "string" ? JSON.parse(init.body) : undefined);
+    if (index === 0) await firstReply.opened;
+    return Response.json(API_PAGE);
+  }) as typeof fetch;
   const saving = [
     savePageCodePreamble(queryClient, "p1", "pg1", first),
     savePageCodePreamble(queryClient, "p1", "pg1", second),
   ];
   const pages = queryClient.getQueryData<{ CodePreamble?: unknown }[]>(projectKeys.pages("p1"));
   assert.deepEqual(pages?.[0].CodePreamble, second);
+  await until(() => bodies.length >= 1);
+  await settle(50);
+  assert.deepEqual(bodies, [{ codePreamble: first }], "the second save waits for the first reply");
+  firstReply.open();
   await Promise.all(saving);
   assert.deepEqual(bodies, [{ codePreamble: first }, { codePreamble: second }]);
+  assert.equal(queryClient.getQueryState(projectKeys.pages("p1"))?.isInvalidated, false);
 });
 
 test("clearing a preamble sets CodePreamble to null in the cache and sends null", async () => {
@@ -127,4 +158,47 @@ test("a failed save refetches the pages so the cache does not claim it was saved
     console.error = realError;
   }
   assert.equal(queryClient.getQueryState(projectKeys.pages("p1"))?.isInvalidated, true);
+});
+
+test("a failed save waits for a later queued save before refetching, so the refetch cannot overwrite it", async () => {
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(projectKeys.pages("p1"), [mapApiPageToPage(API_PAGE)]);
+  const first = { ...PREAMBLE, body: "first" };
+  const second = { ...PREAMBLE, body: "second" };
+  const firstReply = gate();
+  const secondReply = gate();
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const index = bodies.length;
+    bodies.push(typeof init?.body === "string" ? JSON.parse(init.body) : undefined);
+    if (index === 0) {
+      await firstReply.opened;
+      return Response.json({ error: "nope" }, { status: 500 });
+    }
+    await secondReply.opened;
+    return Response.json(API_PAGE);
+  }) as typeof fetch;
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    const firstSave = savePageCodePreamble(queryClient, "p1", "pg1", first);
+    const secondSave = savePageCodePreamble(queryClient, "p1", "pg1", second);
+    await until(() => bodies.length === 1);
+    firstReply.open();
+    await assert.rejects(firstSave);
+    await until(() => bodies.length === 2);
+    assert.equal(
+      queryClient.getQueryState(projectKeys.pages("p1"))?.isInvalidated,
+      false,
+      "no refetch while a later save is still pending",
+    );
+    secondReply.open();
+    await secondSave;
+    assert.equal(
+      queryClient.getQueryState(projectKeys.pages("p1"))?.isInvalidated,
+      true,
+      "the earlier failure invalidates once the last save has settled",
+    );
+  } finally {
+    console.error = realError;
+  }
 });
