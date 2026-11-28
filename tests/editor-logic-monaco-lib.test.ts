@@ -194,3 +194,34 @@ test('updateMonacoComponentTypes registers typed @/components/* and lucide-react
   updateMonacoComponentTypes(fakeMonaco as never, catalog);
   assert.equal(disposed, 1, 'prior @project-components lib should be disposed before re-registering');
 });
+
+test('loadMonacoTypes registers declare module @/theme in UI_COMPONENT_STUBS', async () => {
+  const libs: Array<{ content: string; path: string }> = [];
+  const monaco = {
+    languages: {
+      typescript: {
+        typescriptDefaults: {
+          addExtraLib: (content: string, path: string) => {
+            libs.push({ content, path });
+          },
+        },
+      },
+    },
+  };
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => ({ ok: false, status: 404, text: async () => '' })) as never;
+  try {
+    await quiet(() => loadMonacoTypes(monaco as never));
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.ok(
+    libs.some(
+      (l) =>
+        l.content.includes("declare module '@/theme'") &&
+        l.content.includes('export const theme') &&
+        l.content.includes('export type ProjectTheme'),
+    ),
+    '@/theme stub declaration should be registered by loadMonacoTypes',
+  );
+});

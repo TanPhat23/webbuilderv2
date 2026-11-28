@@ -259,6 +259,33 @@ declare module 'lucide-react' {
   export const X: LucideIcon;
   export const Zap: LucideIcon;
 }
+
+declare module '@/theme' {
+  export type ProjectTheme = {
+    readonly primary?: string;
+    readonly primaryForeground?: string;
+    readonly secondary?: string;
+    readonly secondaryForeground?: string;
+    readonly accent?: string;
+    readonly accentForeground?: string;
+    readonly background?: string;
+    readonly foreground?: string;
+    readonly card?: string;
+    readonly cardForeground?: string;
+    readonly muted?: string;
+    readonly mutedForeground?: string;
+    readonly border?: string;
+    readonly destructive?: string;
+    readonly destructiveForeground?: string;
+    readonly fontFamily?: string;
+    readonly letterTracking?: number;
+    readonly borderRadius?: number;
+    readonly spacing?: number;
+    readonly shadowStyle?: string;
+    readonly [key: string]: string | number | undefined;
+  };
+  export const theme: ProjectTheme;
+}
 `;
 
 const PROJECT_COMPONENTS_LIB_PATH =
