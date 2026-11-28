@@ -1,4 +1,5 @@
 import type { Monaco } from "@monaco-editor/react";
+import type { ComponentCatalog } from "@/features/editor/lib/code/catalog";
 import { MONACO_EXTERNAL_LIBS } from "./constants";
 
 /**
@@ -225,7 +226,79 @@ declare module '@/components/ui/table' {
   export const TableHeader: React.FC<TableProps>;
   export const TableRow: React.FC<TableProps>;
 }
+
+declare module 'lucide-react' {
+  import type { FC, SVGAttributes } from 'react';
+  export interface LucideProps extends SVGAttributes<SVGElement> {
+    size?: number | string;
+    strokeWidth?: number | string;
+    color?: string;
+    fill?: string;
+    absoluteStrokeWidth?: boolean;
+    className?: string;
+  }
+  export type LucideIcon = FC<LucideProps>;
+  export const ArrowLeft: LucideIcon;
+  export const ArrowRight: LucideIcon;
+  export const Check: LucideIcon;
+  export const CheckCircle2: LucideIcon;
+  export const ChevronDown: LucideIcon;
+  export const ChevronRight: LucideIcon;
+  export const Globe: LucideIcon;
+  export const Heart: LucideIcon;
+  export const Home: LucideIcon;
+  export const Mail: LucideIcon;
+  export const Menu: LucideIcon;
+  export const Plus: LucideIcon;
+  export const Search: LucideIcon;
+  export const Settings: LucideIcon;
+  export const Shield: LucideIcon;
+  export const Sparkles: LucideIcon;
+  export const Star: LucideIcon;
+  export const User: LucideIcon;
+  export const X: LucideIcon;
+  export const Zap: LucideIcon;
+}
 `;
+
+const PROJECT_COMPONENTS_LIB_PATH =
+  "file:///node_modules/@project-components/types.d.ts";
+
+let projectComponentsLibDisposable: { dispose(): void } | null = null;
+
+/**
+ * Registers or replaces TypeScript module declarations (`@/components/<PascalName>`)
+ * for every component in the active project's catalog.
+ */
+export function updateMonacoComponentTypes(
+  monaco: Monaco,
+  catalog: ComponentCatalog,
+): void {
+  projectComponentsLibDisposable?.dispose();
+  projectComponentsLibDisposable = null;
+
+  const declarations = catalog.list.map((entry) => {
+    const propLines = Object.keys(entry.props)
+      .filter((key) => key !== "className" && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key))
+      .map((key) => `    ${key}?: string;`);
+
+    return `declare module '@/components/${entry.pascalName}' {
+  import type { FC } from 'react';
+  export interface ${entry.pascalName}Props {
+    className?: string;
+${propLines.join("\n")}
+  }
+  export const ${entry.pascalName}: FC<${entry.pascalName}Props>;
+  export default ${entry.pascalName};
+}`;
+  });
+
+  projectComponentsLibDisposable =
+    monaco.languages.typescript.typescriptDefaults.addExtraLib(
+      declarations.join("\n\n"),
+      PROJECT_COMPONENTS_LIB_PATH,
+    );
+}
 
 /**
  * Loads external type definitions into the Monaco editor for better IntelliSense.

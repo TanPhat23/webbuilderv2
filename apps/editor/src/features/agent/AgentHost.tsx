@@ -1,8 +1,16 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@clerk/tanstack-react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import type { Page } from "@/features/pages";
 import { useComponentActions } from "@/features/editor/hooks/useComponentActions";
+import {
+  projectComponentElementsKey,
+  rememberPendingMaster,
+} from "@/features/editor/hooks/useProjectComponents";
+import { createComponentMaster } from "@/features/editor/services/component-master.service";
+import type { CatalogComponentInput } from "@/features/editor/lib/code/catalog";
 import { ElementStore } from "@/features/editor/store/element-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
@@ -12,7 +20,8 @@ import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import { readStoredPreamble, savePreamble } from "@/features/editor/lib/code/customCode";
 import { elementService } from "@/features/elements/services/element.service";
 import { getProjectById, getProjectPages, updateProject } from "@/features/projects/api/project.api";
-import { createPage } from "@/features/projects/api/page.api";
+import { createPage, deleteProjectPage } from "@/features/projects/api/page.api";
+import { componentRoots } from "@webbuilder/site-runtime/projects/components";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
 import { registerAgentHost } from "./runtime";
@@ -32,6 +41,7 @@ type Json = Record<string, unknown>;
 export function AgentHost() {
   const { editor, editingMode, projectId } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
+  const { userId, getToken } = useAuth();
   const collab = useCollaborationOptional();
   const logic = useActiveLogic();
   const navigate = useNavigate();
@@ -42,8 +52,8 @@ export function AgentHost() {
 
   const canEdit = !editor.isReadOnly && !editor.isLocked && editingMode !== "code" && !!permissions?.canEditElements;
   const ready = !editor.isLoading && (collab ? collab.isSynced : true);
-  const live = useRef({ permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages });
-  live.current = { permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages };
+  const live = useRef({ permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages });
+  live.current = { permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages };
 
   useEffect(() => {
     const broadcaster = collab?.sendAgentPresence ?? null;
@@ -93,6 +103,38 @@ export function AgentHost() {
     registerAgentHost({
       isComponentPage: () => ElementStore.getState().isComponentPage,
       createComponent: (name, fromElementId) => componentAction.current(name, { fromElementId }),
+      createComponentFromTree: async (name, root) => {
+        const id = live.current.projectId;
+        const uid = live.current.userId;
+        if (!id || !uid) throw new Error("No active project session.");
+        const res = await createComponentMaster({
+          projectId: id,
+          name,
+          source: root,
+          session: { userId: uid, getToken: live.current.getToken },
+        });
+        if (!res.root) {
+          throw new Error(`Created component "${name}" is missing its root element.`);
+        }
+        await queryClient.cancelQueries({ queryKey: projectKeys.pages(id), exact: true });
+        queryClient.setQueryData<Page[]>(projectKeys.pages(id), (pages) => [
+          ...(pages ?? []).filter((p) => p.Id !== res.page.Id),
+          res.page,
+        ]);
+        rememberPendingMaster(id, res.page.Id, [res.root]);
+        void queryClient.invalidateQueries({ queryKey: projectComponentElementsKey(id) });
+        return { id: res.page.Id, name: res.page.Name, rootId: res.root.id };
+      },
+      deleteComponentMaster: async (cpPageId) => {
+        const id = live.current.projectId;
+        if (!id) throw new Error("No project is open.");
+        await deleteProjectPage({ data: { projectId: id, pageId: cpPageId } });
+        await queryClient.cancelQueries({ queryKey: projectKeys.pages(id), exact: true });
+        queryClient.setQueryData<Page[]>(projectKeys.pages(id), (pages) =>
+          (pages ?? []).filter((p) => p.Id !== cpPageId),
+        );
+        void queryClient.invalidateQueries({ queryKey: projectComponentElementsKey(id) });
+      },
       getComponents: async () => {
         const id = live.current.projectId;
         if (!id) throw new Error("No project is open.");
@@ -194,8 +236,44 @@ export function AgentHost() {
       },
       getSelectedId: () => useSelectionStore.getState().selectedElementId,
       generateCode: async () => {
+        const id = live.current.projectId;
         const { variables, flows, pageId } = live.current.logic;
-        const result = await elementService.generateCode(ElementStore.getState().elements, {}, { variables, flows }, readStoredPreamble(pageId ?? undefined));
+        let components: CatalogComponentInput[] = [];
+        let componentName: string | undefined;
+        const isComponentPage = ElementStore.getState().isComponentPage;
+        if (id) {
+          const pages = await queryClient.fetchQuery({
+            queryKey: projectKeys.pages(id),
+            queryFn: () => getProjectPages({ data: { projectId: id } }),
+            staleTime: 0,
+          });
+          const cpPages = pages.filter(({ Type, DeletedAt }) => Type === "cp" && !DeletedAt);
+          if (isComponentPage && pageId) {
+            componentName = cpPages.find((p) => p.Id === pageId)?.Name;
+          }
+          const cpPageIds = cpPages.map((p) => p.Id);
+          const saved = cpPageIds.length > 0 ? await elementService.listElementsByPages(id, cpPageIds) : [];
+          const state = ElementStore.getState();
+          const elements = pageId && live.current.ready && state.activePage?.projectId === id && state.activePage.pageId === pageId
+            ? [...saved.filter((el) => el.pageId !== pageId), ...state.elements]
+            : saved;
+          const roots = componentRoots({ elements, pageIds: new Set(cpPageIds) });
+          components = cpPages.flatMap((cp) => {
+            const root = roots.get(cp.Id);
+            return root ? [{ pageId: cp.Id, name: cp.Name, root }] : [];
+          });
+        }
+        const pageMeta = isComponentPage
+          ? { isComponentPage: true, ...(componentName ? { componentName } : {}) }
+          : undefined;
+        const result = await elementService.generateCode(
+          ElementStore.getState().elements,
+          {},
+          { variables, flows },
+          readStoredPreamble(pageId ?? undefined),
+          components,
+          pageMeta,
+        );
         return result.code;
       },
       getPreamble: () => readStoredPreamble(pageOf()),

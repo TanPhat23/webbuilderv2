@@ -336,3 +336,68 @@ test("code edits cannot add children to linked instances", async () => {
   assert.ok(!result.ok && result.error.code === "invalid_edit");
   assert.equal(calls.replace.length, 0);
 });
+
+test("set_code commits local PascalCase helper components into 'cp' masters and links instances", async () => {
+  const createdMasters: Array<{ id: string; name: string; root: EditorElement }> = [];
+  const { h, calls } = host({
+    createComponentFromTree: async (name, root) => {
+      const id = `cp_${createdMasters.length + 1}`;
+      createdMasters.push({ id, name, root });
+      return { id, name, rootId: root.id };
+    },
+  });
+  const code = `
+    function BadgeCard({ label = 'New' }: { label?: string }) {
+      return <article className="p-4"><h3>{label}</h3></article>;
+    }
+    export default function Page() {
+      return <section data-element-id="sec"><BadgeCard label="Featured" /></section>;
+    }
+  `;
+  const out = await createExecutor(h)(req("set_code", { code }));
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(createdMasters.length, 1);
+  assert.equal(createdMasters[0]?.name, "BadgeCard");
+  assert.equal(calls.replace.length, 1);
+  const sec = (calls.replace[0]![0] as unknown as { elements: EditorElement[] });
+  const card = sec.elements[0]!;
+  assert.deepEqual((card.settings as { component?: { pageId: string } })?.component?.pageId, "cp_1");
+});
+
+test("set_code refuses local component extraction when canCreatePages is false", async () => {
+  const { h, calls } = host({ canCreatePages: () => false });
+  const code = `
+    function Card() { return <div>Hi</div>; }
+    export default function Page() { return <section><Card /></section>; }
+  `;
+  const out = await createExecutor(h)(req("set_code", { code }));
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.error.code, "forbidden");
+  assert.equal(calls.replace.length, 0);
+});
+
+test("set_code rolls back earlier created 'cp' masters if a later master creation fails (Review Focus #5)", async () => {
+  const deleted: string[] = [];
+  let attempt = 0;
+  const { h, calls } = host({
+    createComponentFromTree: async (name, root) => {
+      attempt += 1;
+      if (attempt === 2) throw new Error("socket timeout");
+      return { id: `cp_${attempt}`, name, rootId: root.id };
+    },
+    deleteComponentMaster: async (pageId) => {
+      deleted.push(pageId);
+    },
+  });
+  const code = `
+    function HeaderBar() { return <header>Top</header>; }
+    function PricingCard() { return <article>Tier</article>; }
+    export default function Page() {
+      return <section><HeaderBar /><PricingCard /></section>;
+    }
+  `;
+  const out = await createExecutor(h)(req("set_code", { code }));
+  assert.equal(out.ok, false);
+  assert.deepEqual(deleted, ["cp_1"], "first created master must be rolled back");
+  assert.equal(calls.replace.length, 0, "open page tree must remain untouched");
+});

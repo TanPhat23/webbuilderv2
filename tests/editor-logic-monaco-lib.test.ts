@@ -154,4 +154,43 @@ test('loadMonacoTypes registers fetched libs, skips failures and adds the UI stu
   assert.ok(!paths.some((p) => p.includes('jsx-runtime')), 'a 404 lib is skipped');
   assert.ok(!paths.some((p) => p.includes('csstype')), 'a network failure is skipped');
   assert.ok(libs.some((l) => l.content.includes("declare module '@/components/ui/button'")), 'UI stubs are registered');
+  assert.ok(libs.some((l) => l.content.includes("declare module 'lucide-react'")), 'Lucide stubs are registered');
+});
+
+test('updateMonacoComponentTypes registers typed @/components/* and lucide-react declarations', async () => {
+  const { updateMonacoComponentTypes } = await import('../apps/editor/src/features/editor/lib/monaco/types');
+  const { buildComponentCatalog } = await import('../apps/editor/src/features/editor/lib/code/catalog');
+  const libs: Array<{ content: string; path: string }> = [];
+  let disposed = 0;
+  const fakeMonaco = {
+    languages: {
+      typescript: {
+        typescriptDefaults: {
+          addExtraLib: (content: string, path: string) => {
+            libs.push({ content, path });
+            return { dispose: () => { disposed += 1; } };
+          },
+        },
+      },
+    },
+  };
+  const catalog = buildComponentCatalog([
+    {
+      pageId: 'cp_1',
+      name: 'Feature Card',
+      root: {
+        id: 'r1',
+        type: 'Section',
+        pageId: 'cp_1',
+        content: '',
+        styles: {},
+        settings: null,
+        elements: [{ id: 'h1', type: 'Heading', pageId: 'cp_1', parentId: 'r1', name: 'Title', content: 'Fast', styles: {}, settings: { level: 3 } }],
+      } as never,
+    },
+  ]);
+  updateMonacoComponentTypes(fakeMonaco as never, catalog);
+  assert.ok(libs.some((l) => l.content.includes("declare module '@/components/FeatureCard'") && l.content.includes('title?: string')));
+  updateMonacoComponentTypes(fakeMonaco as never, catalog);
+  assert.equal(disposed, 1, 'prior @project-components lib should be disposed before re-registering');
 });

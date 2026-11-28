@@ -88,10 +88,18 @@ export const elementService = {
     options: RequestInit = {},
     logic?: { variables: unknown; flows: unknown },
     preamble?: { imports: string; top: string; body: string },
+    components?: readonly { readonly pageId: string; readonly name: string; readonly root: EditorElement }[],
+    pageMeta?: { readonly isComponentPage?: boolean; readonly componentName?: string },
   ): Promise<{ code: string; interactions?: string | null }> => {
     return apiClient.post<{ code: string; interactions?: string | null }>(
       new URLBuilder("next").setPath("/api/generate-code").build(),
-      { elements, ...(logic ? { logic } : {}), ...(preamble ? { preamble } : {}) },
+      {
+        elements,
+        ...(logic ? { logic } : {}),
+        ...(preamble ? { preamble } : {}),
+        ...(components && components.length > 0 ? { components } : {}),
+        ...(pageMeta ? { pageMeta } : {}),
+      },
       options,
     );
   },

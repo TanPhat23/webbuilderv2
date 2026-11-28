@@ -1,21 +1,43 @@
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@clerk/tanstack-react-start";
 import { useMonaco, type Monaco, type OnMount } from "@monaco-editor/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type * as monacoEditor from "monaco-editor";
+import { toast } from "sonner";
 import {
   MONACO_COMPILER_OPTIONS,
   DEFAULT_EDITOR_VALUE,
 } from "@/features/editor/lib/monaco/constants";
 import { registerPrettierFormatter } from "@/features/editor/lib/monaco/format";
-import { loadMonacoTypes } from "@/features/editor/lib/monaco/types";
+import {
+  loadMonacoTypes,
+  updateMonacoComponentTypes,
+} from "@/features/editor/lib/monaco/types";
 import { contentChange } from "@/features/editor/lib/monaco/content-change";
 import { useElements, useReplaceTree, useElementStore } from "@/features/editor";
+import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
+import {
+  projectComponentElementsKey,
+  rememberPendingMaster,
+  useProjectComponents,
+} from "@/features/editor/hooks/useProjectComponents";
+import { createComponentMaster } from "@/features/editor/services/component-master.service";
 import { elementService } from "@/features/editor";
 import { diffTrees } from "@/features/editor/utils/element/treeDiff";
 import { isEqual } from "lodash-es";
 import { readStoredPreamble, savePreamble, type Preamble } from "@/features/editor/lib/code/customCode";
+import {
+  buildComponentCatalog,
+  type CatalogComponentInput,
+} from "@/features/editor/lib/code/catalog";
+import type { CodeDiagnostic } from "@/features/editor/lib/code/parseCode";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
+import type { Page } from "@/features/pages";
+import { deleteProjectPage } from "@/features/projects/api/page.api";
+import { projectKeys } from "@/features/projects/hooks/useProjects";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
 function useDebouncedValue<T>(value: T, delay = 50) {
   const [debounced, setDebounced] = useState<T>(value);
@@ -33,15 +55,53 @@ const MARKER_OWNER = "webbuilder-code";
 export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const monaco = useMonaco();
   const elements = useElements();
+  const { projectId } = useEditorContext();
+  const permissions = useEditorPermissions(projectId);
+  const { userId, getToken } = useAuth();
+  const { pages: componentPages, roots: componentRootsMap } = useProjectComponents();
   // Variables and flows in scope on this page, so interactions generate with them.
   const { variables, flows } = useActiveLogic();
   const [value, setValue] = useState<string>(initialValue);
+  const valueRef = useRef<string>(initialValue);
+  valueRef.current = value;
+  const [pendingComponentNames, setPendingComponentNames] = useState<readonly string[]>([]);
+  const [isCommitting, setIsCommitting] = useState(false);
+  const isCommittingRef = useRef(false);
   const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(
     null,
   );
 
   const canEdit = useEditorFlagsOptional()?.canEdit ?? false;
   const pageId = useElementStore((s) => s.activePage?.pageId);
+  const isComponentPage = useElementStore((s) => s.isComponentPage);
+
+  const catalogInputs = useMemo<CatalogComponentInput[]>(() => {
+    const entries: CatalogComponentInput[] = [];
+    for (const page of componentPages) {
+      const root = componentRootsMap.get(page.Id);
+      if (root) entries.push({ pageId: page.Id, name: page.Name, root });
+    }
+    return entries;
+  }, [componentPages, componentRootsMap]);
+
+  const catalog = useMemo(() => buildComponentCatalog(catalogInputs), [catalogInputs]);
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
+
+  const activeComponentName = useMemo(
+    () => (isComponentPage && pageId ? componentPages.find((p) => p.Id === pageId)?.Name : undefined),
+    [isComponentPage, pageId, componentPages],
+  );
+  const pageMeta = useMemo(
+    () =>
+      isComponentPage
+        ? { isComponentPage: true, ...(activeComponentName ? { componentName: activeComponentName } : {}) }
+        : undefined,
+    [isComponentPage, activeComponentName],
+  );
+  const pageMetaRef = useRef(pageMeta);
+  pageMetaRef.current = pageMeta;
+
   // Imports and hooks the user wrote around the JSX; kept per page in this browser.
   const [preamble, setPreamble] = useState<Preamble>(() => readStoredPreamble(pageId));
   const preambleRef = useRef(preamble);
@@ -60,6 +120,144 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const pendingCodeRef = useRef<string | null>(null);
 
   const queryClient = useQueryClient();
+
+  const clearDiagnostics = useCallback(() => {
+    const model = editorRef.current?.getModel();
+    if (model && monacoRef.current) {
+      monacoRef.current.editor.setModelMarkers(model, MARKER_OWNER, []);
+    }
+  }, []);
+
+  const setDiagnosticMarker = useCallback((diagnostic: CodeDiagnostic) => {
+    const model = editorRef.current?.getModel();
+    const currentMonaco = monacoRef.current;
+    if (!model || !currentMonaco) return;
+    currentMonaco.editor.setModelMarkers(model, MARKER_OWNER, [
+      {
+        severity: currentMonaco.MarkerSeverity.Error,
+        message: diagnostic.message,
+        startLineNumber: diagnostic.line,
+        startColumn: diagnostic.column,
+        endLineNumber: diagnostic.endLine,
+        endColumn: Math.max(diagnostic.endColumn, diagnostic.column + 1),
+      },
+    ]);
+  }, []);
+
+  const commitComponents = useCallback(async () => {
+    if (isCommittingRef.current) return;
+    if (applyTimerRef.current) {
+      clearTimeout(applyTimerRef.current);
+      applyTimerRef.current = null;
+    }
+
+    const currentCode = editorRef.current?.getValue() ?? valueRef.current;
+    const activePageId = useElementStore.getState().activePage?.pageId;
+    const { parseCode, bindExtractedComponentInstances } = await import(
+      "@/features/editor/lib/code/parseCode"
+    );
+
+    const result = parseCode(currentCode, elementsRef.current, activePageId, {
+      catalog: catalogRef.current,
+      mode: "commit",
+      isComponentPage: pageMetaRef.current?.isComponentPage,
+      componentName: pageMetaRef.current?.componentName,
+    });
+    if (!result.ok) {
+      setDiagnosticMarker(result.diagnostic);
+      return;
+    }
+
+    if (result.extractedComponents.length === 0) {
+      clearDiagnostics();
+      setPendingComponentNames([]);
+      if (!isEqual(result.preamble, preambleRef.current)) {
+        savePreamble(activePageId, result.preamble);
+        setPreamble(result.preamble);
+      }
+      if (diffTrees(elementsRef.current, result.elements).length > 0) {
+        replaceTree(result.elements);
+      }
+      return;
+    }
+
+    if (!canEdit || !projectId || !userId || !permissions.canCreatePages) {
+      toast.error("You cannot create components in this project.");
+      return;
+    }
+
+    isCommittingRef.current = true;
+    setIsCommitting(true);
+    const createdMasters: Array<{ page: Page; root: EditorElement; pascalName: string }> = [];
+    try {
+      for (const spec of result.extractedComponents) {
+        const res = await createComponentMaster({
+          projectId,
+          name: spec.name,
+          source: spec.root,
+          session: { userId, getToken },
+        });
+        if (!res.root) {
+          throw new Error(`Created component "${spec.name}" is missing its root element.`);
+        }
+        createdMasters.push({ page: res.page, root: res.root, pascalName: spec.pascalName });
+      }
+
+      const createdMap = new Map(
+        createdMasters.map((m) => [m.pascalName, { pageId: m.page.Id, rootId: m.root.id }]),
+      );
+      const boundElements = bindExtractedComponentInstances(
+        result.elements,
+        result.pendingInstances,
+        createdMap,
+      );
+
+      await queryClient.cancelQueries({ queryKey: projectKeys.pages(projectId), exact: true });
+      queryClient.setQueryData<Page[]>(projectKeys.pages(projectId), (pages) => {
+        const createdIds = new Set(createdMasters.map((m) => m.page.Id));
+        return [
+          ...(pages ?? []).filter((p) => !createdIds.has(p.Id)),
+          ...createdMasters.map((m) => m.page),
+        ];
+      });
+      for (const master of createdMasters) {
+        rememberPendingMaster(projectId, master.page.Id, [master.root]);
+      }
+      void queryClient.invalidateQueries({ queryKey: projectComponentElementsKey(projectId) });
+
+      clearDiagnostics();
+      setPendingComponentNames([]);
+      if (!isEqual(result.preamble, preambleRef.current)) {
+        savePreamble(activePageId, result.preamble);
+        setPreamble(result.preamble);
+      }
+      replaceTree(boundElements);
+      toast.success(
+        `Ported ${createdMasters.length} component${createdMasters.length === 1 ? "" : "s"}`,
+      );
+    } catch (err: unknown) {
+      await Promise.allSettled(
+        createdMasters.map((m) => deleteProjectPage({ data: { projectId, pageId: m.page.Id } })),
+      );
+      toast.error(err instanceof Error ? err.message : "Failed to port components.");
+    } finally {
+      isCommittingRef.current = false;
+      setIsCommitting(false);
+    }
+  }, [
+    canEdit,
+    clearDiagnostics,
+    getToken,
+    permissions.canCreatePages,
+    projectId,
+    queryClient,
+    replaceTree,
+    setDiagnosticMarker,
+    userId,
+  ]);
+
+  const commitComponentsRef = useRef(commitComponents);
+  commitComponentsRef.current = commitComponents;
 
   const handleBeforeMount = (monaco: Monaco) => {
     monaco.languages.typescript.typescriptDefaults.setCompilerOptions(
@@ -89,13 +287,27 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       }
     });
 
-    loadMonacoTypes(monaco).catch((err) => {
-      console.error("Failed to load Monaco types", err);
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      void commitComponentsRef.current();
     });
 
-    const cached = queryClient.getQueryData(["generatedCode", elements, variables, flows, preamble]) as
-      | { code?: string }
-      | undefined;
+    loadMonacoTypes(monaco)
+      .then(() => {
+        updateMonacoComponentTypes(monaco, catalogRef.current);
+      })
+      .catch((err) => {
+        console.error("Failed to load Monaco types", err);
+      });
+
+    const cached = queryClient.getQueryData<{ code?: string }>([
+      "generatedCode",
+      elements,
+      variables,
+      flows,
+      preamble,
+      catalogInputs,
+      pageMeta,
+    ]);
     if (cached?.code) {
       try {
         setValue(cached.code);
@@ -109,6 +321,12 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     }
   };
 
+  useEffect(() => {
+    if (monacoRef.current) {
+      updateMonacoComponentTypes(monacoRef.current, catalog);
+    }
+  }, [catalog]);
+
   const debouncedElements = useDebouncedValue(elements, 50);
 
   const {
@@ -120,16 +338,31 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     unknown,
     { code?: string; interactions?: string | null }
   >({
-    queryKey: ["generatedCode", debouncedElements, variables, flows, preamble],
+    queryKey: [
+      "generatedCode",
+      debouncedElements,
+      variables,
+      flows,
+      preamble,
+      catalogInputs,
+      pageMeta,
+    ],
     queryFn: async ({ signal }: { signal?: AbortSignal }) =>
-      elementService.generateCode(debouncedElements, { signal }, { variables, flows }, preamble),
+      elementService.generateCode(
+        debouncedElements,
+        { signal },
+        { variables, flows },
+        preamble,
+        catalogInputs,
+        pageMeta,
+      ),
     refetchOnWindowFocus: false,
     retry: false,
   });
 
   useEffect(() => {
     if (!error) return;
-    if ((error as any)?.name === "AbortError") return;
+    if (error instanceof Error && error.name === "AbortError") return;
     console.error("Failed to generate code from server", error);
   }, [error]);
 
@@ -149,7 +382,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
 
   useEffect(() => {
     if (!generated) return;
-    const code = (generated as { code?: string } | undefined)?.code ?? "";
+    const code = generated.code ?? "";
     generatedCodeRef.current = code;
     if (!isEditorFocusedRef.current && editorRef.current) {
       try {
@@ -159,6 +392,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
         setValue(code);
         editorRef.current.setValue(code);
         pendingCodeRef.current = null;
+        setPendingComponentNames([]);
         clearDiagnostics();
       } catch (err) {
         console.error("Failed to apply generated code to editor", err);
@@ -169,14 +403,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     } else {
       setValue(code);
     }
-  }, [generated]);
-
-  const clearDiagnostics = () => {
-    const model = editorRef.current?.getModel();
-    if (model && monacoRef.current) {
-      monacoRef.current.editor.setModelMarkers(model, MARKER_OWNER, []);
-    }
-  };
+  }, [generated, clearDiagnostics]);
 
   /** Reads the edited code back into the design, or marks what it couldn't read. */
   const applyCode = async (code: string) => {
@@ -185,26 +412,18 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (editorRef.current && editorRef.current.getValue() !== code) return;
 
     const activePageId = useElementStore.getState().activePage?.pageId;
-    const result = parseCode(code, elementsRef.current, activePageId);
-    const model = editorRef.current?.getModel();
-    const monaco = monacoRef.current;
+    const result = parseCode(code, elementsRef.current, activePageId, {
+      catalog: catalogRef.current,
+      mode: "preview",
+      isComponentPage: pageMetaRef.current?.isComponentPage,
+      componentName: pageMetaRef.current?.componentName,
+    });
     if (!result.ok) {
-      if (model && monaco) {
-        const d = result.diagnostic;
-        monaco.editor.setModelMarkers(model, MARKER_OWNER, [
-          {
-            severity: monaco.MarkerSeverity.Error,
-            message: d.message,
-            startLineNumber: d.line,
-            startColumn: d.column,
-            endLineNumber: d.endLine,
-            endColumn: Math.max(d.endColumn, d.column + 1),
-          },
-        ]);
-      }
+      setDiagnosticMarker(result.diagnostic);
       return;
     }
     clearDiagnostics();
+    setPendingComponentNames(result.pendingComponentNames);
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
     if (!isEqual(result.preamble, preambleRef.current)) {
       savePreamble(activePageId, result.preamble);
@@ -246,5 +465,8 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     isFetching,
     generated,
     canEdit,
+    pendingComponentNames,
+    commitComponents,
+    isCommitting,
   };
 }

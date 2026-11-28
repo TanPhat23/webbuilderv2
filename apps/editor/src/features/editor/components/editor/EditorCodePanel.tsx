@@ -14,6 +14,9 @@ export default function EditorCodePanel() {
     isFetching,
     generated,
     canEdit,
+    pendingComponentNames,
+    commitComponents,
+    isCommitting,
   } = useMonacoEditor();
   const [file, setFile] = useState<"component" | "interactions">("component");
   const interactions = generated?.interactions ?? null;
@@ -37,7 +40,19 @@ export default function EditorCodePanel() {
           ))}
         </div>
       ) : null}
-      <div className="absolute top-2 right-2 z-10">
+      <div className="absolute top-2 right-2 z-10 flex items-center gap-2">
+        {pendingComponentNames.length > 0 && canEdit ? (
+          <button
+            type="button"
+            disabled={isCommitting}
+            onClick={() => void commitComponents()}
+            className="px-2.5 py-1 rounded text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50"
+          >
+            {isCommitting
+              ? "Saving…"
+              : `Port ${pendingComponentNames.length} component${pendingComponentNames.length === 1 ? "" : "s"} (⌘S)`}
+          </button>
+        ) : null}
         {isFetching ? (
           <button
             type="button"

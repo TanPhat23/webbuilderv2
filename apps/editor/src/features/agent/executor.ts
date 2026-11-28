@@ -6,7 +6,14 @@
  */
 import { isEqual } from "lodash-es";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { parseCode } from "@/features/editor/lib/code/parseCode";
+import {
+  buildComponentCatalog,
+  type CatalogComponentInput,
+} from "@/features/editor/lib/code/catalog";
+import {
+  bindExtractedComponentInstances,
+  parseCode,
+} from "@/features/editor/lib/code/parseCode";
 import type { Preamble } from "@/features/editor/lib/code/customCode";
 import { applyEdits } from "./editOps";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
@@ -54,6 +61,8 @@ export interface AgentHost {
   isComponentPage?(): boolean;
   getComponents(): Promise<AgentComponents>;
   createComponent(name: string, fromElementId?: string): Promise<{ id: string; name: string; rootId?: string }>;
+  createComponentFromTree?(name: string, root: EditorElement): Promise<{ id: string; name: string; rootId: string }>;
+  deleteComponentMaster?(pageId: string): Promise<void>;
   getElements(): EditorElement[];
   getPageId(): string | undefined;
   /** False while a page is loading or syncing, so the tree is not yet the page's. */
@@ -352,23 +361,74 @@ export function createExecutor(host: AgentHost) {
       }
       case "set_code": {
         if (typeof args.code !== "string" || !args.code) return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]);
+        const source = await host.getComponents();
+        if (host.getPageId() !== pageId || !host.isReady()) return error("page_not_open", "The open page changed.");
+        if (!host.canEdit()) return error("forbidden", "The open page is no longer editable.");
         const before = host.getElements();
-        const parsed = parseCode(args.code, before, pageId);
+        const roots = componentRoots(source);
+        const catalogInputs: CatalogComponentInput[] = [];
+        for (const cp of source.pages) {
+          const root = roots.get(cp.id);
+          if (root) catalogInputs.push({ pageId: cp.id, name: cp.name, root });
+        }
+        const catalog = buildComponentCatalog(catalogInputs);
+        const isCompPage = host.isComponentPage?.() ?? false;
+        const currentComponentName = isCompPage
+          ? source.pages.find((cp) => cp.id === pageId)?.name
+          : undefined;
+        const parsed = parseCode(args.code, before, pageId, {
+          catalog,
+          mode: "commit",
+          isComponentPage: isCompPage,
+          componentName: currentComponentName,
+        });
         if (!parsed.ok) {
           const d = parsed.diagnostic;
           return error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]);
         }
-        if (host.isComponentPage?.() && parsed.elements.length > 1) {
+        if (isCompPage && parsed.elements.length > 1) {
           return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component page can have only one root" }]);
+        }
+        let finalElements = parsed.elements;
+        if (parsed.extractedComponents.length > 0) {
+          if (!host.canCreatePages()) {
+            return error("forbidden", "The user cannot create components in this project.");
+          }
+          if (!host.createComponentFromTree) {
+            return error("internal", "Component creation from code is not supported by this editor session.");
+          }
+          const createdIds: string[] = [];
+          const createdMap = new Map<string, { pageId: string; rootId: string }>();
+          try {
+            for (const spec of parsed.extractedComponents) {
+              const created = await host.createComponentFromTree(spec.name, spec.root);
+              createdIds.push(created.id);
+              createdMap.set(spec.pascalName, { pageId: created.id, rootId: created.rootId });
+            }
+          } catch (err) {
+            await Promise.allSettled(
+              createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
+            );
+            return error("internal", err instanceof Error ? err.message : "Failed to create component master.");
+          }
+          finalElements = bindExtractedComponentInstances(parsed.elements, parsed.pendingInstances, createdMap);
         }
         if (!isEqual(parsed.preamble, host.getPreamble())) host.setPreamble(parsed.preamble);
         if (host.playTreeChange) {
-          host.playTreeChange(before, parsed.elements, "code updated");
+          host.playTreeChange(before, finalElements, "code updated");
         } else {
-          host.replaceTree(parsed.elements);
+          host.replaceTree(finalElements);
           host.notifyChanged("code updated");
         }
-        return { ok: true, result: { summary: "code applied" } };
+        return {
+          ok: true,
+          result: {
+            summary: "code applied",
+            ...(parsed.extractedComponents.length > 0
+              ? { createdComponents: parsed.extractedComponents.map((c) => c.name) }
+              : {}),
+          },
+        };
       }
       default:
         return error("unknown_tool", `Unknown tool "${req.tool}".`);
