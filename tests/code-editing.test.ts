@@ -94,7 +94,7 @@ test("editing attributes updates href, src, alt and settings", async () => {
   assert.equal(find(parsed, "img").content, "Brand");
   assert.equal(find(parsed, "email").settings.type, "text");
   // Interactions are not in the code, and survive.
-  assert.ok(find(parsed, "email").settings.interactions.ix_1);
+  assert.ok(find(parsed, "email").settings.interactions?.ix_1);
 });
 
 test("deleting a tag deletes its element, and edits never delete elements the code can't show", async () => {
@@ -123,7 +123,8 @@ test("deleting a tag deletes its element, and edits never delete elements the co
 test("a new tag becomes a new element on the right page and parent", async () => {
   const code = (await generate()).replace("</section>", '<div className="p-2">Added</div></section>');
   const parsed = ok(code);
-  const added = find(parsed, "sec").elements.at(-1);
+  const added = find(parsed, "sec").elements?.at(-1);
+  assert.ok(added, "expected newly added element");
   assert.equal(added.type, "Text");
   assert.equal(added.content, "Added");
   assert.equal(added.tailwindStyles, "p-2");
@@ -179,7 +180,7 @@ test("an empty page accepts new elements", () => {
   assert.ok(parsed.ok);
   if (parsed.ok) {
     assert.equal(parsed.elements[0].type, "Section");
-    assert.equal(find(parsed.elements, parsed.elements[0].id).elements[0].content, "Hi");
+    assert.equal(find(parsed.elements, parsed.elements[0].id).elements?.[0]?.content, "Hi");
   }
   assert.equal(parseCode("const A = () => <div/>;", [], undefined).ok, false);
 });
@@ -231,10 +232,10 @@ test("a form library's props, imports and hooks are read from the code", () => {
   const form = find(r.elements, "signup");
   assert.deepEqual(form.settings.codeProps, ["onSubmit={handleSubmit(save)}"]);
   assert.equal(form.settings.customSubmit, true, "an onSubmit means the form owns its submit");
-  assert.ok(form.settings.interactions.ix_aaaaaaaa, "interactions are kept");
+  assert.ok(form.settings.interactions?.ix_aaaaaaaa, "interactions are kept");
   const email = find(r.elements, "email");
   assert.equal(email.settings.type, "email");
-  assert.match(email.settings.codeProps[0], /^\{\.\.\.register\(['"]email['"], \{\s*required: true\s*\}\)\}$/);
+  assert.match(email.settings.codeProps?.[0] ?? "", /^\{\.\.\.register\(['"]email['"], \{\s*required: true\s*\}\)\}$/);
   assert.match(r.preamble.imports, /import \{ useForm \} from 'react-hook-form'/);
   assert.doesNotMatch(r.preamble.imports, /import React/);
   assert.match(r.preamble.top, /type Values/);
@@ -334,7 +335,7 @@ test("inline whitespace, wrapped list text, and dynamic attributes behave safely
   const list = parseCode("const A = () => <ul><li>Plain text</li></ul>;", [], PAGE);
   assert.ok(list.ok);
   if (list.ok) {
-    assert.equal(find(list.elements, list.elements[0].id).elements[0].content, "Plain text");
+    assert.equal(find(list.elements, list.elements[0].id).elements?.[0]?.content, "Plain text");
   }
 
   const dynamicSrc = parseCode('const A = () => <img src={logoUrl} alt="Logo" />;', [], PAGE);

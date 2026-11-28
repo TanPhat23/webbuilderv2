@@ -50,7 +50,7 @@ test('a child shows a Select parent button before the type name', async () => {
   assert.match(btn.className, /pointer-events-auto/);
   const typeName = Array.from(r.container.querySelectorAll('span')).find((s) => s.textContent === 'Image');
   assert.ok(typeName);
-  assert.ok(btn.compareDocumentPosition(typeName) & win.Node.DOCUMENT_POSITION_FOLLOWING, 'button precedes the type name');
+  assert.ok(btn.compareDocumentPosition(typeName) & Node.DOCUMENT_POSITION_FOLLOWING, 'button precedes the type name');
 });
 
 test('the root element has no Select parent button', async () => {

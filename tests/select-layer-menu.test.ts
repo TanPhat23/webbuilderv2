@@ -72,7 +72,7 @@ test('Select layer is the first menu entry, a submenu trigger with the stable da
   assert.match(trigger.textContent ?? '', /Select layer/);
   const items = Array.from($q(document.body, '[role="menu"]').querySelectorAll('[role="menuitem"]'));
   assert.equal(items[0], trigger, 'before the clipboard group');
-  assert.ok(trigger.compareDocumentPosition(needAction('copy')) & win.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(trigger.compareDocumentPosition(needAction('copy')) & Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 test('the submenu lists the element and every ancestor, innermost first, with type and short name or text', async () => {
@@ -106,9 +106,9 @@ test('hovering or focusing a layer previews it on the canvas and leaving restore
   const card_ = needAction('select-layer-card');
   const section_ = needAction('select-layer-section');
 
-  await act(() => { card_.dispatchEvent(new win.PointerEvent('pointerover', { bubbles: true })); });
+  await act(() => { card_.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); });
   assert.equal(hovered(), 'card');
-  await act(() => { card_.dispatchEvent(new win.PointerEvent('pointerout', { bubbles: true })); });
+  await act(() => { card_.dispatchEvent(new PointerEvent('pointerout', { bubbles: true })); });
   assert.equal(hovered(), 'text', 'restored');
 
   await act(() => { section_.focus(); });
