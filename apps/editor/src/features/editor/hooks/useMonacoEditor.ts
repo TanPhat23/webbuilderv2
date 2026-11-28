@@ -34,12 +34,17 @@ import {
 } from "@/features/editor/lib/code/catalog";
 import type { CodeDiagnostic } from "@/features/editor/lib/code/parseCode";
 import {
+  adoptServerPreamble,
+  buildPersistOnCompileFailure,
+  nextSaveFailureStreak,
   readPageCodePreamble,
   resolveInitialPreamble,
   runtimeCompileDiagnostic,
   sameCodePreamble,
   toPersistedCodePreamble,
+  type PreambleSync,
 } from "@/features/editor/lib/code/runtimePersistence";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
@@ -60,6 +65,7 @@ function useDebouncedValue<T>(value: T, delay = 50) {
 /** How long typing pauses before the code is applied to the design. */
 const APPLY_DELAY_MS = 500;
 const MARKER_OWNER = "webbuilder-code";
+const SAVE_FAILED_TOAST_ID = "page-code-save-failed";
 
 export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const monaco = useMonaco();
@@ -134,11 +140,33 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const [preamble, setPreamble] = useState<Preamble>(() => readInitialPreamble(pageId));
   const preambleRef = useRef(preamble);
   preambleRef.current = preamble;
+  // Whether the preamble is the browser's copy because the server's was not loaded yet, and whether it has been edited since.
+  const preambleSyncRef = useRef<PreambleSync>({ fromStorage: false, edited: false });
   useEffect(() => {
     forceApplyTargetRef.current = null;
     updatePendingComponentNames([]);
+    const persisted = projectId
+      ? readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId)
+      : undefined;
+    preambleSyncRef.current = { fromStorage: persisted === undefined, edited: false };
     setPreamble(readInitialPreamble(pageId));
-  }, [pageId, readInitialPreamble, updatePendingComponentNames]);
+  }, [pageId, projectId, queryClient, readInitialPreamble, updatePendingComponentNames]);
+  // The pages can load after the editor opens: switch to the server's copy unless the user has edited since.
+  useEffect(() => {
+    if (!projectId) return;
+    const adopt = (): void => {
+      const persisted = readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId);
+      const adopted = adoptServerPreamble(preambleSyncRef.current, persisted, preambleRef.current);
+      if (persisted !== undefined) preambleSyncRef.current = { ...preambleSyncRef.current, fromStorage: false };
+      if (!adopted || !pageId) return;
+      savePreamble(pageId, adopted);
+      setPreamble(adopted);
+    };
+    adopt();
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && isEqual(event.query.queryKey, projectKeys.pages(projectId))) adopt();
+    });
+  }, [pageId, projectId, queryClient]);
   const replaceTree = useReplaceTree();
   const monacoRef = useRef<Monaco | null>(null);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -152,12 +180,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const lastAppliedCodeRef = useRef<string | null>(null);
   const pendingCodeRef = useRef<string | null>(null);
 
-  const clearDiagnostics = useCallback(() => {
-    const model = editorRef.current?.getModel();
-    if (model && monacoRef.current) {
-      monacoRef.current.editor.setModelMarkers(model, MARKER_OWNER, []);
-    }
-  }, []);
+  // The "cannot run live" warning stays until a compile succeeds, even when other diagnostics are cleared.
+  const runtimeWarningRef = useRef<CodeDiagnostic | null>(null);
+  // True while saves to the server are failing, so the user is told once per streak.
+  const saveFailingRef = useRef(false);
 
   const setDiagnosticMarker = useCallback((diagnostic: CodeDiagnostic) => {
     const model = editorRef.current?.getModel();
@@ -175,10 +201,19 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     ]);
   }, []);
 
+  const clearDiagnostics = useCallback(() => {
+    const model = editorRef.current?.getModel();
+    if (model && monacoRef.current) {
+      monacoRef.current.editor.setModelMarkers(model, MARKER_OWNER, []);
+    }
+    if (runtimeWarningRef.current) setDiagnosticMarker(runtimeWarningRef.current);
+  }, [setDiagnosticMarker]);
+
   /**
    * Keeps the page's code in this browser right away and, once it compiles, on
    * the server, so Preview and the live site run it. Code that cannot compile
-   * is marked in the editor and the server keeps its last good copy.
+   * is marked in the editor; the server gets its source and keeps running the
+   * last good compiled code.
    */
   const persistPageCode = useCallback(
     async (
@@ -188,27 +223,43 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     ): Promise<void> => {
       if (!activePageId) return;
       if (!isEqual(nextPreamble, preambleRef.current)) {
+        preambleSyncRef.current = { ...preambleSyncRef.current, edited: true };
         savePreamble(activePageId, nextPreamble);
         setPreamble(nextPreamble);
       }
       try {
         const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
         const compiled = compilePageRuntime(nextPreamble, nextElements);
+        if (compiled.ok && runtimeWarningRef.current) {
+          runtimeWarningRef.current = null;
+          clearDiagnostics();
+        }
         if (!compiled.ok) {
-          setDiagnosticMarker(runtimeCompileDiagnostic(compiled.error));
-          return;
+          runtimeWarningRef.current = runtimeCompileDiagnostic(compiled.error);
+          setDiagnosticMarker(runtimeWarningRef.current);
         }
         if (!projectId) return;
-        const next = toPersistedCodePreamble(nextPreamble, compiled.compiledJs);
         const pages = queryClient.getQueryData<Page[]>(projectKeys.pages(projectId));
-        if (sameCodePreamble(readPageCodePreamble(pages, activePageId), next)) return;
+        const current = readPageCodePreamble(pages, activePageId);
+        // Code that cannot compile still saves its source, with the last good compiled code, so it is never lost and the live site keeps running.
+        const next: PersistedCodePreamble | null = compiled.ok
+          ? toPersistedCodePreamble(nextPreamble, compiled.compiledJs)
+          : buildPersistOnCompileFailure(current, nextPreamble);
+        if (sameCodePreamble(current, next)) return;
         await savePageCodePreamble(queryClient, projectId, activePageId, next);
+        saveFailingRef.current = nextSaveFailureStreak(saveFailingRef.current, "saved").failing;
       } catch (err: unknown) {
         console.error("Failed to save the page code", err);
-        toast.error("Couldn't save the page code. Preview and the live site keep the last saved version.");
+        const streak = nextSaveFailureStreak(saveFailingRef.current, "failed");
+        saveFailingRef.current = streak.failing;
+        if (streak.notify) {
+          toast.error("Couldn't save the page code. Preview and the live site keep the last saved version.", {
+            id: SAVE_FAILED_TOAST_ID,
+          });
+        }
       }
     },
-    [projectId, queryClient, setDiagnosticMarker],
+    [clearDiagnostics, projectId, queryClient, setDiagnosticMarker],
   );
 
   const commitComponents = useCallback(async () => {

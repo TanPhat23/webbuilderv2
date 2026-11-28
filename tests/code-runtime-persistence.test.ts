@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "../apps/editor/src/features/pages";
 import {
+  adoptServerPreamble,
+  buildPersistOnCompileFailure,
+  nextSaveFailureStreak,
   readPageCodePreamble,
   resolveInitialPreamble,
   runtimeCompileDiagnostic,
@@ -68,4 +71,48 @@ test("runtimeCompileDiagnostic marks line 1 and keeps the section in the message
     message: "This code cannot run live: body (line 2): Unexpected token",
     line: 1, column: 1, endLine: 1, endColumn: 2,
   });
+});
+
+test("buildPersistOnCompileFailure keeps the new source and the last good compiledJs", () => {
+  const source = { imports: "", top: "", body: "const [n] = useState(;" };
+  assert.deepEqual(buildPersistOnCompileFailure(persisted, source), {
+    version: 1, ...source, compiledJs: persisted.compiledJs,
+  });
+  const withoutJs = { version: 1, imports: "", top: "", body: "" };
+  assert.deepEqual(buildPersistOnCompileFailure(withoutJs, source), { version: 1, ...source });
+  assert.deepEqual(buildPersistOnCompileFailure(null, source), { version: 1, ...source });
+  assert.deepEqual(buildPersistOnCompileFailure(undefined, source), { version: 1, ...source });
+  assert.equal(buildPersistOnCompileFailure(null, { imports: "", top: "", body: "" }), null, "nothing to store");
+  assert.deepEqual(
+    buildPersistOnCompileFailure(persisted, { imports: "", top: "", body: "" }),
+    { version: 1, imports: "", top: "", body: "", compiledJs: persisted.compiledJs },
+    "the last good code keeps running even when the source is emptied",
+  );
+});
+
+test("adoptServerPreamble adopts only for an unedited browser-copy fallback once the server copy arrives", () => {
+  const fallback = { fromStorage: true, edited: false };
+  assert.deepEqual(adoptServerPreamble(fallback, persisted, stored), { imports: "", top: "const x = 1;", body: "" });
+  assert.deepEqual(adoptServerPreamble(fallback, null, stored), { imports: "", top: "", body: "" });
+  assert.equal(adoptServerPreamble(fallback, undefined, stored), null, "server copy not here yet");
+  assert.equal(adoptServerPreamble({ fromStorage: true, edited: true }, persisted, stored), null, "never clobber edits");
+  assert.equal(adoptServerPreamble({ fromStorage: false, edited: false }, persisted, stored), null, "already from the server");
+  assert.equal(
+    adoptServerPreamble(fallback, { version: 1, ...stored }, stored),
+    null,
+    "nothing to change when the copies already match",
+  );
+});
+
+test("adoptServerPreamble never lets an empty fallback overwrite a non-empty server copy", () => {
+  const empty = { imports: "", top: "", body: "" };
+  const adopted = adoptServerPreamble({ fromStorage: true, edited: false }, persisted, empty);
+  assert.deepEqual(adopted, { imports: "", top: "const x = 1;", body: "" });
+});
+
+test("nextSaveFailureStreak notifies once per streak and resets on success", () => {
+  assert.deepEqual(nextSaveFailureStreak(false, "failed"), { notify: true, failing: true });
+  assert.deepEqual(nextSaveFailureStreak(true, "failed"), { notify: false, failing: true });
+  assert.deepEqual(nextSaveFailureStreak(true, "saved"), { notify: false, failing: false });
+  assert.deepEqual(nextSaveFailureStreak(false, "saved"), { notify: false, failing: false });
 });

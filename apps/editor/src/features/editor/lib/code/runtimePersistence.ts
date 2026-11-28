@@ -36,6 +36,48 @@ export function resolveInitialPreamble(
   return { imports: persisted.imports, top: persisted.top, body: persisted.body };
 }
 
+/**
+ * What to store when the page's code parses but does not compile: the new source,
+ * so it is never lost, with the last compiled code that worked, so the live site
+ * keeps running it. No compiled code is stored when there never was any.
+ */
+export function buildPersistOnCompileFailure(
+  current: PersistedCodePreamble | null | undefined,
+  nextSource: Preamble,
+): PersistedCodePreamble | null {
+  return toPersistedCodePreamble(nextSource, current?.compiledJs ?? "");
+}
+
+/** Where the editor's preamble came from, and whether the user has applied an edit since. */
+export interface PreambleSync {
+  /** True when the browser's copy was used because the server's was not loaded yet. */
+  readonly fromStorage: boolean;
+  readonly edited: boolean;
+}
+
+/**
+ * The server's preamble to switch to once it arrives, or null to keep the current one.
+ * Only an unedited browser-copy fallback is replaced, so edits are never clobbered.
+ */
+export function adoptServerPreamble(
+  sync: PreambleSync,
+  persisted: PersistedCodePreamble | null | undefined,
+  current: Preamble,
+): Preamble | null {
+  if (!sync.fromStorage || sync.edited || persisted === undefined) return null;
+  const next = resolveInitialPreamble(persisted, emptyPreamble);
+  return isEqual(next, current) ? null : next;
+}
+
+/** Tracks a run of failed saves so the user is told once, not on every apply. */
+export function nextSaveFailureStreak(
+  failing: boolean,
+  outcome: "saved" | "failed",
+): { readonly notify: boolean; readonly failing: boolean } {
+  if (outcome === "saved") return { notify: false, failing: false };
+  return { notify: !failing, failing: true };
+}
+
 /** True when saving next would not change what the server has. */
 export function sameCodePreamble(
   current: PersistedCodePreamble | null | undefined,
