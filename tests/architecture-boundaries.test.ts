@@ -549,24 +549,79 @@ test("boundary rule 10: legacy portal-in-iframe canvas modules are gone and the 
   assert.doesNotMatch(siteFrame, /document\.head\.querySelectorAll/);
 });
 
-// Page code runs through `new Function` in CodeBindingsProvider. The editor canvas is a
-// srcdoc iframe, which is same-origin with the editor app and its Clerk session, so page
-// code must never execute there. Live code runs only on the sites app (Preview and the
-// live site), a separate origin. codeRuntimeContract is data only and stays allowed.
-const FORBIDDEN_LIVE_CODE_MODULES = ["CodeBindingsContext", "codeRuntime", "codeRuntimeModules"];
+// Page code runs through `new Function` in CodeBindingsProvider, which SitePageView mounts. The
+// editor canvas is a srcdoc iframe, which is same-origin with the editor app and its Clerk
+// session, so page code must never execute there. Live code runs only on the sites app
+// (Preview and the live site), a separate origin. codeRuntimeContract is data only and
+// stays allowed.
+const FORBIDDEN_LIVE_CODE_MODULES = ["CodeBindingsContext", "codeRuntime", "codeRuntimeModules", "SitePageView"];
+const SITE_RUNTIME_ROOT_SPECIFIER = /^@webbuilder\/site-runtime(\/index)?\/?$|(^|\/)site-runtime\/src(\/index)?$/;
 
-test("boundary rule 11: the Editor never imports the live code runtime (page code must not execute in the same-origin canvas)", () => {
+function importedSitePageViewFromRoot(sourceText: string, fileName: string): string[] {
+  const kind = fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, false, kind);
+  const found: string[] = [];
+  const isRoot = (node: ts.Expression | undefined): boolean =>
+    node !== undefined && ts.isStringLiteral(node) && SITE_RUNTIME_ROOT_SPECIFIER.test(node.text);
+  const names = (elements: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>): boolean =>
+    elements.some((element) => (element.propertyName ?? element.name).text === "SitePageView");
+
+  function visit(node: ts.Node): void {
+    if (ts.isImportDeclaration(node) && isRoot(node.moduleSpecifier)) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings && ts.isNamespaceImport(bindings)) found.push("namespace import of the package root");
+      if (bindings && ts.isNamedImports(bindings) && names(bindings.elements)) found.push("import { SitePageView }");
+    } else if (ts.isExportDeclaration(node) && isRoot(node.moduleSpecifier)) {
+      const clause = node.exportClause;
+      if (!clause || ts.isNamespaceExport(clause)) found.push("export * from the package root");
+      else if (names(clause.elements)) found.push("export { SitePageView }");
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      isRoot(node.arguments[0])
+    ) {
+      found.push("dynamic import of the package root");
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      isRoot(node.argument.literal) &&
+      (!node.qualifier || node.qualifier.getText(sourceFile) === "SitePageView")
+    ) {
+      found.push("import type of SitePageView");
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return found;
+}
+
+test("SitePageView detector flags the package root only when it can reach SitePageView", () => {
+  const flagged = (source: string): number => importedSitePageViewFromRoot(source, "probe.tsx").length;
+  assert.equal(flagged('import { SitePageView } from "@webbuilder/site-runtime";'), 1);
+  assert.equal(flagged('import { SitePageView as View, x } from "@webbuilder/site-runtime";'), 1);
+  assert.equal(flagged('export { SitePageView } from "@webbuilder/site-runtime";'), 1);
+  assert.equal(flagged('export * from "@webbuilder/site-runtime";'), 1);
+  assert.equal(flagged('import * as runtime from "@webbuilder/site-runtime";'), 1);
+  assert.equal(flagged('const m = import("@webbuilder/site-runtime");'), 1);
+  assert.equal(flagged('type V = import("@webbuilder/site-runtime").SitePageView;'), 1);
+  assert.equal(flagged('import { somethingElse } from "@webbuilder/site-runtime";'), 0);
+  assert.equal(flagged('import { SitePageView } from "./local";'), 0);
+});
+
+test("boundary rule 11: the Editor never imports the live code runtime or SitePageView (page code must not execute in the same-origin canvas)", () => {
   const importers: string[] = [];
   for (const fullPath of walkSourceFiles(SRC_ROOT)) {
     const rel = toPosix(path.relative(SRC_ROOT, fullPath));
-    for (const specifier of extractModuleSpecifiers(fs.readFileSync(fullPath, "utf8"), fullPath)) {
+    const text = fs.readFileSync(fullPath, "utf8");
+    for (const specifier of extractModuleSpecifiers(text, fullPath)) {
       const name = lastSegment(specifier).replace(/\.(tsx?|jsx?|mjs|cjs)$/, "");
       if (FORBIDDEN_LIVE_CODE_MODULES.includes(name)) importers.push(`${rel} -> ${specifier}`);
     }
+    for (const reason of importedSitePageViewFromRoot(text, fullPath)) importers.push(`${rel} -> ${reason}`);
   }
   assert.deepEqual(
     importers,
     [],
-    `apps/editor must not import the live code runtime; page code may only execute on the sites origin:\n${importers.join("\n")}`,
+    `apps/editor must not import the live code runtime or SitePageView; page code may only execute on the sites origin:\n${importers.join("\n")}`,
   );
 });

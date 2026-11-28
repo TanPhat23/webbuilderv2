@@ -175,7 +175,13 @@ export function CodeBindingsProvider({
   const store = useMemo(() => createBindingsStore(), []);
   // Keyed by content, so an equal but new theme object does not reload the code or clear its bindings.
   const themeKey = JSON.stringify(readThemeTokens(theme));
-  const themeTokens = useMemo(() => readThemeTokens(JSON.parse(themeKey)), [themeKey]);
+  const [stableTheme, setStableTheme] = useState(() => ({ key: themeKey, tokens: readThemeTokens(theme) }));
+  let themeTokens = stableTheme.tokens;
+  if (stableTheme.key !== themeKey) {
+    const next = { key: themeKey, tokens: readThemeTokens(theme) };
+    setStableTheme(next);
+    themeTokens = next.tokens;
+  }
   const code = compiledJs?.trim() ? compiledJs : "";
   const runKey = `${pageId}:${code}`;
   const [loaded, setLoaded] = useState<LoadedHook | null>(null);
