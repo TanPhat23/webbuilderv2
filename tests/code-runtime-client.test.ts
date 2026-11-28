@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { act, createElement, type ReactElement } from "react";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { mount, type Mounted } from "./support/app-dom-harness";
-import { CodeBindingsProvider } from "../packages/site-runtime/src/preview/CodeBindingsContext";
+import { CodeBindingsProvider, useElementCodeBindings } from "../packages/site-runtime/src/preview/CodeBindingsContext";
 import { compiledFactoryCacheSize, loadCompiledBindingsHook } from "../packages/site-runtime/src/preview/codeRuntime";
 import PreviewElementLoader from "../packages/site-runtime/src/preview/PreviewElementLoader";
 import { parseCode } from "../apps/editor/src/features/editor/lib/code/parseCode";
@@ -74,6 +74,46 @@ test("code from the code view runs live: useState, codeText, codeVisible and onC
   assert.equal(button()?.textContent, "Clicked 2 times");
   assert.equal(view.container.textContent?.includes("Two or more"), true);
   assert.equal(button(), staticButton, "the hydrated tree is not remounted");
+});
+
+test("re-rendering with an equal but new theme object keeps the bindings", async () => {
+  const { elements } = compileCounter();
+  const ids = [...JSON.stringify(elements).matchAll(/"id":"([^"]+)"/g)].map((match) => match[1]);
+  const bound = Object.fromEntries(ids.map((id) => [id, { text: "BOUND" }]));
+  const compiledJs = `return function useCompiledPageBindings() { return ${JSON.stringify(bound)}; };`;
+  const seen: Array<string | undefined> = [];
+  const Probe = (): null => {
+    seen.push(useElementCodeBindings(ids[0] ?? "")?.text);
+    return null;
+  };
+  const withTheme = (theme: unknown): ReactElement =>
+    createElement(
+      CodeBindingsProvider,
+      { pageId: "page", compiledJs, isPreview: true, theme },
+      createElement(Probe),
+      createElement(PreviewElementLoader, { elements }),
+    );
+  const view = await mount(withTheme({ primary: "#111", radius: 4 }));
+  mounted.push(view);
+  const isBound = (): boolean => view.container.textContent?.includes("BOUND") === true;
+  await settle(isBound, "bindings to load");
+
+  seen.length = 0;
+  // Outside act, React commits each update on its own, so a transient clear shows up as an undefined render.
+  const actEnvironment = Reflect.get(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", false);
+  try {
+    view.root.render(withTheme({ primary: "#111", radius: 4 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  } finally {
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", actEnvironment);
+  }
+  assert.ok(seen.length > 0, "the provider re-rendered");
+  assert.deepEqual(seen.filter((text) => text !== "BOUND"), [], "an equal theme does not clear the bindings for a frame");
+  assert.equal(isBound(), true);
+
+  await view.render(withTheme({ primary: "#222", radius: 4 }));
+  await settle(isBound, "bindings to reload for a changed theme");
 });
 
 test("a throwing hook falls back to the static page with a preview banner", async (t) => {

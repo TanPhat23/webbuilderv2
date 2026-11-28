@@ -4,6 +4,8 @@ import { useScrollReveal } from "./useScrollReveal";
 import { sanitizeProjectCss } from "../projects/project-css";
 import { compileElementStylesCss } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
+import { CodeBindingsProvider } from "./CodeBindingsContext";
+import { readPersistedCodePreamble } from "./codeRuntimeContract";
 import { InteractionHost } from "../interactions/components/InteractionHost";
 import { mergedLogic, snapshotFromServer } from "../interactions/logicSnapshot";
 import {
@@ -66,6 +68,10 @@ export function SitePageView({
     user,
   } = data;
   const projectId = project.id ?? "";
+  const compiledJs = useMemo(
+    () => readPersistedCodePreamble(page.codePreamble)?.compiledJs,
+    [page.codePreamble],
+  );
 
   const previewQuery =
     mode.kind === "preview" && projectId
@@ -257,7 +263,14 @@ export function SitePageView({
               </p>
             </div>
           ) : (
-            <PreviewElementLoader elements={elements} data={pageRootData} />
+            <CodeBindingsProvider
+              pageId={page.id}
+              compiledJs={compiledJs}
+              theme={project.styles}
+              isPreview={mode.kind === "preview"}
+            >
+              <PreviewElementLoader elements={elements} data={pageRootData} />
+            </CodeBindingsProvider>
           )}
         </InteractionHost>
       </div>

@@ -173,7 +173,9 @@ export function CodeBindingsProvider({
   children,
 }: CodeBindingsProviderProps): React.JSX.Element {
   const store = useMemo(() => createBindingsStore(), []);
-  const themeTokens = useMemo(() => readThemeTokens(theme), [theme]);
+  // Keyed by content, so an equal but new theme object does not reload the code or clear its bindings.
+  const themeKey = JSON.stringify(readThemeTokens(theme));
+  const themeTokens = useMemo(() => readThemeTokens(JSON.parse(themeKey)), [themeKey]);
   const code = compiledJs?.trim() ? compiledJs : "";
   const runKey = `${pageId}:${code}`;
   const [loaded, setLoaded] = useState<LoadedHook | null>(null);
