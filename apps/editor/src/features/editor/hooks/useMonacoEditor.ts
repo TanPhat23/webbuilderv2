@@ -33,6 +33,14 @@ import {
   type CatalogComponentInput,
 } from "@/features/editor/lib/code/catalog";
 import type { CodeDiagnostic } from "@/features/editor/lib/code/parseCode";
+import {
+  readPageCodePreamble,
+  resolveInitialPreamble,
+  runtimeCompileDiagnostic,
+  sameCodePreamble,
+  toPersistedCodePreamble,
+} from "@/features/editor/lib/code/runtimePersistence";
+import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import type { Page } from "@/features/pages";
@@ -109,15 +117,28 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const pageMetaRef = useRef(pageMeta);
   pageMetaRef.current = pageMeta;
 
-  // Imports and hooks the user wrote around the JSX; kept per page in this browser.
-  const [preamble, setPreamble] = useState<Preamble>(() => readStoredPreamble(pageId));
+  const queryClient = useQueryClient();
+
+  // Imports and hooks the user wrote around the JSX: the server's copy, else the one kept in this browser.
+  const readInitialPreamble = useCallback(
+    (id: string | undefined): Preamble =>
+      resolveInitialPreamble(
+        readPageCodePreamble(
+          projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined,
+          id,
+        ),
+        () => readStoredPreamble(id),
+      ),
+    [projectId, queryClient],
+  );
+  const [preamble, setPreamble] = useState<Preamble>(() => readInitialPreamble(pageId));
   const preambleRef = useRef(preamble);
   preambleRef.current = preamble;
   useEffect(() => {
     forceApplyTargetRef.current = null;
     updatePendingComponentNames([]);
-    setPreamble(readStoredPreamble(pageId));
-  }, [pageId, updatePendingComponentNames]);
+    setPreamble(readInitialPreamble(pageId));
+  }, [pageId, readInitialPreamble, updatePendingComponentNames]);
   const replaceTree = useReplaceTree();
   const monacoRef = useRef<Monaco | null>(null);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,8 +151,6 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const forceApplyTargetRef = useRef<EditorElement[] | null>(null);
   const lastAppliedCodeRef = useRef<string | null>(null);
   const pendingCodeRef = useRef<string | null>(null);
-
-  const queryClient = useQueryClient();
 
   const clearDiagnostics = useCallback(() => {
     const model = editorRef.current?.getModel();
@@ -155,6 +174,42 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       },
     ]);
   }, []);
+
+  /**
+   * Keeps the page's code in this browser right away and, once it compiles, on
+   * the server, so Preview and the live site run it. Code that cannot compile
+   * is marked in the editor and the server keeps its last good copy.
+   */
+  const persistPageCode = useCallback(
+    async (
+      activePageId: string | undefined,
+      nextPreamble: Preamble,
+      nextElements: readonly EditorElement[],
+    ): Promise<void> => {
+      if (!activePageId) return;
+      if (!isEqual(nextPreamble, preambleRef.current)) {
+        savePreamble(activePageId, nextPreamble);
+        setPreamble(nextPreamble);
+      }
+      try {
+        const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
+        const compiled = compilePageRuntime(nextPreamble, nextElements);
+        if (!compiled.ok) {
+          setDiagnosticMarker(runtimeCompileDiagnostic(compiled.error));
+          return;
+        }
+        if (!projectId) return;
+        const next = toPersistedCodePreamble(nextPreamble, compiled.compiledJs);
+        const pages = queryClient.getQueryData<Page[]>(projectKeys.pages(projectId));
+        if (sameCodePreamble(readPageCodePreamble(pages, activePageId), next)) return;
+        await savePageCodePreamble(queryClient, projectId, activePageId, next);
+      } catch (err: unknown) {
+        console.error("Failed to save the page code", err);
+        toast.error("Couldn't save the page code. Preview and the live site keep the last saved version.");
+      }
+    },
+    [projectId, queryClient, setDiagnosticMarker],
+  );
 
   const commitComponents = useCallback(async () => {
     if (!canEdit || isCommittingRef.current) return;
@@ -184,10 +239,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (result.extractedComponents.length === 0) {
       clearDiagnostics();
       updatePendingComponentNames([]);
-      if (!isEqual(result.preamble, preambleRef.current)) {
-        savePreamble(activePageId, result.preamble);
-        setPreamble(result.preamble);
-      }
+      void persistPageCode(activePageId, result.preamble, result.elements);
       if (diffTrees(elementsRef.current, result.elements).length > 0) {
         replaceTree(result.elements);
       }
@@ -242,10 +294,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
 
       clearDiagnostics();
       updatePendingComponentNames([]);
-      if (!isEqual(result.preamble, preambleRef.current)) {
-        savePreamble(activePageId, result.preamble);
-        setPreamble(result.preamble);
-      }
+      void persistPageCode(activePageId, result.preamble, boundElements);
       if (createdMasters.length > 0) {
         forceApplyTargetRef.current = boundElements;
       }
@@ -267,6 +316,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     clearDiagnostics,
     getToken,
     permissions.canCreatePages,
+    persistPageCode,
     projectId,
     queryClient,
     replaceTree,
@@ -460,10 +510,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     clearDiagnostics();
     updatePendingComponentNames(result.pendingComponentNames);
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
-    if (!isEqual(result.preamble, preambleRef.current)) {
-      savePreamble(activePageId, result.preamble);
-      setPreamble(result.preamble);
-    }
+    void persistPageCode(activePageId, result.preamble, result.elements);
     if (diffTrees(elementsRef.current, result.elements).length === 0) return;
     replaceTree(result.elements);
   };
