@@ -548,3 +548,25 @@ test("boundary rule 10: legacy portal-in-iframe canvas modules are gone and the 
   );
   assert.doesNotMatch(siteFrame, /document\.head\.querySelectorAll/);
 });
+
+// Page code runs through `new Function` in CodeBindingsProvider. The editor canvas is a
+// srcdoc iframe, which is same-origin with the editor app and its Clerk session, so page
+// code must never execute there. Live code runs only on the sites app (Preview and the
+// live site), a separate origin. codeRuntimeContract is data only and stays allowed.
+const FORBIDDEN_LIVE_CODE_MODULES = ["CodeBindingsContext", "codeRuntime", "codeRuntimeModules"];
+
+test("boundary rule 11: the Editor never imports the live code runtime (page code must not execute in the same-origin canvas)", () => {
+  const importers: string[] = [];
+  for (const fullPath of walkSourceFiles(SRC_ROOT)) {
+    const rel = toPosix(path.relative(SRC_ROOT, fullPath));
+    for (const specifier of extractModuleSpecifiers(fs.readFileSync(fullPath, "utf8"), fullPath)) {
+      const name = lastSegment(specifier).replace(/\.(tsx?|jsx?|mjs|cjs)$/, "");
+      if (FORBIDDEN_LIVE_CODE_MODULES.includes(name)) importers.push(`${rel} -> ${specifier}`);
+    }
+  }
+  assert.deepEqual(
+    importers,
+    [],
+    `apps/editor must not import the live code runtime; page code may only execute on the sites origin:\n${importers.join("\n")}`,
+  );
+});
