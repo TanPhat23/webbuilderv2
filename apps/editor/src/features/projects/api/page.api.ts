@@ -8,6 +8,11 @@ import {
   type JsonRecord,
 } from "@/features/pages/schema/page";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
+import {
+  MAX_CODE_PREAMBLE_PART_LENGTH,
+  MAX_COMPILED_JS_LENGTH,
+} from "@webbuilder/site-runtime/preview/codeRuntimeContract";
 import { deletePageInputSchema } from "@/features/projects/schema/page-deletion";
 import { getAuthToken } from "@/features/auth/lib/gettoken";
 import {
@@ -43,6 +48,16 @@ const updatePageSchema = z.object({
   type: PageTypeSchema.exclude(["cp"]).optional(),
   contentTypeId: z.string().max(255).nullable().optional(),
   requireAuth: z.boolean().optional(),
+  codePreamble: z
+    .strictObject({
+      version: z.number().optional(),
+      imports: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
+      top: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
+      body: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
+      compiledJs: z.string().max(MAX_COMPILED_JS_LENGTH).optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const updateProjectPage = createServerFn({ method: "POST" })
@@ -55,6 +70,7 @@ export const updateProjectPage = createServerFn({ method: "POST" })
       type?: "sp" | "dp";
       contentTypeId?: string | null;
       requireAuth?: boolean;
+      codePreamble?: PersistedCodePreamble | null;
     }) => updatePageSchema.parse(data),
   )
   .handler(async ({ data }): Promise<Page> => {
@@ -70,6 +86,7 @@ export const updateProjectPage = createServerFn({ method: "POST" })
           ? { contentTypeId: data.contentTypeId ?? "" }
           : {}),
         ...(data.requireAuth !== undefined ? { requireAuth: data.requireAuth } : {}),
+        ...(data.codePreamble !== undefined ? { codePreamble: data.codePreamble } : {}),
       },
       token,
     );

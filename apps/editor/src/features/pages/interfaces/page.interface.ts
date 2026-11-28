@@ -4,6 +4,7 @@ import type {
   PageType,
   JsonValue as PageStyleValue,
 } from "@/features/pages/schema/page";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 
 export interface Page {
   Id: string;
@@ -13,6 +14,8 @@ export interface Page {
   ContentTypeId?: string | null;
   RequireAuth?: boolean;
   Styles: JsonRecord | null;
+  /** Page code from the code view; undefined when the API has none for this page. */
+  CodePreamble?: PersistedCodePreamble | null;
   ProjectId: string;
   CreatedAt: Date;
   UpdatedAt: Date;

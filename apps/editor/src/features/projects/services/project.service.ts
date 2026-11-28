@@ -3,6 +3,8 @@ import { Page } from "@/features/pages";
 import { Project } from "@webbuilder/site-runtime/projects/project.interface";
 import { API_ENDPOINTS } from "@/utils/shared/constants/endpoints";
 import apiClient from "@/services/apiclient";
+import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
+import { readPersistedCodePreamble } from "@webbuilder/site-runtime/preview/codeRuntimeContract";
 
 export interface ProjectAccessResponse {
   userId: string;
@@ -24,6 +26,8 @@ export interface ApiPage {
   styles?: Page["Styles"];
   /** Interaction logic (variables and flows); absent until the page has some. */
   logic?: unknown;
+  /** Untrusted JSON until read with readPersistedCodePreamble. */
+  codePreamble?: unknown;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -39,6 +43,9 @@ export function mapApiPageToPage(page: ApiPage): Page {
     ContentTypeId: page.contentTypeId ?? null,
     RequireAuth: Boolean(page.requireAuth),
     Styles: page.styles ?? null,
+    ...(page.codePreamble !== undefined
+      ? { CodePreamble: readPersistedCodePreamble(page.codePreamble) }
+      : {}),
     ProjectId: page.projectId,
     CreatedAt: new Date(page.createdAt),
     UpdatedAt: new Date(page.updatedAt),
@@ -203,6 +210,7 @@ export const projectService = {
       type?: Page["Type"];
       contentTypeId?: string | null;
       requireAuth?: boolean;
+      codePreamble?: PersistedCodePreamble | null;
     },
     token: string,
   ): Promise<ApiPage> => {

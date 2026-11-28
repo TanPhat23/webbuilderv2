@@ -1,5 +1,13 @@
 export type SitePageType = "sp" | "dp" | "cp" | "page" | string;
 
+export interface PersistedCodePreamble {
+  readonly version?: number;
+  readonly imports: string;
+  readonly top: string;
+  readonly body: string;
+  readonly compiledJs?: string;
+}
+
 /** Page as serialized by the Go API (camelCase). */
 export interface SiteApiPage {
   readonly id: string;
@@ -12,6 +20,8 @@ export interface SiteApiPage {
   readonly styles?: unknown;
   /** Interaction logic (variables and flows); absent until the page has some. */
   readonly logic?: unknown;
+  /** Code-view preamble and compiled bindings, raw from the API; read it with readPersistedCodePreamble. Absent when the page has none. */
+  readonly codePreamble?: unknown;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly deletedAt?: string | null;
