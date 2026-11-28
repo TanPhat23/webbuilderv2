@@ -10,7 +10,10 @@ import {
   rememberPendingMaster,
 } from "@/features/editor/hooks/useProjectComponents";
 import { createComponentMaster } from "@/features/editor/services/component-master.service";
-import type { CatalogComponentInput } from "@/features/editor/lib/code/catalog";
+import {
+  MAX_CATALOG_COMPONENTS,
+  type CatalogComponentInput,
+} from "@/features/editor/lib/code/catalog";
 import { ElementStore } from "@/features/editor/store/element-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
@@ -258,10 +261,12 @@ export function AgentHost() {
             ? [...saved.filter((el) => el.pageId !== pageId), ...state.elements]
             : saved;
           const roots = componentRoots({ elements, pageIds: new Set(cpPageIds) });
-          components = cpPages.flatMap((cp) => {
-            const root = roots.get(cp.Id);
-            return root ? [{ pageId: cp.Id, name: cp.Name, root }] : [];
-          });
+          components = cpPages
+            .flatMap((cp) => {
+              const root = roots.get(cp.Id);
+              return root ? [{ pageId: cp.Id, name: cp.Name, root }] : [];
+            })
+            .slice(0, MAX_CATALOG_COMPONENTS);
         }
         const pageMeta = isComponentPage
           ? { isComponentPage: true, ...(componentName ? { componentName } : {}) }

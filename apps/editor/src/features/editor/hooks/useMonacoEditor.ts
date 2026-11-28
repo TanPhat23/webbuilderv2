@@ -29,6 +29,7 @@ import { isEqual } from "lodash-es";
 import { readStoredPreamble, savePreamble, type Preamble } from "@/features/editor/lib/code/customCode";
 import {
   buildComponentCatalog,
+  MAX_CATALOG_COMPONENTS,
   type CatalogComponentInput,
 } from "@/features/editor/lib/code/catalog";
 import type { CodeDiagnostic } from "@/features/editor/lib/code/parseCode";
@@ -78,6 +79,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const catalogInputs = useMemo<CatalogComponentInput[]>(() => {
     const entries: CatalogComponentInput[] = [];
     for (const page of componentPages) {
+      if (entries.length >= MAX_CATALOG_COMPONENTS) break;
       const root = componentRootsMap.get(page.Id);
       if (root) entries.push({ pageId: page.Id, name: page.Name, root });
     }
@@ -106,7 +108,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const [preamble, setPreamble] = useState<Preamble>(() => readStoredPreamble(pageId));
   const preambleRef = useRef(preamble);
   preambleRef.current = preamble;
-  useEffect(() => setPreamble(readStoredPreamble(pageId)), [pageId]);
+  useEffect(() => {
+    forceApplyGeneratedRef.current = false;
+    setPreamble(readStoredPreamble(pageId));
+  }, [pageId]);
   const replaceTree = useReplaceTree();
   const monacoRef = useRef<Monaco | null>(null);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -116,6 +121,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const generatedCodeRef = useRef<string | undefined>(undefined);
 
   const isEditorFocusedRef = useRef(false);
+  const forceApplyGeneratedRef = useRef(false);
   const lastAppliedCodeRef = useRef<string | null>(null);
   const pendingCodeRef = useRef<string | null>(null);
 
@@ -145,7 +151,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   }, []);
 
   const commitComponents = useCallback(async () => {
-    if (isCommittingRef.current) return;
+    if (!canEdit || isCommittingRef.current) return;
     if (applyTimerRef.current) {
       clearTimeout(applyTimerRef.current);
       applyTimerRef.current = null;
@@ -156,6 +162,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     const { parseCode, bindExtractedComponentInstances } = await import(
       "@/features/editor/lib/code/parseCode"
     );
+    if (useElementStore.getState().activePage?.pageId !== activePageId) return;
 
     const result = parseCode(currentCode, elementsRef.current, activePageId, {
       catalog: catalogRef.current,
@@ -181,7 +188,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       return;
     }
 
-    if (!canEdit || !projectId || !userId || !permissions.canCreatePages) {
+    if (!projectId || !userId || !permissions.canCreatePages) {
       toast.error("You cannot create components in this project.");
       return;
     }
@@ -225,11 +232,16 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       }
       void queryClient.invalidateQueries({ queryKey: projectComponentElementsKey(projectId) });
 
+      if (useElementStore.getState().activePage?.pageId !== activePageId) return;
+
       clearDiagnostics();
       setPendingComponentNames([]);
       if (!isEqual(result.preamble, preambleRef.current)) {
         savePreamble(activePageId, result.preamble);
         setPreamble(result.preamble);
+      }
+      if (createdMasters.length > 0) {
+        forceApplyGeneratedRef.current = true;
       }
       replaceTree(boundElements);
       toast.success(
@@ -384,8 +396,9 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (!generated) return;
     const code = generated.code ?? "";
     generatedCodeRef.current = code;
-    if (!isEditorFocusedRef.current && editorRef.current) {
+    if ((!isEditorFocusedRef.current || forceApplyGeneratedRef.current) && editorRef.current) {
       try {
+        forceApplyGeneratedRef.current = false;
         // Set first: the editor reports this write as a change, which must not
         // be mistaken for typing.
         lastAppliedCodeRef.current = code;
