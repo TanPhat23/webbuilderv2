@@ -9,12 +9,24 @@ import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import {
   buildComponentCatalog,
   type CatalogComponentInput,
+  type ComponentCatalog,
 } from "@/features/editor/lib/code/catalog";
 import {
   bindExtractedComponentInstances,
   parseCode,
 } from "@/features/editor/lib/code/parseCode";
 import type { Preamble } from "@/features/editor/lib/code/customCode";
+import { generateThemeFile, parseThemeFile } from "@/features/editor/lib/workspace/themeFile";
+import {
+  buildVirtualFileTree,
+  findVirtualFileByPath,
+  normalizeVirtualPath,
+  parseNewVirtualFilePath,
+  VIRTUAL_CSS_PATH,
+  VIRTUAL_INTERACTIONS_PATH,
+  VIRTUAL_THEME_PATH,
+  type WorkspacePageSummary,
+} from "@/features/editor/lib/workspace/virtualFs";
 import { applyEdits } from "./editOps";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
 import {
@@ -72,8 +84,13 @@ export interface AgentHost {
   whyNotEditable?(): { code: string; message: string } | undefined;
   canEditProject(): boolean;
   canCreatePages(): boolean;
+  canDeletePages?(): boolean;
+  getWorkspacePages?(): Promise<readonly WorkspacePageSummary[]>;
+  getProjectStyles?(): Promise<{ readonly css: string; readonly theme: Record<string, unknown> }>;
+  getInteractionsCode?(): Promise<string | null>;
   /** Creates an empty page in this project. */
   createPage(name: string, options?: CreatePageOptions): Promise<CreatedPageSummary>;
+  deletePage?(pageId: string): Promise<void>;
   /** Switches the builder to another page of this project; false if the project has no such page. */
   openPage(pageId: string): Promise<boolean>;
   /** Applies the patch and returns the patch that restores what it replaced. */
@@ -98,12 +115,35 @@ export interface AgentHost {
 }
 
 const WRITE_TOOLS = new Set(["apply_edits", "set_code", "detach_component", "create_component"]);
+const PROJECT_TOOLS = new Set([
+  "open_page",
+  "set_project_style",
+  "create_page",
+  "list_files",
+  "read_file",
+  "write_file",
+  "delete_file",
+]);
 const MAX_CSS = 100_000;
 const MAX_PAGE_NAME = 255;
 const MAX_THEME_JSON = 20_000;
 const REMEMBER = 50;
 
 const error = (code: string, message: string, issues?: { path: string; message: string }[]): AgentOutcome => ({ ok: false, error: { code, message, ...(issues && { issues }) } });
+
+function stripVirtualPathPrefix(rawPath: string): string {
+  return normalizeVirtualPath(rawPath).replace(/^file:\//, "").replace(/^\/+/, "");
+}
+
+function buildCatalogFromSource(source: AgentComponents): ComponentCatalog {
+  const roots = componentRoots(source);
+  const catalogInputs: CatalogComponentInput[] = [];
+  for (const cp of source.pages) {
+    const root = roots.get(cp.id);
+    if (root) catalogInputs.push({ pageId: cp.id, name: cp.name, root });
+  }
+  return buildComponentCatalog(catalogInputs);
+}
 
 export function createExecutor(host: AgentHost) {
   // Requests can arrive twice (more than one API instance, a reconnect). The
@@ -259,6 +299,429 @@ export function createExecutor(host: AgentHost) {
     return { ok: true, result: { summary, previousCss: before.css ?? "" } };
   }
 
+  async function applyCodeToOpenPage(
+    pageId: string,
+    code: string,
+    isCompPageOverride?: boolean,
+  ): Promise<
+    | { readonly ok: true; readonly createdComponents: readonly string[] }
+    | { readonly ok: false; readonly outcome: AgentOutcome }
+  > {
+    if (!code) {
+      return { ok: false, outcome: error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]) };
+    }
+    const source = await host.getComponents();
+    if (host.getPageId() !== pageId || !host.isReady()) {
+      return { ok: false, outcome: error("page_not_open", "The open page changed.") };
+    }
+    if (!host.canEdit()) {
+      return { ok: false, outcome: error("forbidden", "The open page is no longer editable.") };
+    }
+    const before = host.getElements();
+    const catalog = buildCatalogFromSource(source);
+    const isCompPage = isCompPageOverride ?? (host.isComponentPage?.() ?? false);
+    const currentComponentName = isCompPage
+      ? source.pages.find((cp) => cp.id === pageId)?.name
+      : undefined;
+    const parsed = parseCode(code, before, pageId, {
+      catalog,
+      mode: "commit",
+      isComponentPage: isCompPage,
+      componentName: currentComponentName,
+    });
+    if (!parsed.ok) {
+      const d = parsed.diagnostic;
+      return {
+        ok: false,
+        outcome: error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]),
+      };
+    }
+    if (isCompPage && parsed.elements.length > 1) {
+      return {
+        ok: false,
+        outcome: error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component page can have only one root" }]),
+      };
+    }
+    let finalElements = parsed.elements;
+    if (parsed.extractedComponents.length > 0) {
+      if (!host.canCreatePages()) {
+        return { ok: false, outcome: error("forbidden", "The user cannot create components in this project.") };
+      }
+      if (!host.createComponentFromTree) {
+        return { ok: false, outcome: error("internal", "Component creation from code is not supported by this editor session.") };
+      }
+      const createdIds: string[] = [];
+      const createdMap = new Map<string, { pageId: string; rootId: string }>();
+      try {
+        for (const spec of parsed.extractedComponents) {
+          const created = await host.createComponentFromTree(spec.name, spec.root);
+          createdIds.push(created.id);
+          createdMap.set(spec.pascalName, { pageId: created.id, rootId: created.rootId });
+        }
+      } catch (err) {
+        await Promise.allSettled(
+          createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
+        );
+        return {
+          ok: false,
+          outcome: error("internal", err instanceof Error ? err.message : "Failed to create component master."),
+        };
+      }
+      if (host.getPageId() !== pageId || !host.isReady() || !host.canEdit()) {
+        await Promise.allSettled(
+          createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
+        );
+        return {
+          ok: false,
+          outcome: host.getPageId() !== pageId || !host.isReady()
+            ? error("page_not_open", "The open page changed.")
+            : error("forbidden", "The open page is no longer editable."),
+        };
+      }
+      finalElements = bindExtractedComponentInstances(parsed.elements, parsed.pendingInstances, createdMap);
+    }
+    if (!isEqual(parsed.preamble, host.getPreamble())) host.setPreamble(parsed.preamble);
+    if (host.playTreeChange) {
+      host.playTreeChange(before, finalElements, "code updated");
+    } else {
+      host.replaceTree(finalElements);
+      host.notifyChanged("code updated");
+    }
+    return { ok: true, createdComponents: parsed.extractedComponents.map((c) => c.name) };
+  }
+
+  async function listVirtualFiles(): Promise<AgentOutcome> {
+    if (!host.getWorkspacePages) {
+      return error("internal", "Workspace file listing is not supported by this editor session.");
+    }
+    const [pages, interactions] = await Promise.all([
+      host.getWorkspacePages(),
+      host.getInteractionsCode?.() ?? Promise.resolve(null),
+    ]);
+    const files = buildVirtualFileTree(pages, {
+      canEditElements: host.canEdit(),
+      canEditProject: host.canEditProject(),
+      hasInteractions: Boolean(interactions),
+    });
+    return {
+      ok: true,
+      result: {
+        files: files.map(({ path, kind, language, readOnly, pageId }) => ({
+          path,
+          kind,
+          language,
+          readOnly,
+          ...(pageId ? { pageId } : {}),
+        })),
+      },
+    };
+  }
+
+  async function readVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
+    if (typeof args.path !== "string" || !args.path.trim()) {
+      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: "a file path is required" }]);
+    }
+    const lookupPath = stripVirtualPathPrefix(args.path);
+
+    if (lookupPath === VIRTUAL_CSS_PATH || lookupPath === VIRTUAL_THEME_PATH) {
+      if (!host.getProjectStyles) {
+        return error("internal", "Project styles are not available in this editor session.");
+      }
+      const { css, theme } = await host.getProjectStyles();
+      if (lookupPath === VIRTUAL_CSS_PATH) {
+        return {
+          ok: true,
+          result: {
+            path: VIRTUAL_CSS_PATH,
+            content: css,
+            language: "css",
+            readOnly: !host.canEditProject(),
+          },
+        };
+      }
+      return {
+        ok: true,
+        result: {
+          path: VIRTUAL_THEME_PATH,
+          content: generateThemeFile(theme),
+          language: "typescript",
+          readOnly: !host.canEditProject(),
+        },
+      };
+    }
+
+    if (lookupPath === VIRTUAL_INTERACTIONS_PATH) {
+      const interactions = (await host.getInteractionsCode?.()) ?? null;
+      if (!interactions) {
+        return error("not_found", `File "${VIRTUAL_INTERACTIONS_PATH}" was not found on the open page.`);
+      }
+      return {
+        ok: true,
+        result: {
+          path: VIRTUAL_INTERACTIONS_PATH,
+          content: interactions,
+          language: "typescript",
+          readOnly: true,
+        },
+      };
+    }
+
+    if (!host.getWorkspacePages) {
+      return error("internal", "Workspace pages are not available in this editor session.");
+    }
+    const pages = await host.getWorkspacePages();
+    const files = buildVirtualFileTree(pages, {
+      canEditElements: host.canEdit(),
+      canEditProject: host.canEditProject(),
+      hasInteractions: false,
+    });
+    const entry = findVirtualFileByPath(files, args.path);
+    if (!entry || !entry.pageId) {
+      return error("not_found", `File "${args.path}" was not found in the workspace.`);
+    }
+    if (entry.pageId !== host.getPageId()) {
+      return error("page_not_open", "Switch to the target page first.", [{ path: "pageId", message: entry.pageId }]);
+    }
+    if (!host.isReady()) {
+      return error("editor_not_ready", "The page is still loading. Try again in a moment.");
+    }
+    return {
+      ok: true,
+      result: {
+        path: entry.path,
+        content: await host.generateCode(),
+        language: "typescript",
+        readOnly: !host.canEdit(),
+      },
+    };
+  }
+
+  async function writeVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
+    if (typeof args.path !== "string" || !args.path.trim()) {
+      return error("invalid_edit", "Nothing was applied.", [{ path: "path", message: "a file path is required" }]);
+    }
+    if (typeof args.content !== "string") {
+      return error("invalid_edit", "Nothing was applied.", [{ path: "content", message: "content must be a string" }]);
+    }
+    const lookupPath = stripVirtualPathPrefix(args.path);
+
+    if (lookupPath === VIRTUAL_CSS_PATH) {
+      if (!host.canEditProject()) {
+        return error("forbidden", "The user cannot change this project's settings.");
+      }
+      if (args.content.length > MAX_CSS) {
+        return error("invalid_edit", "Nothing was applied.", [{ path: "content", message: `longer than ${MAX_CSS} characters` }]);
+      }
+      const before = await host.setProjectStyle({ css: sanitizeProjectCss(args.content) });
+      const summary = "custom CSS updated";
+      host.notifyProjectChanged(summary, () => void host.setProjectStyle(before));
+      return { ok: true, result: { path: VIRTUAL_CSS_PATH, updated: true } };
+    }
+
+    if (lookupPath === VIRTUAL_THEME_PATH) {
+      if (!host.canEditProject()) {
+        return error("forbidden", "The user cannot change this project's settings.");
+      }
+      const parsed = parseThemeFile(args.content);
+      if (!parsed.ok) {
+        const d = parsed.diagnostic;
+        return error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]);
+      }
+      if (!host.getProjectStyles) {
+        return error("internal", "Project styles are not available in this editor session.");
+      }
+      const currentStyles = await host.getProjectStyles();
+      const patch: Record<string, unknown> = { ...parsed.theme };
+      for (const key of Object.keys(currentStyles.theme)) {
+        if (!Object.hasOwn(parsed.theme, key)) {
+          patch[key] = null;
+        }
+      }
+      const before = await host.setProjectStyle({ theme: patch });
+      const summary = "theme updated";
+      host.notifyProjectChanged(summary, () => void host.setProjectStyle(before));
+      return { ok: true, result: { path: VIRTUAL_THEME_PATH, updated: true } };
+    }
+
+    if (lookupPath === VIRTUAL_INTERACTIONS_PATH) {
+      return error("invalid_edit", "src/interactions.ts is read-only.");
+    }
+
+    if (!host.getWorkspacePages) {
+      return error("internal", "Workspace pages are not available in this editor session.");
+    }
+    const pages = await host.getWorkspacePages();
+    const files = buildVirtualFileTree(pages, {
+      canEditElements: host.canEdit(),
+      canEditProject: host.canEditProject(),
+      hasInteractions: false,
+    });
+    const existing = findVirtualFileByPath(files, args.path);
+
+    if (existing?.pageId) {
+      if (existing.pageId !== host.getPageId()) {
+        return error("page_not_open", "Switch to the target page first.", [{ path: "pageId", message: existing.pageId }]);
+      }
+      if (!host.isReady()) {
+        return error("editor_not_ready", "The page is still loading. Try again in a moment.");
+      }
+      if (!host.canEdit()) {
+        const why = host.whyNotEditable?.();
+        return error(why?.code ?? "forbidden", why?.message ?? "The user has read-only access to this project.");
+      }
+      const applied = await applyCodeToOpenPage(existing.pageId, args.content, existing.kind === "component");
+      if (!applied.ok) return applied.outcome;
+      return {
+        ok: true,
+        result: {
+          path: existing.path,
+          pageId: existing.pageId,
+          updated: true,
+          ...(applied.createdComponents.length > 0 ? { createdComponents: applied.createdComponents } : {}),
+        },
+      };
+    }
+
+    if (!host.canCreatePages()) {
+      return error("forbidden", "The user cannot create pages in this project.");
+    }
+    const parsedPath = parseNewVirtualFilePath(args.path);
+    if (!parsedPath.ok) {
+      return error("invalid_edit", "Nothing was applied.", [{ path: "path", message: parsedPath.message }]);
+    }
+    const normalizedPath = normalizeVirtualPath(args.path);
+    const source = await host.getComponents();
+    const catalog = buildCatalogFromSource(source);
+
+    if (parsedPath.kind === "component") {
+      const parsed = parseCode(args.content, [], "$pending", {
+        catalog,
+        mode: "commit",
+        isComponentPage: true,
+        componentName: parsedPath.name,
+      });
+      if (!parsed.ok) {
+        const d = parsed.diagnostic;
+        return error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]);
+      }
+      if (parsed.elements.length !== 1 || !parsed.elements[0]) {
+        return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component file must return exactly one root element" }]);
+      }
+      if (!host.createComponentFromTree) {
+        return error("internal", "Component creation from code is not supported by this editor session.");
+      }
+      const created = await host.createComponentFromTree(parsedPath.name, parsed.elements[0]);
+      host.notifyProjectChanged(`Component "${parsedPath.name}" created`);
+      return {
+        ok: true,
+        result: {
+          path: normalizedPath,
+          pageId: created.id,
+          created: true,
+        },
+      };
+    }
+
+    const parsed = parseCode(args.content, [], "$pending", {
+      catalog,
+      mode: "commit",
+    });
+    if (!parsed.ok) {
+      const d = parsed.diagnostic;
+      return error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]);
+    }
+    const created = await host.createPage(parsedPath.name, {
+      type: parsedPath.pageType,
+      slug: parsedPath.slug,
+    });
+    host.notifyProjectChanged(`Page "${created.name}" created`);
+    return {
+      ok: true,
+      result: {
+        path: normalizedPath,
+        pageId: created.id,
+        created: true,
+        needsApply: true,
+      },
+    };
+  }
+
+  async function deleteVirtualFile(args: Record<string, unknown>): Promise<AgentOutcome> {
+    if (typeof args.path !== "string" || !args.path.trim()) {
+      return error("invalid_edit", "Nothing was done.", [{ path: "path", message: "a file path is required" }]);
+    }
+    if (args.force !== undefined && typeof args.force !== "boolean") {
+      return error("invalid_edit", "Nothing was done.", [{ path: "force", message: "must be true or false" }]);
+    }
+    const lookupPath = stripVirtualPathPrefix(args.path);
+    if (
+      lookupPath === VIRTUAL_CSS_PATH ||
+      lookupPath === VIRTUAL_THEME_PATH ||
+      lookupPath === VIRTUAL_INTERACTIONS_PATH
+    ) {
+      return error("invalid_edit", "Cannot delete a project configuration file.", [
+        { path: "path", message: `${lookupPath} cannot be deleted` },
+      ]);
+    }
+    const canDelete = host.canDeletePages?.() ?? host.canCreatePages();
+    if (!canDelete) {
+      return error("forbidden", "The user cannot delete pages in this project.");
+    }
+    if (!host.getWorkspacePages) {
+      return error("internal", "Workspace pages are not available in this editor session.");
+    }
+    const pages = await host.getWorkspacePages();
+    const files = buildVirtualFileTree(pages, {
+      canEditElements: host.canEdit(),
+      canEditProject: host.canEditProject(),
+      hasInteractions: false,
+    });
+    const entry = findVirtualFileByPath(files, args.path);
+    if (!entry || !entry.pageId || (entry.kind !== "page" && entry.kind !== "component")) {
+      return error("not_found", `File "${args.path}" was not found in the workspace.`);
+    }
+    if (entry.kind === "page") {
+      const routePages = files.filter((file) => file.kind === "page");
+      if (routePages.length <= 1) {
+        return error("invalid_edit", "Cannot delete the last remaining page in the project.", [
+          { path: "path", message: "at least one page must remain" },
+        ]);
+      }
+    }
+    if (entry.kind === "component") {
+      const source = await host.getComponents();
+      const usages = usageCount(source.elements, entry.pageId);
+      if (usages > 0 && args.force !== true) {
+        return error(
+          "invalid_edit",
+          `Component "${entry.label}" is used ${usages} time${usages === 1 ? "" : "s"}. Pass force: true to delete it anyway.`,
+          [{ path: "force", message: `used ${usages} time${usages === 1 ? "" : "s"}` }],
+        );
+      }
+    }
+    if (!host.deletePage) {
+      return error("internal", "Page deletion is not supported by this editor session.");
+    }
+    if (entry.pageId === host.getPageId()) {
+      const fallbackRoute = files.find(
+        (file) => file.kind === "page" && file.pageId && file.pageId !== entry.pageId,
+      );
+      if (fallbackRoute?.pageId) {
+        await host.openPage(fallbackRoute.pageId);
+      }
+    }
+    await host.deletePage(entry.pageId);
+    host.notifyProjectChanged(`Deleted "${entry.path}"`);
+    return {
+      ok: true,
+      result: {
+        path: entry.path,
+        pageId: entry.pageId,
+        deleted: true,
+      },
+    };
+  }
+
   async function createComponent(args: Record<string, unknown>): Promise<AgentOutcome> {
     if (!host.canCreatePages()) return error("forbidden", "The user cannot create pages in this project.");
     const name = typeof args.name === "string" ? args.name.trim() : "";
@@ -275,8 +738,12 @@ export function createExecutor(host: AgentHost) {
 
   async function run(req: AgentRequest): Promise<AgentOutcome> {
     host.flushPlayback?.();
-    if (req.tool === "open_page" || req.tool === "set_project_style" || req.tool === "create_page") return runProjectTool(req);
     const args = (req.args ?? {}) as Record<string, unknown>;
+    if (req.tool === "list_files") return listVirtualFiles();
+    if (req.tool === "read_file") return readVirtualFile(args);
+    if (req.tool === "write_file") return writeVirtualFile(args);
+    if (req.tool === "delete_file") return deleteVirtualFile(args);
+    if (PROJECT_TOOLS.has(req.tool)) return runProjectTool(req);
     if (req.tool === "list_components") {
       const source = await host.getComponents();
       const roots = componentRoots(source);
@@ -360,80 +827,15 @@ export function createExecutor(host: AgentHost) {
         return { ok: true, result: { summary, created: result.created } };
       }
       case "set_code": {
-        if (typeof args.code !== "string" || !args.code) return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]);
-        const source = await host.getComponents();
-        if (host.getPageId() !== pageId || !host.isReady()) return error("page_not_open", "The open page changed.");
-        if (!host.canEdit()) return error("forbidden", "The open page is no longer editable.");
-        const before = host.getElements();
-        const roots = componentRoots(source);
-        const catalogInputs: CatalogComponentInput[] = [];
-        for (const cp of source.pages) {
-          const root = roots.get(cp.id);
-          if (root) catalogInputs.push({ pageId: cp.id, name: cp.name, root });
-        }
-        const catalog = buildComponentCatalog(catalogInputs);
-        const isCompPage = host.isComponentPage?.() ?? false;
-        const currentComponentName = isCompPage
-          ? source.pages.find((cp) => cp.id === pageId)?.name
-          : undefined;
-        const parsed = parseCode(args.code, before, pageId, {
-          catalog,
-          mode: "commit",
-          isComponentPage: isCompPage,
-          componentName: currentComponentName,
-        });
-        if (!parsed.ok) {
-          const d = parsed.diagnostic;
-          return error("invalid_edit", "Nothing was applied.", [{ path: `code:${d.line}:${d.column}`, message: d.message }]);
-        }
-        if (isCompPage && parsed.elements.length > 1) {
-          return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component page can have only one root" }]);
-        }
-        let finalElements = parsed.elements;
-        if (parsed.extractedComponents.length > 0) {
-          if (!host.canCreatePages()) {
-            return error("forbidden", "The user cannot create components in this project.");
-          }
-          if (!host.createComponentFromTree) {
-            return error("internal", "Component creation from code is not supported by this editor session.");
-          }
-          const createdIds: string[] = [];
-          const createdMap = new Map<string, { pageId: string; rootId: string }>();
-          try {
-            for (const spec of parsed.extractedComponents) {
-              const created = await host.createComponentFromTree(spec.name, spec.root);
-              createdIds.push(created.id);
-              createdMap.set(spec.pascalName, { pageId: created.id, rootId: created.rootId });
-            }
-          } catch (err) {
-            await Promise.allSettled(
-              createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
-            );
-            return error("internal", err instanceof Error ? err.message : "Failed to create component master.");
-          }
-          if (host.getPageId() !== pageId || !host.isReady() || !host.canEdit()) {
-            await Promise.allSettled(
-              createdIds.map((cid) => host.deleteComponentMaster?.(cid) ?? Promise.resolve()),
-            );
-            return host.getPageId() !== pageId || !host.isReady()
-              ? error("page_not_open", "The open page changed.")
-              : error("forbidden", "The open page is no longer editable.");
-          }
-          finalElements = bindExtractedComponentInstances(parsed.elements, parsed.pendingInstances, createdMap);
-        }
-        if (!isEqual(parsed.preamble, host.getPreamble())) host.setPreamble(parsed.preamble);
-        if (host.playTreeChange) {
-          host.playTreeChange(before, finalElements, "code updated");
-        } else {
-          host.replaceTree(finalElements);
-          host.notifyChanged("code updated");
-        }
+        if (typeof args.code !== "string") return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]);
+        const applied = await applyCodeToOpenPage(pageId, args.code);
+        if (!applied.ok) return applied.outcome;
         return {
           ok: true,
           result: {
             summary: "code applied",
-            ...(parsed.extractedComponents.length > 0
-              ? { createdComponents: parsed.extractedComponents.map((c) => c.name) }
+            ...(applied.createdComponents.length > 0
+              ? { createdComponents: applied.createdComponents }
               : {}),
           },
         };

@@ -31,6 +31,9 @@ import { registerAgentHost } from "./runtime";
 import { useAgentActivity } from "./activity";
 import { liveEditPlayer } from "./liveEditPlayer";
 import type { ProjectStylePatch } from "./executor";
+import type { WorkspacePageSummary } from "@/features/editor/lib/workspace/virtualFs";
+import { hasInteractionCode, toCode } from "@/features/interactions/codegen/interactions";
+import { deletePageFromCache } from "@/features/editor/store/delete-page";
 
 type Json = Record<string, unknown>;
 
@@ -55,8 +58,8 @@ export function AgentHost() {
 
   const canEdit = !editor.isReadOnly && !editor.isLocked && editingMode !== "code" && !!permissions?.canEditElements;
   const ready = !editor.isLoading && (collab ? collab.isSynced : true);
-  const live = useRef({ permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages });
-  live.current = { permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages };
+  const live = useRef({ permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages });
+  live.current = { permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages };
 
   useEffect(() => {
     const broadcaster = collab?.sendAgentPresence ?? null;
@@ -170,6 +173,73 @@ export function AgentHost() {
       },
       canEditProject: () => live.current.canEditProject,
       canCreatePages: () => live.current.canCreatePages,
+      canDeletePages: () => live.current.canDeletePages,
+      getWorkspacePages: async (): Promise<readonly WorkspacePageSummary[]> => {
+        const id = live.current.projectId;
+        if (!id) throw new Error("No project is open.");
+        const pages = await queryClient.fetchQuery({
+          queryKey: projectKeys.pages(id),
+          queryFn: () => getProjectPages({ data: { projectId: id } }),
+          staleTime: 0,
+        });
+        return pages.map((page) => ({
+          id: page.Id,
+          name: page.Name,
+          slug: page.Slug ?? null,
+          type: page.Type,
+          deletedAt: page.DeletedAt ? String(page.DeletedAt) : null,
+        }));
+      },
+      getProjectStyles: async (): Promise<{ readonly css: string; readonly theme: Record<string, unknown> }> => {
+        const id = live.current.projectId;
+        if (!id) throw new Error("No project is open.");
+        const project = await getProjectById({ data: { projectId: id } });
+        queryClient.setQueryData(projectKeys.detail(id), project);
+        const theme: Record<string, unknown> = {};
+        if (project.styles && typeof project.styles === "object" && !Array.isArray(project.styles)) {
+          for (const [key, value] of Object.entries(project.styles)) {
+            theme[key] = value;
+          }
+        }
+        return {
+          css: project.header?.cssStyles ?? "",
+          theme,
+        };
+      },
+      getInteractionsCode: async (): Promise<string | null> => {
+        const { variables, flows } = live.current.logic;
+        const input = {
+          elements: ElementStore.getState().elements,
+          variables,
+          flows,
+        };
+        return hasInteractionCode(input) ? toCode(input) : null;
+      },
+      deletePage: async (targetPageId: string): Promise<void> => {
+        const id = live.current.projectId;
+        if (!id) throw new Error("No project is open.");
+        const pages = await queryClient.fetchQuery({
+          queryKey: projectKeys.pages(id),
+          queryFn: () => getProjectPages({ data: { projectId: id } }),
+          staleTime: 0,
+        });
+        const target = pages.find((page) => page.Id === targetPageId);
+        await deletePageFromCache(
+          queryClient,
+          projectKeys.pages(id),
+          id,
+          targetPageId,
+          async (pid, pageIdToDelete) => {
+            await deleteProjectPage({ data: { projectId: pid, pageId: pageIdToDelete } });
+          },
+          pages,
+        );
+        if (target?.Type === "cp") {
+          void queryClient.invalidateQueries({
+            queryKey: projectComponentElementsKey(id),
+          });
+        }
+      },
       createPage: async (name, options) => {
         const id = live.current.projectId;
         if (!id) throw new Error("No project is open.");

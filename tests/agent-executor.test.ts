@@ -30,6 +30,11 @@ function host(overrides: Partial<AgentHost> = {}) {
     getPreamble: () => ({ imports: "", top: "", body: "" }),
     setPreamble: (p) => calls.preambles.push(p),
     notifyChanged: (s) => calls.notified.push(s),
+    getWorkspacePages: async () => [{ id: PAGE, name: "Home", slug: "", type: "sp" }],
+    getProjectStyles: async () => ({ css: "", theme: {} }),
+    getInteractionsCode: async () => null,
+    canDeletePages: () => true,
+    deletePage: async () => {},
     ...overrides,
   };
   return { h, calls };
@@ -426,4 +431,279 @@ test("set_code rolls back created 'cp' masters and aborts if open page changes m
   if (!out.ok) assert.equal(out.error.code, "page_not_open");
   assert.deepEqual(deleted, ["cp_mid"]);
   assert.equal(calls.replace.length, 0);
+});
+
+test("list_files returns virtual file entries for pages, cp components, globals.css, theme.ts, and optional interactions.ts", async () => {
+  const { h } = host({
+    canEdit: () => false,
+    canEditProject: () => true,
+    getWorkspacePages: async () => [
+      { id: PAGE, name: "Home", slug: "", type: "sp" },
+      { id: "p_blog", name: "Blog Post", slug: "blog/:slug", type: "dp" },
+      { id: "cp_card", name: "Feature Card", slug: "", type: "cp" },
+    ],
+    getInteractionsCode: async () => "export function bindInteractions() { return () => {}; }",
+  });
+
+  const out = await createExecutor(h)(req("list_files", {}, { pageId: undefined }));
+  assert.equal(out.ok, true, JSON.stringify(out));
+  if (out.ok) {
+    const files = (out.result as { files: Array<{ path: string; kind: string; language: string; readOnly: boolean; pageId?: string }> }).files;
+    assert.deepEqual(files, [
+      { path: "src/pages/index.tsx", kind: "page", language: "typescript", readOnly: true, pageId: PAGE },
+      { path: "src/pages/blog/[slug].tsx", kind: "page", language: "typescript", readOnly: true, pageId: "p_blog" },
+      { path: "src/components/FeatureCard.tsx", kind: "component", language: "typescript", readOnly: true, pageId: "cp_card" },
+      { path: "src/styles/globals.css", kind: "css", language: "css", readOnly: false },
+      { path: "src/theme.ts", kind: "theme", language: "typescript", readOnly: false },
+      { path: "src/interactions.ts", kind: "interactions", language: "typescript", readOnly: true },
+    ]);
+  }
+});
+
+test("read_file reads globals.css, theme.ts, interactions.ts, open page, and returns page_not_open for another page", async () => {
+  const { h } = host({
+    canEdit: () => true,
+    canEditProject: () => false,
+    getWorkspacePages: async () => [
+      { id: PAGE, name: "Home", slug: "", type: "sp" },
+      { id: "p_about", name: "About", slug: "about", type: "sp" },
+    ],
+    getProjectStyles: async () => ({
+      css: "body { color: #111; }",
+      theme: { primary: "#2563eb", fontFamily: "Inter" },
+    }),
+    getInteractionsCode: async () => null,
+    generateCode: async () => "export default function Home() { return <section>Home</section>; }",
+  });
+
+  const run = createExecutor(h);
+
+  const cssRes = await run(req("read_file", { path: "src/styles/globals.css" }, { pageId: undefined }));
+  assert.deepEqual(cssRes, {
+    ok: true,
+    result: { path: "src/styles/globals.css", content: "body { color: #111; }", language: "css", readOnly: true },
+  });
+
+  const themeRes = await run(req("read_file", { path: "src/theme.ts" }, { pageId: undefined }));
+  assert.equal(themeRes.ok, true);
+  if (themeRes.ok) {
+    const r = themeRes.result as { path: string; content: string; language: string; readOnly: boolean };
+    assert.equal(r.path, "src/theme.ts");
+    assert.equal(r.language, "typescript");
+    assert.equal(r.readOnly, true);
+    assert.match(r.content, /primary: "#2563eb"/);
+    assert.match(r.content, /fontFamily: "Inter"/);
+  }
+
+  const ixMissing = await run(req("read_file", { path: "src/interactions.ts" }, { pageId: undefined }));
+  assert.ok(!ixMissing.ok && ixMissing.error.code === "not_found");
+
+  const openRes = await run(req("read_file", { path: "src/pages/index.tsx" }, { pageId: undefined }));
+  assert.deepEqual(openRes, {
+    ok: true,
+    result: {
+      path: "src/pages/index.tsx",
+      content: "export default function Home() { return <section>Home</section>; }",
+      language: "typescript",
+      readOnly: false,
+    },
+  });
+
+  const otherRes = await run(req("read_file", { path: "src/pages/about.tsx" }, { pageId: undefined }));
+  assert.equal(otherRes.ok, false);
+  if (!otherRes.ok) {
+    assert.equal(otherRes.error.code, "page_not_open");
+    assert.deepEqual(otherRes.error.issues, [{ path: "pageId", message: "p_about" }]);
+  }
+
+  const missingRes = await run(req("read_file", { path: "src/pages/missing.tsx" }, { pageId: undefined }));
+  assert.ok(!missingRes.ok && missingRes.error.code === "not_found");
+});
+
+test("write_file updates globals.css, theme.ts (with null for removed keys), and rejects interactions.ts", async () => {
+  const stylePatches: unknown[] = [];
+  const { h, calls } = host({
+    getProjectStyles: async () => ({
+      css: "old {}",
+      theme: { primary: "#111111", fontFamily: "Inter", borderRadius: 8 },
+    }),
+    setProjectStyle: async (patch) => {
+      stylePatches.push(patch);
+      return { css: "old {}", theme: { primary: "#111111", fontFamily: "Inter", borderRadius: 8 } };
+    },
+  });
+  const run = createExecutor(h);
+
+  const cssRes = await run(req("write_file", {
+    path: "src/styles/globals.css",
+    content: "<style>h1{margin:0}</style><script>alert(1)</script>",
+  }, { pageId: undefined }));
+  assert.deepEqual(cssRes, { ok: true, result: { path: "src/styles/globals.css", updated: true } });
+  assert.deepEqual(stylePatches[0], { css: "h1{margin:0}" });
+  assert.equal(calls.projectNotes.length, 1);
+
+  const badTheme = await run(req("write_file", {
+    path: "src/theme.ts",
+    content: `export const theme = { borderRadius: 999 } as const;`,
+  }, { pageId: undefined }));
+  assert.equal(badTheme.ok, false);
+  if (!badTheme.ok) {
+    assert.equal(badTheme.error.code, "invalid_edit");
+    assert.match(badTheme.error.issues?.[0]?.path ?? "", /^code:\d+:\d+$/);
+  }
+  assert.equal(stylePatches.length, 1);
+
+  const themeRes = await run(req("write_file", {
+    path: "src/theme.ts",
+    content: `export const theme = {\n  primary: "#2563eb",\n  shadowStyle: "lg",\n} as const;\n`,
+  }, { pageId: undefined }));
+  assert.deepEqual(themeRes, { ok: true, result: { path: "src/theme.ts", updated: true } });
+  assert.deepEqual(stylePatches[1], {
+    theme: {
+      primary: "#2563eb",
+      shadowStyle: "lg",
+      fontFamily: null,
+      borderRadius: null,
+    },
+  });
+  assert.equal(calls.projectNotes.length, 2);
+
+  const ixRes = await run(req("write_file", {
+    path: "src/interactions.ts",
+    content: "export {};",
+  }, { pageId: undefined }));
+  assert.ok(!ixRes.ok && ixRes.error.code === "invalid_edit");
+});
+
+test("write_file updates open page, reports page_not_open for closed page, and creates validated components & pages", async () => {
+  const createdComponents: Array<{ name: string; root: EditorElement }> = [];
+  const createdPages: Array<{ name: string; options?: unknown }> = [];
+  const { h, calls } = host({
+    getWorkspacePages: async () => [
+      { id: PAGE, name: "Home", slug: "", type: "sp" },
+      { id: "p_about", name: "About", slug: "about", type: "sp" },
+    ],
+    createComponentFromTree: async (name, root) => {
+      createdComponents.push({ name, root });
+      return { id: "cp_badge", name, rootId: root.id };
+    },
+    createPage: async (name, options) => {
+      createdPages.push({ name, options });
+      return { id: "p_pricing", name, slug: options?.slug ?? "pricing", type: options?.type ?? "sp" };
+    },
+  });
+  const run = createExecutor(h);
+
+  const updateOpen = await run(req("write_file", {
+    path: "src/pages/index.tsx",
+    content: `export default function Home() {\n  return <section data-element-id="sec"><div data-element-id="t">Updated via write_file</div></section>;\n}\n`,
+  }, { pageId: undefined }));
+  assert.deepEqual(updateOpen, { ok: true, result: { path: "src/pages/index.tsx", pageId: PAGE, updated: true } });
+  assert.equal(calls.replace.length, 1);
+
+  const updateClosed = await run(req("write_file", {
+    path: "src/pages/about.tsx",
+    content: "export default function About() { return <section>About</section>; }",
+  }, { pageId: undefined }));
+  assert.equal(updateClosed.ok, false);
+  if (!updateClosed.ok) {
+    assert.equal(updateClosed.error.code, "page_not_open");
+    assert.deepEqual(updateClosed.error.issues, [{ path: "pageId", message: "p_about" }]);
+  }
+
+  const badComp = await run(req("write_file", {
+    path: "src/components/BadgeCard.tsx",
+    content: "export default function BadgeCard() { return <><div>A</div><div>B</div></>; }",
+  }, { pageId: undefined }));
+  assert.ok(!badComp.ok && badComp.error.code === "invalid_edit");
+  assert.equal(createdComponents.length, 0);
+
+  const newComp = await run(req("write_file", {
+    path: "src/components/BadgeCard.tsx",
+    content: "export default function BadgeCard({ label = 'Pro' }: { label?: string }) { return <article><h3>{label}</h3></article>; }",
+  }, { pageId: undefined }));
+  assert.deepEqual(newComp, {
+    ok: true,
+    result: { path: "src/components/BadgeCard.tsx", pageId: "cp_badge", created: true },
+  });
+  assert.equal(createdComponents.length, 1);
+  assert.equal(createdComponents[0]?.name, "BadgeCard");
+
+  const badPage = await run(req("write_file", {
+    path: "src/pages/pricing.tsx",
+    content: "export default function Pricing() { return <section>",
+  }, { pageId: undefined }));
+  assert.ok(!badPage.ok && badPage.error.code === "invalid_edit");
+  assert.equal(createdPages.length, 0);
+
+  const newPage = await run(req("write_file", {
+    path: "src/pages/pricing.tsx",
+    content: "export default function Pricing() { return <section><h1>Pricing</h1></section>; }",
+  }, { pageId: undefined }));
+  assert.deepEqual(newPage, {
+    ok: true,
+    result: { path: "src/pages/pricing.tsx", pageId: "p_pricing", created: true, needsApply: true },
+  });
+  assert.deepEqual(createdPages[0], {
+    name: "Pricing",
+    options: { type: "sp", slug: "pricing" },
+  });
+});
+
+test("delete_file protects config files and last page, enforces component usage force flag, and switches off open page", async () => {
+  const deletedPages: string[] = [];
+  const cpRoot = el("cp_root", "Text", { pageId: "cp_card", content: "Card" });
+  const cpLink = el("cp_link", "Text", { settings: { component: { pageId: "cp_card", rootId: "cp_root" } } });
+
+  const singlePageHost = host({
+    getWorkspacePages: async () => [
+      { id: PAGE, name: "Home", slug: "", type: "sp" },
+      { id: "cp_card", name: "Card", slug: "", type: "cp" },
+    ],
+    getComponents: async () => ({
+      pages: [{ id: "cp_card", name: "Card" }],
+      elements: [cpRoot, cpLink],
+      pageIds: new Set(["cp_card"]),
+    }),
+    deletePage: async (id) => { deletedPages.push(id); },
+  });
+  const runSingle = createExecutor(singlePageHost.h);
+
+  const delCss = await runSingle(req("delete_file", { path: "src/styles/globals.css" }, { pageId: undefined }));
+  assert.ok(!delCss.ok && delCss.error.code === "invalid_edit");
+
+  const delLast = await runSingle(req("delete_file", { path: "src/pages/index.tsx" }, { pageId: undefined }));
+  assert.ok(!delLast.ok && delLast.error.code === "invalid_edit");
+
+  const delInUse = await runSingle(req("delete_file", { path: "src/components/Card.tsx" }, { pageId: undefined }));
+  assert.equal(delInUse.ok, false);
+  if (!delInUse.ok) {
+    assert.equal(delInUse.error.code, "invalid_edit");
+    assert.match(delInUse.error.message, /1/);
+  }
+  assert.equal(deletedPages.length, 0);
+
+  const delForced = await runSingle(req("delete_file", { path: "src/components/Card.tsx", force: true }, { pageId: undefined }));
+  assert.deepEqual(delForced, {
+    ok: true,
+    result: { path: "src/components/Card.tsx", pageId: "cp_card", deleted: true },
+  });
+  assert.deepEqual(deletedPages, ["cp_card"]);
+
+  const multiEvents: string[] = [];
+  const multiHost = host({
+    getPageId: () => PAGE,
+    getWorkspacePages: async () => [
+      { id: PAGE, name: "Home", slug: "", type: "sp" },
+      { id: "p_about", name: "About", slug: "about", type: "sp" },
+    ],
+    openPage: async (id) => { multiEvents.push(`open:${id}`); return true; },
+    deletePage: async (id) => { multiEvents.push(`delete:${id}`); },
+  });
+  const delOpen = await createExecutor(multiHost.h)(req("delete_file", { path: "src/pages/index.tsx" }, { pageId: undefined }));
+  assert.deepEqual(delOpen, {
+    ok: true,
+    result: { path: "src/pages/index.tsx", pageId: PAGE, deleted: true },
+  });
+  assert.deepEqual(multiEvents, ["open:p_about", `delete:${PAGE}`]);
 });
