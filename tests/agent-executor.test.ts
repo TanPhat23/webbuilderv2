@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createExecutor, type AgentHost } from "../apps/editor/src/features/agent/executor";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
+import { cloneComponentTree } from "@webbuilder/site-runtime/projects/components";
 
 const PAGE = "page_1";
 const el = (id: string, type: string, extra: Record<string, unknown> = {}) =>
@@ -814,4 +815,40 @@ test("set_code saves the compiled page code so it runs live, and reports code th
   assert.match(kept?.imports ?? "", /from "fs"/);
   assert.equal(kept?.body, "const [count, setCount] = useState(0);");
   assert.equal(kept?.compiledJs, persisted?.compiledJs, "the last compiled code that worked is kept");
+});
+
+function nodeIdsOf(root: EditorElement): string[] {
+  const kids = (root as { elements?: EditorElement[] }).elements ?? [];
+  return [root.id, ...kids.flatMap(nodeIdsOf)];
+}
+
+test("set_code links ported instances to the master's own node ids when the host re-keys the master", async () => {
+  const masters: EditorElement[] = [];
+  const { h, calls } = host({
+    // Like the real host: the master is saved as a copy under new ids.
+    createComponentFromTree: async (name, root) => {
+      const copy = cloneComponentTree(root, `cp_${masters.length + 1}`);
+      const nodeIds = new Map(nodeIdsOf(root).map((id, i) => [id, nodeIdsOf(copy)[i]!]));
+      masters.push(copy);
+      return { id: copy.pageId, name, rootId: copy.id, nodeIds };
+    },
+  });
+  const code = `
+    function BadgeCard({ label = 'New' }: { label?: string }) {
+      return <article className="p-4"><h3>{label}</h3></article>;
+    }
+    export default function Page() {
+      return <section data-element-id="sec"><BadgeCard label="Featured" /></section>;
+    }
+  `;
+  const out = await createExecutor(h)(req("set_code", { code }));
+  assert.equal(out.ok, true, JSON.stringify(out));
+  const masterIds = new Set(nodeIdsOf(masters[0]!));
+  const props = (masters[0]!.settings as { componentProps?: Record<string, { nodeId: string }> }).componentProps ?? {};
+  assert.ok(Object.keys(props).length > 0, "the master has prop bindings");
+  for (const binding of Object.values(props)) assert.ok(masterIds.has(binding.nodeId), `prop points at ${binding.nodeId}, not a master node`);
+  const card = (calls.replace[0]![0] as unknown as { elements: EditorElement[] }).elements[0]!;
+  const overrides = (card.settings as { component?: { overrides?: Record<string, unknown> } }).component?.overrides ?? {};
+  assert.ok(Object.keys(overrides).length > 0, "the instance overrides its label");
+  for (const key of Object.keys(overrides)) assert.ok(masterIds.has(key), `override keyed by ${key}, not a master node`);
 });
