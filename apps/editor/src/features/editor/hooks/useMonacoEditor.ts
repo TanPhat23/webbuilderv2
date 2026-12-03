@@ -47,7 +47,6 @@ import {
 } from "@/features/editor/lib/code/runtimePersistence";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
 import { savePageCodePreamble } from "@/features/editor/services/code-runtime.service";
-import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import type { Page } from "@/features/pages";
 import { deleteProjectPage } from "@/features/projects/api/page.api";
@@ -70,7 +69,7 @@ const MARKER_OWNER = "webbuilder-code";
 export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const monaco = useMonaco();
   const elements = useElements();
-  const { projectId } = useEditorContext();
+  const { projectId, editor } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
   const { userId, getToken } = useAuth();
   const { pages: componentPages, roots: componentRootsMap } = useProjectComponents();
@@ -91,7 +90,8 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     null,
   );
 
-  const canEdit = useEditorFlagsOptional()?.canEdit ?? false;
+  // The code panel sits outside the canvas's EditorFlagsProvider, so it derives edit access itself.
+  const canEdit = !editor.isReadOnly && !editor.isLocked && permissions.canEditElements;
   const pageId = useElementStore((s) => s.activePage?.pageId);
   const isComponentPage = useElementStore((s) => s.isComponentPage);
 
