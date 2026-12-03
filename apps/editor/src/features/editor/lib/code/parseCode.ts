@@ -61,6 +61,8 @@ export interface ParseCodeSuccess {
   readonly ok: true;
   readonly elements: EditorElement[];
   readonly preamble: Preamble;
+  /** The preamble the page runs live: preamble without local components drawn inline while they wait to be ported. */
+  readonly runtimePreamble: Preamble;
   readonly pendingComponentNames: readonly string[];
   readonly extractedComponents: readonly ExtractedComponentSpec[];
   readonly pendingInstances: readonly PendingComponentInstance[];
@@ -513,13 +515,15 @@ export function parseCode(
         extraOmit,
       );
 
+      const preamble = extractPreamble(code, ast.program, page, {
+        omitStatements,
+        retainStatements,
+      });
       return {
         ok: true,
         elements: keepUnsupported([updatedRoot], current),
-        preamble: extractPreamble(code, ast.program, page, {
-          omitStatements,
-          retainStatements,
-        }),
+        preamble,
+        runtimePreamble: preamble,
         pendingComponentNames: [],
         extractedComponents: [],
         pendingInstances: [],
@@ -579,10 +583,19 @@ export function parseCode(
       localResult.omittedHelperStatements,
     );
 
+    const preamble = extractPreamble(code, ast.program, page, { omitStatements, retainStatements });
+    const runtimePreamble =
+      localResult.inlinedHelperStatements.size === 0
+        ? preamble
+        : extractPreamble(code, ast.program, page, {
+            omitStatements: new Set([...omitStatements, ...localResult.inlinedHelperStatements]),
+            retainStatements,
+          });
     return {
       ok: true,
       elements: keepUnsupported(elements, current),
-      preamble: extractPreamble(code, ast.program, page, { omitStatements, retainStatements }),
+      preamble,
+      runtimePreamble,
       pendingComponentNames: localResult.pendingComponentNames,
       extractedComponents: localResult.extractedComponents,
       pendingInstances,

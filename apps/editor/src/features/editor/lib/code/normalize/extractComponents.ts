@@ -65,6 +65,8 @@ export interface LocalComponentsResult {
   readonly extraCatalogEntries: readonly CatalogComponent[];
   readonly pendingCatalogNames: ReadonlySet<string>;
   readonly omittedHelperStatements: ReadonlySet<t.Statement>;
+  /** Preview mode: helpers drawn inline on the page, which the page code never calls at runtime. */
+  readonly inlinedHelperStatements: ReadonlySet<t.Statement>;
 }
 
 const SKIP_VISITOR_KEYS: ReadonlySet<string> = new Set([
@@ -738,6 +740,7 @@ export function processLocalComponents(input: {
       extraCatalogEntries: [],
       pendingCatalogNames: new Set(),
       omittedHelperStatements: new Set(),
+      inlinedHelperStatements: new Set(),
     };
   }
 
@@ -826,6 +829,9 @@ export function processLocalComponents(input: {
       extraCatalogEntries: [],
       pendingCatalogNames: new Set(),
       omittedHelperStatements: new Set(),
+      inlinedHelperStatements: new Set(
+        orderedDecls.filter((decl) => allReachableNames.has(decl.name)).map((decl) => decl.statement),
+      ),
     };
   }
 
@@ -863,5 +869,6 @@ export function processLocalComponents(input: {
     extraCatalogEntries,
     pendingCatalogNames,
     omittedHelperStatements,
+    inlinedHelperStatements: new Set(),
   };
 }

@@ -218,6 +218,8 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       activePageId: string | undefined,
       nextPreamble: Preamble,
       nextElements: readonly EditorElement[],
+      // The preamble the page runs, which leaves out local components drawn inline until they are ported.
+      runtimePreamble: Preamble,
     ): Promise<void> => {
       if (!activePageId) return;
       if (!isEqual(nextPreamble, preambleRef.current)) {
@@ -227,7 +229,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       }
       try {
         const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
-        const compiled = compilePageRuntime(nextPreamble, nextElements);
+        const compiled = compilePageRuntime(runtimePreamble, nextElements);
         if (compiled.ok && runtimeWarningRef.current) {
           runtimeWarningRef.current = null;
           clearDiagnostics();
@@ -288,7 +290,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (result.extractedComponents.length === 0) {
       clearDiagnostics();
       updatePendingComponentNames([]);
-      void persistPageCode(activePageId, result.preamble, result.elements);
+      void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
       if (diffTrees(elementsRef.current, result.elements).length > 0) {
         replaceTree(result.elements);
       }
@@ -348,7 +350,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
 
       clearDiagnostics();
       updatePendingComponentNames([]);
-      void persistPageCode(activePageId, result.preamble, boundElements);
+      void persistPageCode(activePageId, result.preamble, boundElements, result.runtimePreamble);
       if (createdMasters.length > 0) {
         forceApplyTargetRef.current = boundElements;
       }
@@ -565,7 +567,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     clearDiagnostics();
     updatePendingComponentNames(result.pendingComponentNames);
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
-    void persistPageCode(activePageId, result.preamble, result.elements);
+    void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
     if (diffTrees(elementsRef.current, result.elements).length === 0) return;
     replaceTree(result.elements);
   };

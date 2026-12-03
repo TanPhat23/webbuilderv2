@@ -432,7 +432,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     }
     // Babel loads on first use, so it stays out of the editor's initial chunk.
     const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
-    const runtime = compilePageRuntime(parsed.preamble, finalElements);
+    const runtime = compilePageRuntime(parsed.runtimePreamble, finalElements);
     // Code that cannot run still saves its source, with the last compiled code that worked, as the code view does.
     host.persistCodeRuntime?.(
       pageId,
