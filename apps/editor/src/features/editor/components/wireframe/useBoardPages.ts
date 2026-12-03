@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { elementService, useElements } from "@/features/editor";
+import { useElements } from "@/features/editor";
+import { sitePageElementsQuery } from "@/features/editor/hooks/sitePageElements";
 import { useProjectRoutePages } from "@/features/projects/hooks/useProjects";
 import { useCollaborationOptional } from "@/features/collaboration/context/CollaborationContext";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
@@ -14,11 +15,8 @@ export function useBoardPages() {
   const live = useElements();
   const collab = useCollaborationOptional();
 
-  // Keyed by the open page so switching pages refetches the saved state.
   const query = useQuery({
-    queryKey: ["wireframe-elements", projectId, activePageId],
-    queryFn: () => elementService.listProjectElements(projectId as string),
-    enabled: Boolean(projectId),
+    ...sitePageElementsQuery(projectId, activePageId, pagesLoading ? undefined : pages),
     placeholderData: keepPreviousData,
     staleTime: 0,
   });

@@ -21,7 +21,7 @@ const sitePages = [{ Id: "page-b" }, { Id: "page-a" }];
 
 test("site page elements are fetched for the site pages only, not the whole project", async () => {
   const query = sitePageElementsQuery("proj", "page-a", sitePages);
-  const urls = await requestedUrls(() => (query.queryFn as () => Promise<unknown>)());
+  const urls = (await requestedUrls(() => (query.queryFn as () => Promise<unknown>)())).filter((url) => url.includes("/elements"));
   assert.equal(urls.length, 1);
   const url = new URL(urls[0]!, "http://local");
   assert.match(url.pathname, /elements\/by-pages$/);

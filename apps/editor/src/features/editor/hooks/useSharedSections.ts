@@ -6,15 +6,15 @@ import {
 } from "@webbuilder/site-runtime/projects/shared-sections";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { elementService } from "@/features/elements/services/element.service";
+import { sitePageElementsQuery } from "./sitePageElements";
 
 export function useSharedSectionSources(enabled: boolean) {
   const { projectId, pageId } = useEditorContext();
   const { data: pages } = useProjectRoutePages(projectId);
+  const query = sitePageElementsQuery(projectId, pageId, pages);
   const saved = useQuery({
-    queryKey: ["shared-sections", projectId, pageId],
-    queryFn: () => projectId ? elementService.listProjectElements(projectId) : Promise.resolve([]),
-    enabled: enabled && Boolean(projectId && pageId),
+    ...query,
+    enabled: enabled && Boolean(pageId) && query.enabled,
     refetchInterval: enabled ? 10_000 : false,
   });
   const pageIds = useMemo(
