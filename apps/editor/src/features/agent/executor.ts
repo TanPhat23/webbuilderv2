@@ -75,7 +75,11 @@ export interface AgentHost {
   isComponentPage?(): boolean;
   getComponents(): Promise<AgentComponents>;
   createComponent(name: string, fromElementId?: string): Promise<{ id: string; name: string; rootId?: string }>;
-  createComponentFromTree?(name: string, root: EditorElement): Promise<{ id: string; name: string; rootId: string }>;
+  /** nodeIds maps the given tree's ids to the saved master's, when the host saves a copy under new ids. */
+  createComponentFromTree?(
+    name: string,
+    root: EditorElement,
+  ): Promise<{ id: string; name: string; rootId: string; nodeIds?: ReadonlyMap<string, string> }>;
   deleteComponentMaster?(pageId: string): Promise<void>;
   getElements(): EditorElement[];
   getPageId(): string | undefined;
@@ -390,12 +394,12 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         return { ok: false, outcome: error("internal", "Component creation from code is not supported by this editor session.") };
       }
       const createdIds: string[] = [];
-      const createdMap = new Map<string, { pageId: string; rootId: string }>();
+      const createdMap = new Map<string, { pageId: string; rootId: string; nodeIds?: ReadonlyMap<string, string> }>();
       try {
         for (const spec of parsed.extractedComponents) {
           const created = await host.createComponentFromTree(spec.name, spec.root);
           createdIds.push(created.id);
-          createdMap.set(spec.pascalName, { pageId: created.id, rootId: created.rootId });
+          createdMap.set(spec.pascalName, { pageId: created.id, rootId: created.rootId, nodeIds: created.nodeIds });
         }
       } catch (err) {
         await Promise.allSettled(

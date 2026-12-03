@@ -1,6 +1,6 @@
 import type { Page } from "@/features/pages";
 import { createPage, deleteProjectPage } from "@/features/projects/api/page.api";
-import { cloneComponentTree } from "@webbuilder/site-runtime/projects/components";
+import { cloneComponentTreeWithIds } from "@webbuilder/site-runtime/projects/components";
 import { RealtimeProvider } from "@/features/collaboration/lib/realtime/RealtimeProvider";
 import { requestWebSocketTicket, resolveApiBaseUrl } from "@/features/collaboration/lib/realtime/wsTicket";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
@@ -54,9 +54,10 @@ export async function createComponentMaster({
   source?: EditorElement;
   session: Session;
   apply?: (root: EditorElement) => void | Promise<void>;
-}): Promise<{ page: Page; root?: EditorElement }> {
+}): Promise<{ page: Page; root?: EditorElement; nodeIds?: ReadonlyMap<string, string> }> {
   const id = newEntityId();
-  const root = source && { ...cloneComponentTree(source, id), order: 0, orderKey: undefined };
+  const copy = source && cloneComponentTreeWithIds(source, id);
+  const root = copy && { ...copy.root, order: 0, orderKey: undefined };
   const page = await createPage({ data: { Id: id, Name: name, ProjectId: projectId, Type: "cp", Styles: {} } });
   try {
     if (root) {
@@ -72,5 +73,5 @@ export async function createComponentMaster({
     }
     throw error;
   }
-  return { page, root };
+  return { page, root, nodeIds: copy?.ids };
 }

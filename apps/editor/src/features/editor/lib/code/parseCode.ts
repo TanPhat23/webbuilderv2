@@ -364,10 +364,19 @@ function collectOmittedStatements(
  * Attaches final `settings.component` links onto placeholder instance elements
  * once newly extracted `"cp"` master pages have been created and assigned IDs.
  */
+/** Moves overrides keyed by the extracted tree's ids onto the saved master's ids. */
+function rekeyOverrides<T>(overrides: Readonly<Record<string, T>>, nodeIds?: ReadonlyMap<string, string>): Record<string, T> {
+  if (!nodeIds) return { ...overrides };
+  return Object.fromEntries(Object.entries(overrides).map(([id, value]) => [nodeIds.get(id) ?? id, value]));
+}
+
 export function bindExtractedComponentInstances(
   elements: readonly EditorElement[],
   pending: readonly PendingComponentInstance[],
-  createdByPascalName: ReadonlyMap<string, { readonly pageId: string; readonly rootId: string }>,
+  createdByPascalName: ReadonlyMap<
+    string,
+    { readonly pageId: string; readonly rootId: string; readonly nodeIds?: ReadonlyMap<string, string> }
+  >,
 ): EditorElement[] {
   let next = [...elements];
   for (const item of pending) {
@@ -378,7 +387,7 @@ export function bindExtractedComponentInstances(
         pageId: target.pageId,
         rootId: target.rootId,
         ...(item.overrides && Object.keys(item.overrides).length > 0
-          ? { overrides: item.overrides }
+          ? { overrides: rekeyOverrides(item.overrides, target.nodeIds) }
           : {}),
       };
       return updateElementSettings(el, (prev) => ({

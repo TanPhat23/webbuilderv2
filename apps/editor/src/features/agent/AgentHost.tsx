@@ -132,7 +132,7 @@ export function AgentHost(): null {
         ]);
         rememberPendingMaster(id, res.page.Id, [res.root]);
         void queryClient.invalidateQueries({ queryKey: projectComponentElementsKey(id) });
-        return { id: res.page.Id, name: res.page.Name, rootId: res.root.id };
+        return { id: res.page.Id, name: res.page.Name, rootId: res.root.id, nodeIds: res.nodeIds };
       },
       deleteComponentMaster: async (cpPageId) => {
         const id = live.current.projectId;

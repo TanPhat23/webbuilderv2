@@ -302,7 +302,12 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
 
     isCommittingRef.current = true;
     setIsCommitting(true);
-    const createdMasters: Array<{ page: Page; root: EditorElement; pascalName: string }> = [];
+    const createdMasters: Array<{
+      page: Page;
+      root: EditorElement;
+      pascalName: string;
+      nodeIds?: ReadonlyMap<string, string>;
+    }> = [];
     try {
       for (const spec of result.extractedComponents) {
         const res = await createComponentMaster({
@@ -314,11 +319,11 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
         if (!res.root) {
           throw new Error(`Created component "${spec.name}" is missing its root element.`);
         }
-        createdMasters.push({ page: res.page, root: res.root, pascalName: spec.pascalName });
+        createdMasters.push({ page: res.page, root: res.root, pascalName: spec.pascalName, nodeIds: res.nodeIds });
       }
 
       const createdMap = new Map(
-        createdMasters.map((m) => [m.pascalName, { pageId: m.page.Id, rootId: m.root.id }]),
+        createdMasters.map((m) => [m.pascalName, { pageId: m.page.Id, rootId: m.root.id, nodeIds: m.nodeIds }]),
       );
       const boundElements = bindExtractedComponentInstances(
         result.elements,

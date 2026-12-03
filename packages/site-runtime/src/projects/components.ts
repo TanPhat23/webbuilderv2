@@ -209,15 +209,46 @@ export function makeComponentInstance(
   } as EditorElement;
 }
 
-export function cloneComponentTree(element: EditorElement, pageId: string, rootId = newEntityId()): EditorElement {
+/** Points a node's componentProps bindings at the copied nodes. */
+function remapPropBindings(settings: unknown, ids: ReadonlyMap<string, string>): unknown {
+  if (!isRecord(settings) || !isRecord(settings.componentProps)) return settings;
+  const componentProps = Object.fromEntries(
+    Object.entries(settings.componentProps).map(([name, binding]) => {
+      const nodeId = isRecord(binding) && typeof binding.nodeId === "string" ? ids.get(binding.nodeId) : undefined;
+      return [name, nodeId && isRecord(binding) ? { ...binding, nodeId } : binding];
+    }),
+  );
+  return { ...settings, componentProps };
+}
+
+/**
+ * Copies a component tree under new ids. Its componentProps follow the copy, and `ids`
+ * maps each old id to its new one, so overrides keyed by the old ids can be moved too.
+ */
+export function cloneComponentTreeWithIds(
+  element: EditorElement, pageId: string, rootId = newEntityId(),
+): { root: EditorElement; ids: ReadonlyMap<string, string> } {
+  const ids = new Map<string, string>();
   function rekey(node: EditorElement, id: string, parentId?: string): EditorElement {
+    ids.set(node.id, id);
     const children = componentChildren(node);
     return {
       ...node, id, pageId, parentId,
       ...(children && { elements: children.map((child) => rekey(child, newEntityId(), id)) }),
     } as EditorElement;
   }
-  return rekey(structuredClone(element), rootId);
+  function rebind(node: EditorElement): EditorElement {
+    const children = componentChildren(node);
+    return {
+      ...node, settings: remapPropBindings(node.settings, ids),
+      ...(children && { elements: children.map(rebind) }),
+    } as EditorElement;
+  }
+  return { root: rebind(rekey(structuredClone(element), rootId)), ids };
+}
+
+export function cloneComponentTree(element: EditorElement, pageId: string, rootId = newEntityId()): EditorElement {
+  return cloneComponentTreeWithIds(element, pageId, rootId).root;
 }
 
 export function detach(
