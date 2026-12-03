@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { createRuntimeRequire, runtimeCn } from "../packages/site-runtime/src/preview/codeRuntimeModules";
 import { compilePageRuntime } from "../apps/editor/src/features/editor/lib/code/compileRuntime";
+import { parseCode } from "../apps/editor/src/features/editor/lib/code/parseCode";
 import type { Preamble } from "../apps/editor/src/features/editor/lib/code/customCode";
 
 function el(id: string, settings: Record<string, unknown>, elements: EditorElement[] = []): EditorElement {
@@ -225,4 +226,31 @@ test("a code prop that is too long is an error, not silently dropped", () => {
   const failure = compileError(preamble({}), [el("wide", { codeProps: ["disabled", long] })]);
   assert.match(failure.error, /wide/);
   assert.match(failure.error, /2000 characters/);
+});
+
+test("a local component waiting to be ported is drawn inline and does not stop the page code from running", () => {
+  const code = `
+    import React, { useState } from 'react';
+
+    function PriceCard({ plan = "Basic" }: { plan?: string }) {
+      return <article className="p-4"><h3>{plan}</h3></article>;
+    }
+
+    export default function Page() {
+      const [count] = useState(0);
+      return (
+        <section data-element-id="sec">
+          <p>Count: {count}</p>
+          <PriceCard plan="Pro" />
+        </section>
+      );
+    }
+  `;
+  const parsed = parseCode(code, [], "page_rt", { mode: "preview" });
+  assert.ok(parsed.ok, parsed.ok ? "" : parsed.diagnostic.message);
+  assert.deepEqual(parsed.pendingComponentNames, ["PriceCard"]);
+  assert.match(parsed.preamble.top, /function PriceCard/, "the source keeps the component until it is ported");
+  const compiled = compilePageRuntime(parsed.runtimePreamble, parsed.elements);
+  assert.ok(compiled.ok, compiled.ok ? "" : compiled.error);
+  assert.match(compiled.compiledJs, /useState\(0\)/);
 });
