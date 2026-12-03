@@ -306,3 +306,25 @@ test("shadcn ui imports referenced by kept preamble helpers are retained in prea
   assert.match(res.preamble.imports, /@\/components\/ui\/badge/);
   assert.match(res.preamble.imports, /@\/components\/ui\/button/);
 });
+
+test("an aliased shadcn import lowers next to a project component of the same name", () => {
+  const code = `
+    import React from 'react';
+    import { Button } from '@/components/Button';
+    import { Button as UiButton } from '@/components/ui/button';
+
+    export default function Page() {
+      return (
+        <section data-element-id="sec">
+          <UiButton variant="outline">Shadcn button</UiButton>
+        </section>
+      );
+    }
+  `;
+  const result = parseCode(code, [], PAGE, { mode: "preview" });
+  assert.ok(result.ok, result.ok ? "" : result.diagnostic.message);
+  const button = childrenOf(result.elements[0])[0];
+  assert.equal(button?.type, "Button");
+  assert.equal(button?.content, "Shadcn button");
+  assert.match(button?.tailwindStyles ?? "", /\bborder\b/, "outline variant classes are applied");
+});
