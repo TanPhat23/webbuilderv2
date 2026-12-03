@@ -259,7 +259,7 @@ function collectOmittedStatements(
   program: t.Program,
   page: LocatedPage,
   scope: ModuleScope,
-  activeShadcnTags: ReadonlySet<string>,
+  activeShadcnTags: ReadonlyMap<string, string>,
   consumedConsts: ReadonlySet<string>,
   normalizedRoot: t.JSXElement | t.JSXFragment,
   extraOmitStatements?: ReadonlySet<t.Statement>,

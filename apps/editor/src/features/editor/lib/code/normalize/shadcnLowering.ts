@@ -259,18 +259,19 @@ function collectLocalDeclarations(stmt: t.Statement, target: Set<string>): void 
 }
 
 /**
- * Collects the set of shadcn/ui component tag names eligible for lowering in `program`,
- * excluding project components, `lucide-react` icons, non-`ui/` imports, locally declared
+ * Collects the shadcn/ui tags eligible for lowering in `program`, mapping each JSX name to
+ * its shadcn component (`UiButton` to `Button` for `import { Button as UiButton }`).
+ * Excludes project components, `lucide-react` icons, non-`ui/` imports, locally declared
  * bindings, and `Carousel` (reserved for Stage 2's Carousel codec).
  */
 export function collectShadcnBindings(
   program: t.Program,
   projectComponentImports: ReadonlySet<string>,
-): ReadonlySet<string> {
+): ReadonlyMap<string, string> {
   const blocked = new Set<string>(projectComponentImports);
   blocked.add("Carousel");
 
-  const uiImported = new Set<string>();
+  const uiImported = new Map<string, string>();
 
   for (const stmt of program.body) {
     if (t.isImportDeclaration(stmt)) {
@@ -282,8 +283,11 @@ export function collectShadcnBindings(
         if (t.isImportSpecifier(spec) && spec.importKind === "type") continue;
         const localName = spec.local.name;
         if (isUiImport) {
-          if (isKnownShadcnTag(localName)) {
-            uiImported.add(localName);
+          const importedName = t.isImportSpecifier(spec)
+            ? t.isIdentifier(spec.imported) ? spec.imported.name : spec.imported.value
+            : localName;
+          if (isKnownShadcnTag(importedName)) {
+            uiImported.set(localName, importedName);
           }
         } else if (!isReact) {
           blocked.add(localName);
@@ -304,15 +308,15 @@ export function collectShadcnBindings(
     collectLocalDeclarations(stmt, blocked);
   }
 
-  const active = new Set<string>();
+  const active = new Map<string, string>();
   for (const tag of SHADCN_UI_TAG_NAMES) {
     if (!blocked.has(tag)) {
-      active.add(tag);
+      active.set(tag, tag);
     }
   }
-  for (const tag of uiImported) {
-    if (!blocked.has(tag)) {
-      active.add(tag);
+  for (const [localName, shadcnName] of uiImported) {
+    if (!blocked.has(localName)) {
+      active.set(localName, shadcnName);
     }
   }
   return active;
@@ -409,13 +413,13 @@ function buildClassNameAttribute(
  */
 export function lowerShadcnElement(
   node: t.JSXElement,
-  activeShadcnTags: ReadonlySet<string>,
+  activeShadcnTags: ReadonlyMap<string, string>,
   consts: ReadonlyMap<string, StaticValue>,
 ): t.JSXElement {
   if (!t.isJSXIdentifier(node.openingElement.name)) return node;
-  const tag = node.openingElement.name.name;
-  if (!activeShadcnTags.has(tag) || !Object.hasOwn(SHADCN_SPECS, tag)) return node;
-  const spec = SHADCN_SPECS[tag];
+  const shadcnName = activeShadcnTags.get(node.openingElement.name.name);
+  if (!shadcnName || !Object.hasOwn(SHADCN_SPECS, shadcnName)) return node;
+  const spec = SHADCN_SPECS[shadcnName];
   if (!spec) return node;
 
   const rawAttrs = node.openingElement.attributes;

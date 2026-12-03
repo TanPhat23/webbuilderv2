@@ -699,7 +699,7 @@ export function processLocalComponents(input: {
   readonly normalizedPageRoot: t.JSXElement | t.JSXFragment;
   readonly mode: "preview" | "commit";
   readonly scope: ModuleScope;
-  readonly activeShadcnTags: ReadonlySet<string>;
+  readonly activeShadcnTags: ReadonlyMap<string, string>;
   readonly catalog: ComponentCatalog;
   readonly lucideImports: ReadonlyMap<string, string>;
   readonly uiImports: ReadonlySet<string>;

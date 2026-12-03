@@ -211,7 +211,7 @@ function extractCallbackJsxBody(
 
 interface NormalizeEnv {
   readonly scope: ModuleScope;
-  readonly activeShadcnTags: ReadonlySet<string>;
+  readonly activeShadcnTags: ReadonlyMap<string, string>;
   readonly unrolledConstCandidates: Set<string>;
 }
 
@@ -581,7 +581,7 @@ export function collectReferencedIdentifiers(
 export function unrollStaticJsxRoot(
   root: t.JSXElement | t.JSXFragment,
   scope: ModuleScope,
-  activeShadcnTags: ReadonlySet<string>,
+  activeShadcnTags: ReadonlyMap<string, string>,
 ): {
   readonly root: t.JSXElement | t.JSXFragment;
   readonly consumedConsts: ReadonlySet<string>;
