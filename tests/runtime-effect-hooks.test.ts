@@ -89,11 +89,14 @@ test('useAltKey follows the Alt key and resets when the window loses focus', asy
   assert.equal(sink.value, false);
 });
 
+/** jsdom events can only be dispatched on jsdom's own EventTarget. */
+const JsdomEventTarget = (win as unknown as { EventTarget: typeof EventTarget }).EventTarget;
+
 function fakeFrame(readyState: string) {
-  const frameDoc = new win.EventTarget() as unknown as Record<string, unknown> & EventTarget;
+  const frameDoc = new JsdomEventTarget() as unknown as Record<string, unknown> & EventTarget;
   frameDoc.readyState = readyState;
-  frameDoc.defaultView = new win.EventTarget();
-  const frame = new win.EventTarget() as unknown as Record<string, unknown> & EventTarget;
+  frameDoc.defaultView = new JsdomEventTarget();
+  const frame = new JsdomEventTarget() as unknown as Record<string, unknown> & EventTarget;
   frame.contentDocument = frameDoc;
   return { frame, frameDoc };
 }
