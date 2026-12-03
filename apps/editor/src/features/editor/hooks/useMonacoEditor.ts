@@ -510,10 +510,11 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     if (!generated) return;
     const code = generated.code ?? "";
     generatedCodeRef.current = code;
+    // By content: the store hands back an equal tree, not the same array, after a port.
     const shouldForce =
       forceApplyTargetRef.current !== null &&
-      debouncedElements === forceApplyTargetRef.current &&
-      !isFetching;
+      !isFetching &&
+      diffTrees(debouncedElements, forceApplyTargetRef.current).length === 0;
     if ((pendingComponentNamesRef.current.length > 0 && !shouldForce) || isCommittingRef.current) {
       if (editorRef.current) {
         pendingCodeRef.current = code;
