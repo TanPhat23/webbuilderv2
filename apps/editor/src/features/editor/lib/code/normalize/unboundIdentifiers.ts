@@ -33,7 +33,8 @@ type FunctionNode =
   | t.FunctionExpression
   | t.FunctionDeclaration
   | t.ObjectMethod
-  | t.ClassMethod;
+  | t.ClassMethod
+  | t.ClassPrivateMethod;
 
 function isAstNode(value: unknown): value is t.Node {
   return (
@@ -181,16 +182,32 @@ function hoistNames(statements: readonly t.Statement[], into: Set<string>): void
   }
 }
 
-function findInBlock(
-  node: t.BlockStatement,
+/** Checks a statement list in order, binding what it declares into `scope`. */
+function findInStatements(
+  statements: readonly t.Statement[],
+  scope: Set<string>,
+): t.Identifier | null {
+  hoistNames(statements, scope);
+  for (const stmt of statements) {
+    const bad = t.isVariableDeclaration(stmt)
+      ? checkDeclarators(stmt, scope)
+      : findUnboundIdentifier(stmt, scope);
+    if (bad) return bad;
+  }
+  return null;
+}
+
+/** All cases of a switch share one block scope; only the discriminant is outside it. */
+function findInSwitch(
+  node: t.SwitchStatement,
   allowed: ReadonlySet<string>,
 ): t.Identifier | null {
+  const badDiscriminant = findUnboundIdentifier(node.discriminant, allowed);
+  if (badDiscriminant) return badDiscriminant;
   const inner = new Set(allowed);
-  hoistNames(node.body, inner);
-  for (const stmt of node.body) {
-    const bad = t.isVariableDeclaration(stmt)
-      ? checkDeclarators(stmt, inner)
-      : findUnboundIdentifier(stmt, inner);
+  hoistNames(node.cases.flatMap((switchCase) => switchCase.consequent), inner);
+  for (const { test, consequent } of node.cases) {
+    const bad = findUnboundInChildren(test, inner) ?? findInStatements(consequent, inner);
     if (bad) return bad;
   }
   return null;
@@ -252,6 +269,7 @@ export function findUnboundIdentifier(
     case "FunctionDeclaration":
     case "ObjectMethod":
     case "ClassMethod":
+    case "ClassPrivateMethod":
       return findInFunction(node, allowed);
     case "ClassDeclaration":
     case "ClassExpression":
@@ -259,7 +277,10 @@ export function findUnboundIdentifier(
     case "CatchClause":
       return findInCatch(node, allowed);
     case "BlockStatement":
-      return findInBlock(node, allowed);
+    case "StaticBlock":
+      return findInStatements(node.body, new Set(allowed));
+    case "SwitchStatement":
+      return findInSwitch(node, allowed);
     case "ForStatement":
       return findInFor(node, allowed);
     case "ForInStatement":
