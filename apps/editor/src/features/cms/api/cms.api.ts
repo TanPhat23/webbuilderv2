@@ -66,9 +66,22 @@ const CreateContentTypeRequestSchema = ContentTypeFormSchema.extend({
   projectId: z.string().min(1).optional(),
 });
 
+const UpdateContentTypeDataSchema = ContentTypeFormSchema.partial().extend({
+  slug: z.string().min(1).max(255).optional(),
+  publicRead: z.boolean().optional(),
+  publicCreate: z.boolean().optional(),
+  defaultPublished: z.boolean().optional(),
+  rateLimitPerMin: z.number().int().min(1).max(1000).optional(),
+  authRead: z.boolean().optional(),
+  authCreate: z.boolean().optional(),
+  ownerScoped: z.boolean().optional(),
+  allowedReadRoles: z.array(z.string().max(64)).max(20).optional(),
+  allowedCreateRoles: z.array(z.string().max(64)).max(20).optional(),
+});
+
 const UpdateContentTypeRequestSchema = z.object({
   id: z.string().min(1, "Content type ID is required"),
-  data: ContentTypeFormSchema.partial(),
+  data: UpdateContentTypeDataSchema,
 });
 
 const CreateContentFieldRequestSchema = z.object({

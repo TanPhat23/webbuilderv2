@@ -8,6 +8,11 @@ export interface ContentType {
   publicCreate?: boolean;
   defaultPublished?: boolean;
   rateLimitPerMin?: number;
+  authRead?: boolean;
+  authCreate?: boolean;
+  ownerScoped?: boolean;
+  allowedReadRoles?: string[];
+  allowedCreateRoles?: string[];
   fields?: ContentField[];
   items?: ContentItem[];
   createdAt: Date;

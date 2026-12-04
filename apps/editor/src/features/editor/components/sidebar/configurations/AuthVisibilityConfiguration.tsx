@@ -2,11 +2,13 @@ import React from "react";
 import { Shield } from "lucide-react";
 import { useSelectedElement, useUpdateElement } from "@/features/editor";
 import {
+  normalizeAllowedRoles,
+  readElementAuthRoles,
   readElementAuthVisibility,
   type AuthVisibility,
 } from "@webbuilder/site-runtime/auth";
 import { ConfigPanel } from "./_shared";
-import { ConfigSelectInput } from "./_shared/ConfigInputs";
+import { ConfigSelectInput, ConfigTextInput } from "./_shared/ConfigInputs";
 
 const AUTH_VISIBILITY_OPTIONS: ReadonlyArray<{
   readonly value: AuthVisibility;
@@ -14,6 +16,7 @@ const AUTH_VISIBILITY_OPTIONS: ReadonlyArray<{
 }> = [
   { value: "always", label: "Always visible" },
   { value: "authenticated", label: "Signed-in only" },
+  { value: "roles", label: "Specific roles" },
   { value: "guest", label: "Guests only" },
 ];
 
@@ -25,15 +28,37 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
 
   const current: AuthVisibility =
     readElementAuthVisibility(selectedElement.settings) ?? "always";
+  const currentRoles = readElementAuthRoles(selectedElement.settings);
 
   const handleChange = (value: string): void => {
     const nextSettings: Record<string, unknown> = {
       ...((selectedElement.settings as Record<string, unknown> | null) ?? {}),
     };
-    if (value === "authenticated" || value === "guest") {
+    if (
+      value === "authenticated" ||
+      value === "guest" ||
+      value === "roles"
+    ) {
       nextSettings.authVisibility = value;
+      if (value === "guest") {
+        delete nextSettings.authRoles;
+      }
     } else {
       delete nextSettings.authVisibility;
+      delete nextSettings.authRoles;
+    }
+    updateElement(selectedElement.id, { settings: nextSettings });
+  };
+
+  const handleRolesChange = (rawValue: string): void => {
+    const nextSettings: Record<string, unknown> = {
+      ...((selectedElement.settings as Record<string, unknown> | null) ?? {}),
+    };
+    const parsed = normalizeAllowedRoles(rawValue);
+    if (parsed.length > 0) {
+      nextSettings.authRoles = parsed;
+    } else {
+      delete nextSettings.authRoles;
     }
     updateElement(selectedElement.id, { settings: nextSettings });
   };
@@ -46,7 +71,11 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
       trailing={
         current !== "always" && (
           <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
-            {current === "authenticated" ? "signed-in" : "guests"}
+            {current === "roles"
+              ? currentRoles.join(", ") || "roles"
+              : current === "authenticated"
+                ? "signed-in"
+                : "guests"}
           </span>
         )
       }
@@ -54,12 +83,25 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
       <ConfigSelectInput
         id="element-auth-visibility"
         label="Show to"
-        hint="Conditionally render this element based on the visitor's Supabase Auth session (e.g. swap Sign In / Account links)."
+        hint="Conditionally render this element based on the visitor's Supabase Auth session or roles."
         value={current}
         onValueChange={handleChange}
         options={[...AUTH_VISIBILITY_OPTIONS]}
         className="h-7 w-[140px] px-2 text-[11px] rounded-md"
       />
+      {(current === "authenticated" || current === "roles") && (
+        <ConfigTextInput
+          id="element-auth-roles"
+          name="authRoles"
+          label="Allowed Roles"
+          hint="Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor."
+          vertical
+          value={currentRoles.join(", ")}
+          onValueChange={handleRolesChange}
+          placeholder="admin, vip"
+          className="h-7 w-full px-2 text-[11px] font-mono rounded-md"
+        />
+      )}
     </ConfigPanel>
   );
 }

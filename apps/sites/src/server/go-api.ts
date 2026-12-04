@@ -1,13 +1,22 @@
-import type { EditorElement, Project, SiteApiPage } from "@webbuilder/site-runtime";
+import type {
+  EditorElement,
+  Project,
+  SiteApiPage,
+  SiteAuthUser,
+} from "@webbuilder/site-runtime";
 import {
   networkError,
   parseErrorResponse,
 } from "@webbuilder/site-runtime/api-error";
 import type { ProjectAuthConfig } from "@webbuilder/site-runtime/auth";
 import {
+  extractAccessTokenFromCookieHeader,
+  isSecureRequest,
   readCookieFromHeader,
+  resolveAuthenticatedSession,
   resolveProjectAuthConfig,
   safePreviewCookieName,
+  signSiteUserAssertion,
 } from "@webbuilder/site-runtime/supabase-auth";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -31,7 +40,7 @@ function encodeSlugPath(slug: string): string {
 async function fetchGoJson<T>(
   path: string,
   init: {
-    readonly method?: "GET" | "POST";
+    readonly method?: "GET" | "POST" | "DELETE";
     readonly headers?: Readonly<Record<string, string>>;
     readonly body?: unknown;
   } = {},
@@ -175,6 +184,77 @@ export function fetchPublicCmsItem(
   );
 }
 
+export async function fetchProjectCmsList(
+  projectId: string,
+  contentTypeId: string,
+  options: CmsListOptions = {},
+  visitorHeaders: Readonly<Record<string, string>> = {},
+): Promise<Record<string, unknown>[]> {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.sortBy) params.set("sortBy", options.sortBy);
+  if (options.sortOrder) params.set("sortOrder", options.sortOrder);
+  const query = params.size > 0 ? `?${params.toString()}` : "";
+  const page = await fetchGoJson<{ readonly items?: Record<string, unknown>[] }>(
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items${query}`,
+    { headers: visitorHeaders },
+  );
+  return Array.isArray(page?.items) ? page.items : [];
+}
+
+export function fetchProjectCmsItem(
+  projectId: string,
+  contentTypeId: string,
+  slug: string,
+  visitorHeaders: Readonly<Record<string, string>> = {},
+): Promise<Record<string, unknown>> {
+  return fetchGoJson<Record<string, unknown>>(
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items/${encodeSlugPath(slug)}`,
+    { headers: visitorHeaders },
+  );
+}
+
+export async function submitProjectCmsItem(
+  projectId: string,
+  contentTypeId: string,
+  payload: unknown,
+  visitorHeaders: Readonly<Record<string, string>> = {},
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  const url = `${goServerBaseUrl()}/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...visitorHeaders,
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  const text = await response.text().catch(() => "");
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { error: text };
+    }
+  }
+  return { status: response.status, body };
+}
+
+export function deleteProjectCmsItem(
+  projectId: string,
+  contentTypeId: string,
+  itemId: string,
+  visitorHeaders: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  return fetchGoJson<void>(
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items/${encodeURIComponent(itemId)}`,
+    { method: "DELETE", headers: visitorHeaders },
+  );
+}
+
 export function fetchPreviewProject(
   projectId: string,
   previewToken: string,
@@ -239,6 +319,69 @@ export function readPreviewTokenFromCookieHeader(
   projectId: string,
 ): string | null {
   return readCookieFromHeader(cookieHeader, safePreviewCookieName(projectId));
+}
+
+export async function buildVisitorAuthHeaders(
+  projectId: string,
+  user: SiteAuthUser,
+  cookieHeader: string | null | undefined,
+): Promise<Record<string, string>> {
+  const secret =
+    process.env.SITE_AUTH_INTERNAL_SECRET?.trim() ||
+    process.env.PREVIEW_INTERNAL_SECRET?.trim() ||
+    "";
+  if (secret) {
+    const assertion = await signSiteUserAssertion(projectId, user, secret, 60);
+    if (assertion) {
+      return { "X-Site-User-Assertion": assertion };
+    }
+  }
+  const accessToken = extractAccessTokenFromCookieHeader(cookieHeader, projectId);
+  if (accessToken) {
+    return { "X-Site-Auth-Token": accessToken };
+  }
+  return {};
+}
+
+export async function resolveVisitorHeadersForRequest(
+  projectId: string,
+  request: Request,
+): Promise<{
+  readonly authenticated: boolean;
+  readonly headers: Record<string, string>;
+  readonly setCookieHeader?: string;
+}> {
+  const cfg = await loadProjectAuthConfigForRequest(projectId, request);
+  if (!cfg) {
+    return { authenticated: false, headers: {} };
+  }
+  const cookieHeader = request.headers.get("cookie");
+  const session = await resolveAuthenticatedSession(
+    cfg,
+    projectId,
+    cookieHeader,
+    isSecureRequest(request),
+  );
+  if (!session.ok) {
+    return {
+      authenticated: false,
+      headers: {},
+      ...(session.setCookieHeader ? { setCookieHeader: session.setCookieHeader } : {}),
+    };
+  }
+  const headers = await buildVisitorAuthHeaders(
+    projectId,
+    session.user,
+    cookieHeader,
+  );
+  if (!headers["X-Site-User-Assertion"] && session.accessToken) {
+    headers["X-Site-Auth-Token"] = session.accessToken;
+  }
+  return {
+    authenticated: true,
+    headers,
+    ...(session.setCookieHeader ? { setCookieHeader: session.setCookieHeader } : {}),
+  };
 }
 
 export async function loadProjectAuthConfigForRequest(

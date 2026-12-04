@@ -23,6 +23,7 @@ export interface ApiPage {
   type: Page["Type"];
   contentTypeId?: string | null;
   requireAuth?: boolean;
+  allowedRoles?: string[];
   styles?: Page["Styles"];
   /** Interaction logic (variables and flows); absent until the page has some. */
   logic?: unknown;
@@ -42,6 +43,9 @@ export function mapApiPageToPage(page: ApiPage): Page {
     Type: page.type,
     ContentTypeId: page.contentTypeId ?? null,
     RequireAuth: Boolean(page.requireAuth),
+    ...(Array.isArray(page.allowedRoles) && page.allowedRoles.length > 0
+      ? { AllowedRoles: page.allowedRoles }
+      : {}),
     Styles: page.styles ?? null,
     ...(page.codePreamble !== undefined
       ? { CodePreamble: readPersistedCodePreamble(page.codePreamble) }
@@ -184,6 +188,7 @@ export const projectService = {
       type: Page["Type"];
       contentTypeId?: string | null;
       requireAuth?: boolean;
+      allowedRoles?: string[];
       styles?: unknown;
     },
     token: string,
@@ -210,6 +215,7 @@ export const projectService = {
       type?: Page["Type"];
       contentTypeId?: string | null;
       requireAuth?: boolean;
+      allowedRoles?: string[];
       codePreamble?: PersistedCodePreamble | null;
     },
     token: string,

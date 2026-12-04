@@ -1,5 +1,6 @@
 import React from "react";
 import type { ButtonElement } from "../../types/elements";
+import { sanitizeRedirectPath } from "../../lib/site-auth";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
 import { buildSiteHref } from "../../lib/site-routing";
 import { previewLinkProps } from "../lib/link-props";
@@ -9,11 +10,15 @@ import type { ViewProps } from "../view-props";
 
 export default function ButtonView({ element, rootProps, data, mode }: ViewProps<ButtonElement>) {
   const siteNav = useSiteNavigationOptional();
-  const isLogoutButton =
-    mode === "preview" && element.settings?.authAction === "logout";
-  const link = isLogoutButton
-    ? undefined
-    : previewLinkProps(element, mode === "preview" ? siteNav : null, data);
+  const authAction = element.settings?.authAction;
+  const oauthProvider = element.settings?.oauthProvider;
+  const isLogoutButton = mode === "preview" && authAction === "logout";
+  const isOAuthButton =
+    mode === "preview" && authAction === "oauth" && Boolean(oauthProvider);
+  const link =
+    isLogoutButton || isOAuthButton
+      ? undefined
+      : previewLinkProps(element, mode === "preview" ? siteNav : null, data);
   const label = resolveContent(element, data, false) || "Button";
   const html = { __html: sanitizeTextContent(label) };
 
@@ -22,7 +27,7 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
   }
 
   const buttonType = element.settings?.buttonType ?? "button";
-  const handleLogoutClick = isLogoutButton
+  const handleAuthActionClick = isLogoutButton
     ? async (): Promise<void> => {
         const projectId = siteNav?.projectId;
         if (!projectId) return;
@@ -40,17 +45,45 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
             : "/";
         window.location.assign(targetHref);
       }
-    : undefined;
+    : isOAuthButton && oauthProvider
+      ? (): void => {
+          const projectId = siteNav?.projectId;
+          if (!projectId) return;
+          const queryNext =
+            typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("next")
+              : null;
+          const configuredTarget = element.href?.trim()
+            ? siteNav
+              ? buildSiteHref(siteNav.mode, element.href.trim())
+              : element.href.trim()
+            : undefined;
+          const params = new URLSearchParams({
+            projectId,
+            provider: oauthProvider,
+          });
+          if (queryNext || configuredTarget) {
+            params.set(
+              "next",
+              sanitizeRedirectPath(queryNext || configuredTarget, "/"),
+            );
+          }
+          if (siteNav?.mode.kind === "preview") {
+            params.set("isPreview", "1");
+          }
+          window.location.assign(`/api/site-auth/oauth?${params.toString()}`);
+        }
+      : undefined;
 
   return (
     <button
       {...rootProps}
       type={buttonType}
       onClick={
-        handleLogoutClick
+        handleAuthActionClick
           ? (e) => {
               rootProps.onClick?.(e);
-              void handleLogoutClick();
+              void handleAuthActionClick();
             }
           : rootProps.onClick
       }

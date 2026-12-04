@@ -29,11 +29,11 @@ export const Route = createRootRoute({
 
 function SiteRootLayout() {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <Outlet />
         <Toaster position="top-right" richColors closeButton />
         <Scripts />

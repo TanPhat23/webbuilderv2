@@ -31,14 +31,13 @@ export function PreviewCMSCollection({
     sortBy = "createdAt",
     sortOrder = "desc",
   } = element.settings ?? {};
-  const previewProjectId =
-    siteNav?.mode.kind === "preview" ? siteNav.projectId : undefined;
+  const projectId = siteNav?.projectId;
   const { data: items, loading, error } = useCMSItemList({
     contentTypeId,
     limit,
     sortBy,
     sortOrder,
-    projectId: previewProjectId,
+    projectId,
   });
 
   if (PreviewCMSFeedback.isActive(loading, error)) {
@@ -97,13 +96,12 @@ export function PreviewCMSItem({
   const effectiveContentTypeId =
     configuredContentTypeId || siteNav?.contentTypeId || "";
   const effectiveSlug = configuredSlug || siteNav?.itemSlug || "";
-  const previewQuery =
-    siteNav?.mode.kind === "preview" && siteNav.projectId
-      ? `?projectId=${encodeURIComponent(siteNav.projectId)}`
-      : "";
+  const projectQuery = siteNav?.projectId
+    ? `?projectId=${encodeURIComponent(siteNav.projectId)}`
+    : "";
   const { data: item, loading, error } = usePublicCMSQuery(
     effectiveContentTypeId && effectiveSlug
-      ? `/api/cms/${encodeURIComponent(effectiveContentTypeId)}/item/${encodeSlugPath(effectiveSlug)}${previewQuery}`
+      ? `/api/cms/${encodeURIComponent(effectiveContentTypeId)}/item/${encodeSlugPath(effectiveSlug)}${projectQuery}`
       : null,
     parseItem,
     undefined,

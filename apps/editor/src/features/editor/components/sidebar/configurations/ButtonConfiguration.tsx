@@ -14,6 +14,10 @@ import { useUpdateElement } from "@/features/editor";
 import { useSelectedElement } from "@/features/editor";
 import { ButtonElement } from "@/features/editor";
 import {
+  OAUTH_PROVIDER_LABELS,
+  OAUTH_PROVIDERS,
+} from "@webbuilder/site-runtime/auth";
+import {
   ConfigField,
   ConfigPanel,
   ConfigSection,
@@ -69,6 +73,7 @@ export default function ButtonConfiguration() {
   const buttonType =
     element.settings?.buttonType ?? "button";
   const buttonAuthAction = element.settings?.authAction ?? "__none__";
+  const oauthProvider = element.settings?.oauthProvider ?? "google";
 
   const getLinkTypeLabel = () => {
     if (isMailto) return "Email link";
@@ -253,26 +258,65 @@ export default function ButtonConfiguration() {
           <ConfigField
             label="Auth Action"
             htmlFor="button-auth-action"
-            hint="Turn this button into a 1-click Supabase Sign Out button."
+            hint="Turn this button into a 1-click Supabase Sign Out or Social OAuth Sign-In button."
           >
             <Select
               value={buttonAuthAction}
-              onValueChange={(value) =>
-                updateSetting("authAction", value === "__none__" ? undefined : value)
-              }
+              onValueChange={(value) => {
+                if (value === "__none__") {
+                  updateSetting("authAction", undefined);
+                  updateSetting("oauthProvider", undefined);
+                } else if (value === "oauth") {
+                  updateSetting("authAction", "oauth");
+                  if (!element.settings?.oauthProvider) {
+                    updateSetting("oauthProvider", "google");
+                  }
+                } else {
+                  updateSetting("authAction", value);
+                  updateSetting("oauthProvider", undefined);
+                }
+              }}
             >
               <SelectTrigger
                 id="button-auth-action"
-                className="h-7 w-[120px] px-2 text-[11px] rounded-md"
+                className="h-7 w-[140px] px-2 text-[11px] rounded-md"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">None</SelectItem>
                 <SelectItem value="logout">Sign Out</SelectItem>
+                <SelectItem value="oauth">OAuth / Social Sign-In</SelectItem>
               </SelectContent>
             </Select>
           </ConfigField>
+
+          {buttonAuthAction === "oauth" && (
+            <ConfigField
+              label="OAuth Provider"
+              htmlFor="button-oauth-provider"
+              hint="Provider configured in Supabase Authentication → Providers."
+            >
+              <Select
+                value={oauthProvider}
+                onValueChange={(value) => updateSetting("oauthProvider", value)}
+              >
+                <SelectTrigger
+                  id="button-oauth-provider"
+                  className="h-7 w-[140px] px-2 text-[11px] rounded-md"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {OAUTH_PROVIDERS.map((provider) => (
+                    <SelectItem key={provider} value={provider}>
+                      {OAUTH_PROVIDER_LABELS[provider]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </ConfigField>
+          )}
         </ConfigSection>
 
         <SectionDivider />

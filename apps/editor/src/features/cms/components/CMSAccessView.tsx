@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, Globe, Sparkles, Terminal } from "lucide-react";
+import { Check, Copy, Globe, Lock, Sparkles, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { normalizeAllowedRoles } from "@webbuilder/site-runtime/auth";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useCMSContext } from "../provider/CMSProvider";
 import { buildPublicCollectionEndpoint } from "../services/webhook.service";
@@ -59,6 +61,11 @@ export function CMSAccessView({
   const publicRead = selectedType.publicRead ?? true;
   const publicCreate = selectedType.publicCreate ?? false;
   const defaultPublished = selectedType.defaultPublished ?? false;
+  const authRead = selectedType.authRead ?? false;
+  const authCreate = selectedType.authCreate ?? false;
+  const ownerScoped = selectedType.ownerScoped ?? false;
+  const allowedReadRoles = selectedType.allowedReadRoles ?? [];
+  const allowedCreateRoles = selectedType.allowedCreateRoles ?? [];
 
   const effectiveProjectId = projectId ?? selectedType.projectId ?? "";
   const collectionRef = selectedType.slug || selectedType.id;
@@ -114,7 +121,13 @@ export function CMSAccessView({
     : "";
 
   const handleToggle = (
-    field: "publicRead" | "publicCreate" | "defaultPublished",
+    field:
+      | "publicRead"
+      | "publicCreate"
+      | "defaultPublished"
+      | "authRead"
+      | "authCreate"
+      | "ownerScoped",
     value: boolean,
   ): void => {
     updateTypeMutation.mutate(
@@ -122,6 +135,19 @@ export function CMSAccessView({
       {
         onSuccess: () => toast.success("Collection access policy updated"),
         onError: () => toast.error("Failed to update access policy"),
+      },
+    );
+  };
+
+  const handleRolesUpdate = (
+    field: "allowedReadRoles" | "allowedCreateRoles",
+    raw: string,
+  ): void => {
+    updateTypeMutation.mutate(
+      { id: selectedType.id, data: { [field]: normalizeAllowedRoles(raw) } },
+      {
+        onSuccess: () => toast.success("Collection role policy updated"),
+        onError: () => toast.error("Failed to update role policy"),
       },
     );
   };
@@ -213,7 +239,7 @@ export function CMSAccessView({
               />
             </div>
 
-            {publicCreate && (
+            {(publicCreate || authCreate) && (
               <div className="flex items-center justify-between gap-4 px-5 py-4">
                 <div className="flex flex-col gap-0.5">
                   <Label
@@ -223,7 +249,7 @@ export function CMSAccessView({
                     Auto-Publish Submissions
                   </Label>
                   <span className="text-xs text-muted-foreground">
-                    Immediately publish new public submissions instead of saving
+                    Immediately publish new form submissions instead of saving
                     them as drafts.
                   </span>
                 </div>
@@ -236,6 +262,130 @@ export function CMSAccessView({
                 />
               </div>
             )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Lock className="size-4 text-muted-foreground" />
+            Site Visitor Auth &amp; User Scoping
+          </h3>
+          <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-card/40">
+            <div className="flex items-center justify-between gap-4 px-5 py-4">
+              <div className="flex flex-col gap-0.5">
+                <Label
+                  htmlFor="cms-access-auth-read"
+                  className="text-sm font-medium"
+                >
+                  Signed-In Visitor Read
+                </Label>
+                <span className="text-xs text-muted-foreground">
+                  Allow authenticated Supabase site visitors to read items even
+                  when Public Read is off.
+                </span>
+              </div>
+              <Switch
+                id="cms-access-auth-read"
+                checked={authRead}
+                onCheckedChange={(checked) => handleToggle("authRead", checked)}
+              />
+            </div>
+
+            {authRead && (
+              <div className="flex flex-col gap-1.5 px-5 py-3">
+                <Label
+                  htmlFor="cms-access-read-roles"
+                  className="text-xs font-medium"
+                >
+                  Allowed Read Roles (optional)
+                </Label>
+                <Input
+                  key={`read-roles-${selectedType.id}-${allowedReadRoles.join(",")}`}
+                  id="cms-access-read-roles"
+                  defaultValue={allowedReadRoles.join(", ")}
+                  placeholder="member, vip, admin"
+                  className="h-8 font-mono text-xs"
+                  onBlur={(event) => {
+                    const next = normalizeAllowedRoles(event.target.value);
+                    if (next.join(",") !== allowedReadRoles.join(",")) {
+                      handleRolesUpdate("allowedReadRoles", event.target.value);
+                    }
+                  }}
+                />
+                <span className="text-[11px] text-muted-foreground">
+                  Comma-separated roles from Supabase app_metadata. Leave empty
+                  for any signed-in visitor.
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4 px-5 py-4">
+              <div className="flex flex-col gap-0.5">
+                <Label
+                  htmlFor="cms-access-auth-create"
+                  className="text-sm font-medium"
+                >
+                  Signed-In Visitor Submit
+                </Label>
+                <span className="text-xs text-muted-foreground">
+                  Require a signed-in site visitor to submit forms to this
+                  collection and record their user ID.
+                </span>
+              </div>
+              <Switch
+                id="cms-access-auth-create"
+                checked={authCreate}
+                onCheckedChange={(checked) =>
+                  handleToggle("authCreate", checked)
+                }
+              />
+            </div>
+
+            {authCreate && (
+              <div className="flex flex-col gap-1.5 px-5 py-3">
+                <Label
+                  htmlFor="cms-access-create-roles"
+                  className="text-xs font-medium"
+                >
+                  Allowed Submit Roles (optional)
+                </Label>
+                <Input
+                  key={`create-roles-${selectedType.id}-${allowedCreateRoles.join(",")}`}
+                  id="cms-access-create-roles"
+                  defaultValue={allowedCreateRoles.join(", ")}
+                  placeholder="member, vip"
+                  className="h-8 font-mono text-xs"
+                  onBlur={(event) => {
+                    const next = normalizeAllowedRoles(event.target.value);
+                    if (next.join(",") !== allowedCreateRoles.join(",")) {
+                      handleRolesUpdate("allowedCreateRoles", event.target.value);
+                    }
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4 px-5 py-4">
+              <div className="flex flex-col gap-0.5">
+                <Label
+                  htmlFor="cms-access-owner-scoped"
+                  className="text-sm font-medium"
+                >
+                  Owner-Only Items (User-Scoped)
+                </Label>
+                <span className="text-xs text-muted-foreground">
+                  Restrict reads and deletes to items submitted by the currently
+                  signed-in visitor.
+                </span>
+              </div>
+              <Switch
+                id="cms-access-owner-scoped"
+                checked={ownerScoped}
+                onCheckedChange={(checked) =>
+                  handleToggle("ownerScoped", checked)
+                }
+              />
+            </div>
           </div>
         </div>
 

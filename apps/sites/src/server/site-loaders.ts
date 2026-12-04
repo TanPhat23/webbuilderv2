@@ -5,8 +5,10 @@ import {
   getRequestHeader,
   getRequestProtocol,
   setResponseHeader,
+  setResponseStatus,
 } from "@tanstack/react-start/server";
 import {
+  AuthForbiddenError,
   AuthRedirectError,
   fetchPreviewSite,
   fetchSubdomainSite,
@@ -21,16 +23,20 @@ import {
 } from "@webbuilder/site-runtime/routing";
 import {
   buildLoginRedirectHref,
+  hasAnyRequiredRole,
+  normalizeAllowedRoles,
   parseProjectAuthConfig,
 } from "@webbuilder/site-runtime/auth";
 import { resolveSiteSessionFromCookie } from "@webbuilder/site-runtime/supabase-auth";
 import { compileProjectTailwindCss } from "@webbuilder/site-runtime/tailwind-ssr";
 import { isApiError } from "@webbuilder/site-runtime/api-error";
 import {
+  buildVisitorAuthHeaders,
   fetchPreviewCmsItem,
   fetchPreviewElements,
   fetchPreviewPages,
   fetchPreviewProject,
+  fetchProjectCmsItem,
   fetchPublicCmsItem,
   fetchPublicElements,
   fetchPublicPages,
@@ -70,12 +76,22 @@ async function resolveSiteAuthForRequest(
     appendResponseHeader("Set-Cookie", session.setCookieHeader);
   }
 
-  if (page.requireAuth && !session.user) {
+  const requiredRoles = normalizeAllowedRoles(page.allowedRoles);
+  const requiresAuth = Boolean(page.requireAuth) || requiredRoles.length > 0;
+
+  if (requiresAuth && !session.user) {
     const loginHref = buildLoginRedirectHref(mode, cfg.loginPath, matchedPath);
     const currentHref = buildSiteHref(mode, matchedPath);
     if (loginHref !== currentHref) {
       return { user: null, redirectTo: loginHref };
     }
+  }
+
+  if (
+    requiredRoles.length > 0 &&
+    !hasAnyRequiredRole(session.user, requiredRoles)
+  ) {
+    return { user: session.user, forbidden: true };
   }
 
   return { user: session.user };
@@ -125,7 +141,7 @@ export const getPreviewSite = createServerFn({
             token
               ? fetchPreviewElements(projectId, token)
               : fetchPublicElements(projectId, !previewToken),
-          cmsItem: async (contentTypeId, slug, token) => {
+          cmsItem: async (contentTypeId, slug, token, siteUser) => {
             if (token) {
               try {
                 return await fetchPreviewCmsItem(id, contentTypeId, slug, token);
@@ -135,7 +151,15 @@ export const getPreviewSite = createServerFn({
               }
             }
             try {
-              return await fetchPublicCmsItem(contentTypeId, slug);
+              const visitorHeaders = siteUser
+                ? await buildVisitorAuthHeaders(id, siteUser, cookieHeader)
+                : {};
+              return await fetchProjectCmsItem(
+                id,
+                contentTypeId,
+                slug,
+                visitorHeaders,
+              );
             } catch (error) {
               if (isApiError(error) && error.status === 404) return null;
               throw error;
@@ -153,6 +177,10 @@ export const getPreviewSite = createServerFn({
     } catch (error) {
       if (error instanceof AuthRedirectError) {
         throw redirect({ href: error.location });
+      }
+      if (error instanceof AuthForbiddenError) {
+        setResponseStatus(403);
+        throw error;
       }
       if (isApiError(error) && error.status === 404) throw notFound();
       throw error;
@@ -178,15 +206,36 @@ export const getSubdomainSite = createServerFn({
       "Cache-Control",
       "public, max-age=30, stale-while-revalidate=60",
     );
+    let resolvedProjectId = "";
     try {
       return await fetchSubdomainSite(
         subdomain,
         {
-          projectBySubdomain: (sub) => fetchPublicProjectBySubdomain(sub),
+          projectBySubdomain: async (sub) => {
+            const project = await fetchPublicProjectBySubdomain(sub);
+            resolvedProjectId = project.id ?? "";
+            return project;
+          },
           pages: (projectId) => fetchPublicPages(projectId, true),
           elements: (projectId) => fetchPublicElements(projectId, true),
-          cmsItem: async (contentTypeId, slug) => {
+          cmsItem: async (contentTypeId, slug, siteUser) => {
             try {
+              if (resolvedProjectId) {
+                const cookieHeader = getRequestHeader("cookie");
+                const visitorHeaders = siteUser
+                  ? await buildVisitorAuthHeaders(
+                      resolvedProjectId,
+                      siteUser,
+                      cookieHeader,
+                    )
+                  : {};
+                return await fetchProjectCmsItem(
+                  resolvedProjectId,
+                  contentTypeId,
+                  slug,
+                  visitorHeaders,
+                );
+              }
               return await fetchPublicCmsItem(contentTypeId, slug);
             } catch (error) {
               if (isApiError(error) && error.status === 404) return null;
@@ -205,6 +254,10 @@ export const getSubdomainSite = createServerFn({
     } catch (error) {
       if (error instanceof AuthRedirectError) {
         throw redirect({ href: error.location });
+      }
+      if (error instanceof AuthForbiddenError) {
+        setResponseStatus(403);
+        throw error;
       }
       if (isApiError(error) && error.status === 404) throw notFound();
       throw error;

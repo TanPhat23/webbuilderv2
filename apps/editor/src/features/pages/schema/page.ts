@@ -19,6 +19,7 @@ const pageShape = {
   Type: PageTypeSchema,
   ContentTypeId: z.string().nullable().optional(),
   RequireAuth: z.boolean().optional().default(false),
+  AllowedRoles: z.array(z.string().max(64)).max(20).optional(),
   Styles: flatJsonRecordSchema.nullable(),
   ProjectId: z.string(),
   CreatedAt: z.date().optional(),
@@ -33,6 +34,7 @@ const createPageShape = {
   Type: PageTypeSchema.default("sp"),
   ContentTypeId: z.string().max(255).nullable().optional(),
   RequireAuth: z.boolean().optional(),
+  AllowedRoles: z.array(z.string().max(64)).max(20).optional(),
   Styles: flatJsonRecordSchema.nullable().default(null),
   ProjectId: z.string(),
 } satisfies z.ZodRawShape;

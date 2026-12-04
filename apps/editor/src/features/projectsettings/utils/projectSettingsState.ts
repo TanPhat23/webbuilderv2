@@ -4,8 +4,10 @@ import type {
   ProjectUpdateFields,
 } from "@/features/projects/schema/project";
 import {
+  parseOAuthProviders,
   parseProjectAuthConfig,
   sanitizeRedirectPath,
+  type OAuthProvider,
   type ProjectAuthConfig,
 } from "@webbuilder/site-runtime/auth";
 import { COLOR_FIELDS, DEFAULT_COLORS } from "../constants/themePresets";
@@ -28,6 +30,8 @@ export interface ProjectSettingsState {
   supabaseAnonKey?: string;
   authLoginPath?: string;
   authAfterLoginPath?: string;
+  authResetPasswordPath?: string;
+  oauthProviders?: OAuthProvider[];
 }
 
 export interface ProjectSettingsSource {
@@ -57,6 +61,8 @@ export const INITIAL_PROJECT_SETTINGS_STATE: ProjectSettingsState = {
   supabaseAnonKey: "",
   authLoginPath: "/login",
   authAfterLoginPath: "/",
+  authResetPasswordPath: "/reset-password",
+  oauthProviders: [],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -108,6 +114,10 @@ export function extractProjectSettings(
     supabaseAnonKey: parsedAuth?.supabaseAnonKey ?? "",
     authLoginPath: parsedAuth?.loginPath ?? "/login",
     authAfterLoginPath: parsedAuth?.afterLoginPath ?? "/",
+    authResetPasswordPath: parsedAuth?.resetPasswordPath ?? "/reset-password",
+    oauthProviders: parsedAuth?.oauthProviders
+      ? [...parsedAuth.oauthProviders]
+      : [],
   };
 }
 
@@ -153,7 +163,11 @@ export function areProjectSettingsEqual(
     (a.supabaseUrl ?? "") !== (b.supabaseUrl ?? "") ||
     (a.supabaseAnonKey ?? "") !== (b.supabaseAnonKey ?? "") ||
     (a.authLoginPath ?? "/login") !== (b.authLoginPath ?? "/login") ||
-    (a.authAfterLoginPath ?? "/") !== (b.authAfterLoginPath ?? "/")
+    (a.authAfterLoginPath ?? "/") !== (b.authAfterLoginPath ?? "/") ||
+    (a.authResetPasswordPath ?? "/reset-password") !==
+      (b.authResetPasswordPath ?? "/reset-password") ||
+    JSON.stringify(parseOAuthProviders(a.oauthProviders)) !==
+      JSON.stringify(parseOAuthProviders(b.oauthProviders))
   ) {
     return false;
   }
@@ -185,6 +199,7 @@ export function buildProjectUpdatePayload<
   const includeAuthConfig =
     includeSubdomain && state.authEnabled !== undefined;
 
+  const normalizedOAuthProviders = parseOAuthProviders(state.oauthProviders);
   const builtAuthConfig: ProjectAuthConfig | null = state.authEnabled
     ? {
         provider: "supabase",
@@ -192,6 +207,13 @@ export function buildProjectUpdatePayload<
         supabaseAnonKey: (state.supabaseAnonKey ?? "").trim(),
         loginPath: sanitizeRedirectPath(state.authLoginPath, "/login"),
         afterLoginPath: sanitizeRedirectPath(state.authAfterLoginPath, "/"),
+        resetPasswordPath: sanitizeRedirectPath(
+          state.authResetPasswordPath,
+          "/reset-password",
+        ),
+        ...(normalizedOAuthProviders.length > 0
+          ? { oauthProviders: normalizedOAuthProviders }
+          : {}),
       }
     : null;
 

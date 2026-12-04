@@ -4,7 +4,11 @@ import type { EmblaOptionsType } from "embla-carousel";
 import type { ComponentSetting } from "./component-setting";
 import type { ElementEvents } from "./events";
 import type { ValidationRule } from "./validation";
-import type { AuthVisibility, FormAuthAction } from "../../lib/site-auth";
+import type {
+  AuthVisibility,
+  FormAuthAction,
+  OAuthProvider,
+} from "../../lib/site-auth";
 
 export type CSSStyles = CSSProperties;
 export type Breakpoint = "default" | "sm" | "md" | "lg" | "xl";
@@ -28,7 +32,11 @@ export interface Element<
   src?: string;
   parentId?: string;
   readonly pageId: string;
-  settings?: (Settings & { component?: ComponentSetting; authVisibility?: AuthVisibility }) | null;
+  settings?: (Settings & {
+    component?: ComponentSetting;
+    authVisibility?: AuthVisibility;
+    authRoles?: string[];
+  }) | null;
   order?: number;
   orderKey?: string;
   events?: ElementEvents;
@@ -155,7 +163,8 @@ export interface LinkElement extends Element<"Link"> {
 
 export interface ButtonSettings {
   buttonType?: "button" | "submit" | "reset";
-  authAction?: "logout";
+  authAction?: "logout" | "oauth";
+  oauthProvider?: OAuthProvider;
   target?: string;
   rel?: string;
   nofollow?: boolean;

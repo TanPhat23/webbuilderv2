@@ -18,9 +18,19 @@ export class AuthRedirectError extends Error {
   }
 }
 
+export class AuthForbiddenError extends Error {
+  readonly status = 403;
+
+  constructor(message = "You do not have permission to view this page.") {
+    super(message);
+    this.name = "AuthForbiddenError";
+  }
+}
+
 export interface ResolvedSiteAuthResult {
   readonly user: SiteAuthUser | null;
   readonly redirectTo?: string;
+  readonly forbidden?: boolean;
 }
 
 export interface PreviewReads {
@@ -33,6 +43,7 @@ export interface PreviewReads {
     contentTypeId: string,
     slug: string,
     token?: string,
+    siteUser?: SiteAuthUser | null,
   ) => Promise<Record<string, unknown> | null>;
   resolveAuth?: (
     project: Project,
@@ -49,6 +60,7 @@ export interface SubdomainSiteReads {
   cmsItem?: (
     contentTypeId: string,
     slug: string,
+    siteUser?: SiteAuthUser | null,
   ) => Promise<Record<string, unknown> | null>;
   resolveAuth?: (
     project: Project,
@@ -184,6 +196,9 @@ export async function fetchPreviewSite(
     if (authOutcome.redirectTo) {
       throw new AuthRedirectError(authOutcome.redirectTo);
     }
+    if (authOutcome.forbidden) {
+      throw new AuthForbiddenError();
+    }
     user = authOutcome.user;
   }
 
@@ -198,6 +213,7 @@ export async function fetchPreviewSite(
       matched.page.contentTypeId,
       matched.itemSlug,
       token,
+      user,
     );
     if (!loaded) throw new ApiError("Content item not found", 404, "not_found");
     cmsItem = loaded;
@@ -243,6 +259,9 @@ export async function fetchSubdomainSite(
     if (authOutcome.redirectTo) {
       throw new AuthRedirectError(authOutcome.redirectTo);
     }
+    if (authOutcome.forbidden) {
+      throw new AuthForbiddenError();
+    }
     user = authOutcome.user;
   }
 
@@ -256,6 +275,7 @@ export async function fetchSubdomainSite(
     const loaded = await reads.cmsItem(
       matched.page.contentTypeId,
       matched.itemSlug,
+      user,
     );
     if (!loaded) throw new ApiError("Content item not found", 404, "not_found");
     cmsItem = loaded;

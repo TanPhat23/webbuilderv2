@@ -37,6 +37,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
+import { normalizeAllowedRoles } from "@webbuilder/site-runtime/auth";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -65,6 +66,7 @@ const createPageSchema = z.object({
   type: PageTypeSchema.exclude(["cp"]),
   contentTypeId: z.string().max(255).optional(),
   requireAuth: z.boolean().optional(),
+  allowedRoles: z.string().max(500).optional(),
 });
 type CreatePageFormValues = z.infer<typeof createPageSchema>;
 
@@ -82,11 +84,13 @@ export function CreatePageDialog({ trigger }: { trigger?: React.ReactNode } = {}
       type: "sp",
       contentTypeId: NONE_COLLECTION,
       requireAuth: false,
+      allowedRoles: "",
     },
   });
 
   const watchedName = useWatch({ control: form.control, name: "name" });
   const watchedType = useWatch({ control: form.control, name: "type" });
+  const watchedRequireAuth = useWatch({ control: form.control, name: "requireAuth" });
   const isDynamic = watchedType === "dp";
   const suggestedSlug = slugifyPageName(watchedName || "");
 
@@ -106,12 +110,16 @@ export function CreatePageDialog({ trigger }: { trigger?: React.ReactNode } = {}
       data.contentTypeId !== NONE_COLLECTION
         ? data.contentTypeId
         : undefined;
+    const parsedRoles = data.requireAuth
+      ? normalizeAllowedRoles(data.allowedRoles)
+      : [];
     const newPage = CreatePageSchema.safeParse({
       Id: newEntityId(),
       Name: data.name,
       ...(cleanSlug !== undefined ? { Slug: cleanSlug } : {}),
       ...(boundCollection !== undefined ? { ContentTypeId: boundCollection } : {}),
       ...(data.requireAuth ? { RequireAuth: true } : {}),
+      ...(parsedRoles.length > 0 ? { AllowedRoles: parsedRoles } : {}),
       ProjectId: id as string,
       Styles: {},
       Type: data.type,
@@ -279,6 +287,27 @@ export function CreatePageDialog({ trigger }: { trigger?: React.ReactNode } = {}
                 </FormItem>
               )}
             />
+            {watchedRequireAuth && (
+              <FormField
+                control={form.control}
+                name="allowedRoles"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Allowed Roles (optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="admin, vip"
+                        className="font-mono text-xs"
+                        {...field}
+                      />
+                    </FormControl>
+                    <p className="text-[11px] text-muted-foreground">
+                      Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.
+                    </p>
+                  </FormItem>
+                )}
+              />
+            )}
             <DialogFooter>
               <Button
                 type="button"
@@ -384,6 +413,7 @@ const editPageSchema = z.object({
   type: PageTypeSchema.exclude(["cp"]),
   contentTypeId: z.string().max(255).optional(),
   requireAuth: z.boolean().optional(),
+  allowedRoles: z.string().max(500).optional(),
 });
 type EditPageFormValues = z.infer<typeof editPageSchema>;
 
@@ -407,10 +437,12 @@ export function EditPageDialog({
       type: initialType,
       contentTypeId: page.ContentTypeId || NONE_COLLECTION,
       requireAuth: Boolean(page.RequireAuth),
+      allowedRoles: (page.AllowedRoles ?? []).join(", "),
     },
   });
 
   const watchedType = useWatch({ control: form.control, name: "type" });
+  const watchedEditRequireAuth = useWatch({ control: form.control, name: "requireAuth" });
   const isDynamic = watchedType === "dp";
   const { data: contentTypes = [] } = useCMSContentTypes(
     open && isDynamic ? page.ProjectId : undefined,
@@ -425,6 +457,7 @@ export function EditPageDialog({
         type: page.Type === "dp" ? "dp" : "sp",
         contentTypeId: page.ContentTypeId || NONE_COLLECTION,
         requireAuth: Boolean(page.RequireAuth),
+        allowedRoles: (page.AllowedRoles ?? []).join(", "),
       });
     }
   };
@@ -442,6 +475,9 @@ export function EditPageDialog({
         ? values.contentTypeId
         : null
       : null;
+    const parsedRoles = values.requireAuth
+      ? normalizeAllowedRoles(values.allowedRoles)
+      : [];
     try {
       const updated = await updateProjectPage({
         data: {
@@ -452,6 +488,7 @@ export function EditPageDialog({
           type: values.type,
           contentTypeId: nextContentTypeId,
           requireAuth: Boolean(values.requireAuth),
+          allowedRoles: parsedRoles,
         },
       });
       queryClient.setQueryData<Page[]>(
@@ -606,6 +643,27 @@ export function EditPageDialog({
                 </FormItem>
               )}
             />
+            {watchedEditRequireAuth && (
+              <FormField
+                control={form.control}
+                name="allowedRoles"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs">Allowed Roles (optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="admin, vip"
+                        className="font-mono text-xs"
+                        {...field}
+                      />
+                    </FormControl>
+                    <p className="text-[11px] text-muted-foreground">
+                      Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.
+                    </p>
+                  </FormItem>
+                )}
+              />
+            )}
             <DialogFooter>
               <Button
                 type="button"

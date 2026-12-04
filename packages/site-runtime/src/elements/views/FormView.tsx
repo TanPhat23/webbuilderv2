@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import type { FormElement } from "../../types/elements";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
-import { sanitizeRedirectPath } from "../../lib/site-auth";
+import { sanitizeRedirectPath, type FormAuthAction } from "../../lib/site-auth";
 import { buildSiteHref } from "../../lib/site-routing";
 import type { ViewProps } from "../view-props";
 import {
@@ -39,12 +39,188 @@ function readStringField(
   return "";
 }
 
-function readRecordError(body: unknown, fallback: string): string {
-  if (body !== null && typeof body === "object" && "error" in body) {
-    const err = (body as Record<string, unknown>).error;
-    if (typeof err === "string" && err.trim().length > 0) return err.trim();
+function readRawField(
+  payload: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = payload[key];
+    if (typeof value === "string") {
+      return value;
+    }
   }
-  return fallback;
+  return undefined;
+}
+
+function readRecordField(body: unknown, key: string): unknown {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return undefined;
+  }
+  return Object.getOwnPropertyDescriptor(body, key)?.value;
+}
+
+function readRecordString(body: unknown, key: string): string | undefined {
+  const value = readRecordField(body, key);
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : undefined;
+}
+
+function readRecordBool(body: unknown, key: string): boolean {
+  return readRecordField(body, key) === true;
+}
+
+function readRecordError(body: unknown, fallback: string): string {
+  return readRecordString(body, "error") ?? fallback;
+}
+
+type PreparedClientAuthRequest =
+  | {
+      readonly ok: true;
+      readonly endpoint: string;
+      readonly body: Record<string, unknown>;
+    }
+  | { readonly ok: false; readonly error: string };
+
+function buildClientAuthRequest(opts: {
+  readonly authAction: FormAuthAction;
+  readonly projectId: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly nextPath: string;
+  readonly configuredRedirect?: string;
+  readonly isPreview: boolean;
+}): PreparedClientAuthRequest {
+  const {
+    authAction,
+    projectId,
+    payload,
+    nextPath,
+    configuredRedirect,
+    isPreview,
+  } = opts;
+  const email = readStringField(payload, ["email", "Email"]);
+  const password = readRawField(payload, ["password", "Password"]) ?? "";
+  const name = readStringField(payload, ["name", "fullName", "full_name", "Name"]);
+  const confirmPassword = readRawField(payload, [
+    "confirmPassword",
+    "confirm_password",
+    "ConfirmPassword",
+  ]);
+
+  switch (authAction) {
+    case "logout":
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/logout",
+        body: { projectId },
+      };
+    case "login":
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/login",
+        body: { projectId, email, password, next: nextPath },
+      };
+    case "signup":
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/signup",
+        body: {
+          projectId,
+          email,
+          password,
+          ...(name ? { name } : {}),
+          next: nextPath,
+        },
+      };
+    case "magic-link":
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/magic-link",
+        body: { projectId, email, next: nextPath },
+      };
+    case "forgot-password":
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/forgot-password",
+        body: {
+          projectId,
+          email,
+          ...(configuredRedirect ? { next: configuredRedirect } : {}),
+          ...(isPreview ? { isPreview: true } : {}),
+        },
+      };
+    case "reset-password": {
+      const nextPass =
+        readRawField(payload, [
+          "password",
+          "newPassword",
+          "new_password",
+          "Password",
+        ]) ?? "";
+      if (confirmPassword !== undefined && nextPass !== confirmPassword) {
+        return { ok: false, error: "Passwords do not match." };
+      }
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/reset-password",
+        body: {
+          projectId,
+          password: nextPass,
+          ...(confirmPassword !== undefined ? { confirmPassword } : {}),
+          ...(configuredRedirect ? { next: configuredRedirect } : {}),
+        },
+      };
+    }
+    case "update-profile": {
+      const rawName = readRawField(payload, [
+        "name",
+        "fullName",
+        "full_name",
+        "Name",
+      ]);
+      const rawAvatar = readRawField(payload, ["avatarUrl", "avatar_url"]);
+      const rawEmail = readRawField(payload, ["email", "Email"]);
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/update-profile",
+        body: {
+          projectId,
+          ...(rawName !== undefined ? { name: rawName.trim() } : {}),
+          ...(rawAvatar !== undefined ? { avatarUrl: rawAvatar.trim() } : {}),
+          ...(rawEmail !== undefined ? { email: rawEmail.trim() } : {}),
+          ...(configuredRedirect ? { next: configuredRedirect } : {}),
+        },
+      };
+    }
+    case "change-password": {
+      const currentPassword =
+        readRawField(payload, [
+          "currentPassword",
+          "current_password",
+          "password",
+          "Password",
+        ]) ?? "";
+      const newPassword =
+        readRawField(payload, ["newPassword", "new_password"]) ?? "";
+      if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+        return { ok: false, error: "New passwords do not match." };
+      }
+      return {
+        ok: true,
+        endpoint: "/api/site-auth/change-password",
+        body: {
+          projectId,
+          currentPassword,
+          newPassword,
+          ...(confirmPassword !== undefined ? { confirmPassword } : {}),
+        },
+      };
+    }
+    default: {
+      const exhaustive: never = authAction;
+      return { ok: false, error: `Unsupported auth action: ${String(exhaustive)}` };
+    }
+  }
 }
 
 export default function FormView({
@@ -106,89 +282,87 @@ export default function FormView({
     );
 
     try {
-      if (authAction === "logout") {
-        const res = await fetch("/api/site-auth/logout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId }),
-        });
-        if (!res.ok) {
-          const body: unknown = await res.json().catch(() => null);
-          setSubmitState({
-            status: "error",
-            message: readRecordError(body, "Unable to sign out."),
-          });
-          return;
-        }
-        window.location.assign(configuredRedirect || defaultHome);
+      const prepared = buildClientAuthRequest({
+        authAction,
+        projectId,
+        payload,
+        nextPath,
+        configuredRedirect,
+        isPreview: siteNav?.mode.kind === "preview",
+      });
+      if (!prepared.ok) {
+        setSubmitState({ status: "error", message: prepared.error });
         return;
       }
 
-      const email = readStringField(payload, ["email", "Email"]);
-      const password =
-        typeof payload.password === "string"
-          ? payload.password
-          : typeof payload.Password === "string"
-            ? payload.Password
-            : "";
-      const name = readStringField(payload, [
-        "name",
-        "fullName",
-        "full_name",
-        "Name",
-      ]);
-
-      const endpoint =
-        authAction === "login"
-          ? "/api/site-auth/login"
-          : authAction === "signup"
-            ? "/api/site-auth/signup"
-            : "/api/site-auth/magic-link";
-      const requestBody =
-        authAction === "magic-link"
-          ? { projectId, email, next: nextPath }
-          : authAction === "signup"
-            ? {
-                projectId,
-                email,
-                password,
-                ...(name ? { name } : {}),
-                next: nextPath,
-              }
-            : { projectId, email, password, next: nextPath };
-
-      const res = await fetch(endpoint, {
+      const res = await fetch(prepared.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
+        body: JSON.stringify(prepared.body),
       });
       const body: unknown = await res.json().catch(() => null);
       if (!res.ok) {
         setSubmitState({
           status: "error",
-          message: readRecordError(body, "Authentication failed."),
+          message: readRecordError(
+            body,
+            authAction === "logout"
+              ? "Unable to sign out."
+              : "Authentication failed.",
+          ),
         });
         return;
       }
 
-      if (authAction === "magic-link") {
+      if (authAction === "logout") {
+        window.location.assign(configuredRedirect || defaultHome);
+        return;
+      }
+
+      if (authAction === "magic-link" || authAction === "forgot-password") {
         formEl.reset();
+        const defaultMsg =
+          authAction === "magic-link"
+            ? "Check your email for a sign-in link."
+            : "If an account exists for that email, a password reset link has been sent.";
         setSubmitState({
           status: "success",
-          message:
-            settings.successMessage?.trim() ||
-            "Check your email for a sign-in link.",
+          message: settings.successMessage?.trim() || defaultMsg,
         });
         return;
       }
 
-      const confirmationRequired =
-        body !== null &&
-        typeof body === "object" &&
-        "confirmationRequired" in body &&
-        (body as Record<string, unknown>).confirmationRequired === true;
+      if (
+        authAction === "reset-password" ||
+        authAction === "update-profile" ||
+        authAction === "change-password"
+      ) {
+        if (configuredRedirect) {
+          window.location.assign(configuredRedirect);
+          return;
+        }
+        if (authAction !== "update-profile") {
+          formEl.reset();
+        }
+        const emailChangePending =
+          authAction === "update-profile" &&
+          readRecordBool(body, "emailChangePending");
+        const defaultMessage =
+          authAction === "reset-password"
+            ? "Your password has been updated."
+            : authAction === "change-password"
+              ? "Your password has been changed."
+              : emailChangePending
+                ? "Profile updated. Check your new email inbox to confirm your email change."
+                : "Your profile has been updated.";
+        setSubmitState({
+          status: "success",
+          message: settings.successMessage?.trim() || defaultMessage,
+        });
+        return;
+      }
 
-      if (confirmationRequired) {
+      if (readRecordBool(body, "confirmationRequired")) {
         formEl.reset();
         setSubmitState({
           status: "success",
@@ -199,16 +373,10 @@ export default function FormView({
         return;
       }
 
-      const redirectTo =
-        body !== null &&
-        typeof body === "object" &&
-        "redirectTo" in body &&
-        typeof (body as Record<string, unknown>).redirectTo === "string"
-          ? sanitizeRedirectPath(
-              (body as Record<string, string>).redirectTo,
-              defaultHome,
-            )
-          : nextPath;
+      const bodyRedirect = readRecordString(body, "redirectTo");
+      const redirectTo = bodyRedirect
+        ? sanitizeRedirectPath(bodyRedirect, defaultHome)
+        : nextPath;
 
       window.location.assign(redirectTo);
     } catch {
@@ -234,11 +402,15 @@ export default function FormView({
     setSubmitState({ status: "submitting" });
 
     const payload = extractFormPayload(formEl);
+    const submitUrl = siteNav
+      ? `/api/cms/${encodeURIComponent(collectionId)}/submit?projectId=${encodeURIComponent(projectId)}`
+      : undefined;
     const result = await submitFormToCollection({
       apiBaseUrl: resolveApiBaseUrl(),
       projectId,
       collectionId,
       payload,
+      submitUrl,
     });
 
     if (result.ok) {

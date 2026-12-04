@@ -1,6 +1,8 @@
 import {
+  normalizeAllowedRoles,
   parseProjectAuthConfig,
   sanitizeRedirectPath,
+  type OAuthProvider,
   type ProjectAuthConfig,
   type SiteAuthUser,
 } from "../lib/site-auth";
@@ -20,8 +22,10 @@ export interface SupabaseAuthTokens {
 }
 
 const COOKIE_PREFIX = "wb_sb_";
+const PKCE_COOKIE_PREFIX = "wb_sb_pkce_";
 const PREVIEW_COOKIE_PREFIX = "wb_preview_";
 const MAX_COOKIE_AGE_SEC = 60 * 60 * 24 * 30;
+const PKCE_COOKIE_AGE_SEC = 600;
 const SUPABASE_TIMEOUT_MS = 10_000;
 
 interface RateBucket {
@@ -40,6 +44,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function safeCookieName(projectId: string): string {
   const clean = projectId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
   return `${COOKIE_PREFIX}${clean}`;
+}
+
+export function safePkceCookieName(projectId: string): string {
+  const clean = projectId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+  return `${PKCE_COOKIE_PREFIX}${clean}`;
 }
 
 export function safePreviewCookieName(projectId: string): string {
@@ -220,6 +229,91 @@ export function buildClearSessionCookie(
   return attrs.join("; ");
 }
 
+function toBase64Url(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("base64url");
+}
+
+export async function generatePkcePair(): Promise<{
+  readonly verifier: string;
+  readonly challenge: string;
+}> {
+  const randomBytes = new Uint8Array(32);
+  crypto.getRandomValues(randomBytes);
+  const verifier = toBase64Url(randomBytes);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(verifier),
+  );
+  const challenge = toBase64Url(new Uint8Array(digest));
+  return { verifier, challenge };
+}
+
+export function buildPkceSetCookie(
+  projectId: string,
+  verifier: string,
+  secure: boolean,
+): string {
+  const attrs = [
+    `${safePkceCookieName(projectId)}=${encodeURIComponent(verifier)}`,
+    "Path=/api/site-auth/callback",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${PKCE_COOKIE_AGE_SEC}`,
+  ];
+  if (secure) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildClearPkceCookie(
+  projectId: string,
+  secure: boolean,
+): string {
+  const attrs = [
+    `${safePkceCookieName(projectId)}=`,
+    "Path=/api/site-auth/callback",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=0",
+  ];
+  if (secure) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export async function signSiteUserAssertion(
+  projectId: string,
+  user: SiteAuthUser,
+  secret: string,
+  ttlSec = 60,
+): Promise<string | null> {
+  const trimmedSecret = secret.trim();
+  if (!trimmedSecret || !projectId || !user.id) return null;
+  const roles = normalizeAllowedRoles([
+    ...(user.role ? [user.role] : []),
+    ...(user.roles ?? []),
+  ]);
+  const payloadJson = JSON.stringify({
+    projectId,
+    userId: user.id,
+    ...(roles.length > 0 ? { roles } : {}),
+    exp: Math.floor(Date.now() / 1000) + Math.max(10, Math.floor(ttlSec)),
+  });
+  const encodedPayload = Buffer.from(payloadJson, "utf8").toString("base64url");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(trimmedSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sigBuffer = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(encodedPayload),
+  );
+  const encodedSig = toBase64Url(new Uint8Array(sigBuffer));
+  return `${encodedPayload}.${encodedSig}`;
+}
+
 function parseSupabaseUser(raw: unknown): SiteAuthUser | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id) return null;
   const email = typeof raw.email === "string" ? raw.email : "";
@@ -242,19 +336,31 @@ function parseSupabaseUser(raw: unknown): SiteAuthUser | null {
     (candidate): candidate is string =>
       typeof candidate === "string" && candidate.trim().length > 0,
   );
-  const role =
-    typeof appMeta?.role === "string"
-      ? appMeta.role
-      : typeof raw.role === "string"
-        ? raw.role
-        : undefined;
+  const roleCandidates: unknown[] = [];
+  if (typeof appMeta?.role === "string") {
+    roleCandidates.push(appMeta.role);
+  }
+  if (Array.isArray(appMeta?.roles)) {
+    roleCandidates.push(...appMeta.roles);
+  }
+  if (typeof raw.role === "string") {
+    roleCandidates.push(raw.role);
+  }
+  const roles = normalizeAllowedRoles(roleCandidates);
+  const primaryRole =
+    typeof appMeta?.role === "string" && appMeta.role.trim()
+      ? appMeta.role.trim().toLowerCase()
+      : typeof raw.role === "string" && raw.role.trim()
+        ? raw.role.trim().toLowerCase()
+        : roles[0];
 
   return {
     id: raw.id,
     email,
     ...(name ? { name: name.trim() } : {}),
     ...(avatarUrl ? { avatarUrl: avatarUrl.trim() } : {}),
-    ...(role ? { role } : {}),
+    ...(primaryRole ? { role: primaryRole } : {}),
+    ...(roles.length > 0 ? { roles } : {}),
     ...(userMeta ? { metadata: userMeta } : {}),
   };
 }
@@ -278,7 +384,7 @@ async function supabaseAuthRequest(
   cfg: ProjectAuthConfig,
   path: string,
   init: {
-    readonly method: "GET" | "POST";
+    readonly method: "GET" | "POST" | "PUT";
     readonly accessToken?: string;
     readonly body?: Record<string, unknown>;
   },
@@ -454,6 +560,134 @@ export async function supabaseGetUser(
   return parseSupabaseUser(res.data);
 }
 
+export function buildSupabaseOAuthAuthorizeUrl(
+  cfg: ProjectAuthConfig,
+  provider: OAuthProvider,
+  callbackUrl: string,
+  codeChallenge: string,
+): string {
+  const params = new URLSearchParams({
+    provider,
+    redirect_to: callbackUrl,
+    code_challenge: codeChallenge,
+    code_challenge_method: "s256",
+  });
+  return `${cfg.supabaseUrl}/auth/v1/authorize?${params.toString()}`;
+}
+
+export async function supabaseExchangeCodeForSession(
+  cfg: ProjectAuthConfig,
+  authCode: string,
+  codeVerifier: string,
+): Promise<
+  | { readonly ok: true; readonly session: SupabaseAuthTokens }
+  | { readonly ok: false; readonly status: number; readonly message: string }
+> {
+  const res = await supabaseAuthRequest(cfg, "/auth/v1/token?grant_type=pkce", {
+    method: "POST",
+    body: {
+      auth_code: authCode,
+      code_verifier: codeVerifier,
+    },
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: 401,
+      message: extractSupabaseErrorMessage(
+        res.data,
+        "OAuth sign-in expired or failed. Please try again.",
+      ),
+    };
+  }
+  const session = parseTokensFromResponse(res.data);
+  if (!session) {
+    return { ok: false, status: 502, message: "Authentication failed" };
+  }
+  return { ok: true, session };
+}
+
+export async function supabaseSendPasswordReset(
+  cfg: ProjectAuthConfig,
+  email: string,
+  emailRedirectTo?: string,
+): Promise<
+  | { readonly ok: true }
+  | { readonly ok: false; readonly status: number; readonly message: string }
+> {
+  const query = emailRedirectTo
+    ? `?redirect_to=${encodeURIComponent(emailRedirectTo)}`
+    : "";
+  const res = await supabaseAuthRequest(cfg, `/auth/v1/recover${query}`, {
+    method: "POST",
+    body: { email },
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status >= 400 && res.status < 500 ? res.status : 400,
+      message: extractSupabaseErrorMessage(
+        res.data,
+        "Unable to send password reset email",
+      ),
+    };
+  }
+  return { ok: true };
+}
+
+export interface SupabaseUserUpdateInput {
+  readonly password?: string;
+  readonly email?: string;
+  readonly data?: {
+    readonly full_name?: string;
+    readonly name?: string;
+    readonly avatar_url?: string;
+  };
+  readonly emailRedirectTo?: string;
+}
+
+export async function supabaseUpdateUser(
+  cfg: ProjectAuthConfig,
+  accessToken: string,
+  update: SupabaseUserUpdateInput,
+): Promise<
+  | { readonly ok: true; readonly user: SiteAuthUser | null }
+  | { readonly ok: false; readonly status: number; readonly message: string }
+> {
+  const body: Record<string, unknown> = {};
+  if (update.password !== undefined) {
+    body.password = update.password;
+  }
+  if (update.email !== undefined) {
+    body.email = update.email;
+  }
+  if (update.data !== undefined) {
+    body.data = update.data;
+  }
+  const query = update.emailRedirectTo
+    ? `?redirect_to=${encodeURIComponent(update.emailRedirectTo)}`
+    : "";
+  const res = await supabaseAuthRequest(cfg, `/auth/v1/user${query}`, {
+    method: "PUT",
+    accessToken,
+    body,
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status >= 400 && res.status < 500 ? res.status : 400,
+      message: extractSupabaseErrorMessage(
+        res.data,
+        "Unable to update account",
+      ),
+    };
+  }
+  const directUser = parseSupabaseUser(res.data);
+  const nestedUser =
+    !directUser && isRecord(res.data) ? parseSupabaseUser(res.data.user) : null;
+  return { ok: true, user: directUser ?? nestedUser };
+}
+
 export async function supabaseRefreshSession(
   cfg: ProjectAuthConfig,
   refreshToken: string,
@@ -526,29 +760,38 @@ export async function supabaseTestConnection(
   }
 }
 
-export async function resolveSiteSessionFromCookie(
+export type AuthenticatedCookieSession =
+  | {
+      readonly ok: true;
+      readonly accessToken: string;
+      readonly user: SiteAuthUser;
+      readonly setCookieHeader?: string;
+    }
+  | {
+      readonly ok: false;
+      readonly setCookieHeader?: string;
+    };
+
+export async function resolveAuthenticatedSession(
   cfg: ProjectAuthConfig,
   projectId: string,
   cookieHeader: string | undefined | null,
   secure: boolean,
-): Promise<{
-  readonly user: SiteAuthUser | null;
-  readonly setCookieHeader?: string;
-}> {
+): Promise<AuthenticatedCookieSession> {
   const rawCookie = readCookieFromHeader(cookieHeader, safeCookieName(projectId));
-  if (!rawCookie) return { user: null };
+  if (!rawCookie) return { ok: false };
 
   const stored = decodeCookieValue(rawCookie);
   if (!stored) {
     return {
-      user: null,
+      ok: false,
       setCookieHeader: buildClearSessionCookie(projectId, secure),
     };
   }
 
   const user = await supabaseGetUser(cfg, stored.a);
   if (user) {
-    return { user };
+    return { ok: true, accessToken: stored.a, user };
   }
 
   if (stored.r) {
@@ -558,6 +801,8 @@ export async function resolveSiteSessionFromCookie(
         refreshed.user ?? (await supabaseGetUser(cfg, refreshed.accessToken));
       if (verifiedUser) {
         return {
+          ok: true,
+          accessToken: refreshed.accessToken,
           user: verifiedUser,
           setCookieHeader: buildSessionSetCookie(projectId, refreshed, secure),
         };
@@ -566,8 +811,39 @@ export async function resolveSiteSessionFromCookie(
   }
 
   return {
-    user: null,
+    ok: false,
     setCookieHeader: buildClearSessionCookie(projectId, secure),
+  };
+}
+
+export async function resolveSiteSessionFromCookie(
+  cfg: ProjectAuthConfig,
+  projectId: string,
+  cookieHeader: string | undefined | null,
+  secure: boolean,
+): Promise<{
+  readonly user: SiteAuthUser | null;
+  readonly setCookieHeader?: string;
+}> {
+  const resolved = await resolveAuthenticatedSession(
+    cfg,
+    projectId,
+    cookieHeader,
+    secure,
+  );
+  if (resolved.ok) {
+    return {
+      user: resolved.user,
+      ...(resolved.setCookieHeader
+        ? { setCookieHeader: resolved.setCookieHeader }
+        : {}),
+    };
+  }
+  return {
+    user: null,
+    ...(resolved.setCookieHeader
+      ? { setCookieHeader: resolved.setCookieHeader }
+      : {}),
   };
 }
 

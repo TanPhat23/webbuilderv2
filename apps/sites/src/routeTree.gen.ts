@@ -12,16 +12,22 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as IndexRouteImport } from './app/index'
 import { Route as ApiPreviewEnterRouteImport } from './app/api/preview/enter'
 import { Route as ApiSiteAuthCallbackRouteImport } from './app/api/site-auth/callback'
+import { Route as ApiSiteAuthChangePasswordRouteImport } from './app/api/site-auth/change-password'
+import { Route as ApiSiteAuthForgotPasswordRouteImport } from './app/api/site-auth/forgot-password'
 import { Route as ApiSiteAuthLoginRouteImport } from './app/api/site-auth/login'
 import { Route as ApiSiteAuthLogoutRouteImport } from './app/api/site-auth/logout'
 import { Route as ApiSiteAuthMagicLinkRouteImport } from './app/api/site-auth/magic-link'
+import { Route as ApiSiteAuthOauthRouteImport } from './app/api/site-auth/oauth'
+import { Route as ApiSiteAuthResetPasswordRouteImport } from './app/api/site-auth/reset-password'
 import { Route as ApiSiteAuthSessionRouteImport } from './app/api/site-auth/session'
 import { Route as ApiSiteAuthSignupRouteImport } from './app/api/site-auth/signup'
+import { Route as ApiSiteAuthUpdateProfileRouteImport } from './app/api/site-auth/update-profile'
 import { Route as PreviewIdIndexRouteImport } from './app/preview/$id/index'
 import { Route as PreviewIdSplatRouteImport } from './app/preview/$id/$'
 import { Route as SitesSubdomainIndexRouteImport } from './app/sites/$subdomain/index'
 import { Route as SitesSubdomainSplatRouteImport } from './app/sites/$subdomain/$'
 import { Route as ApiCmsContentTypeIdIndexRouteImport } from './app/api/cms/$contentTypeId/index'
+import { Route as ApiCmsContentTypeIdSubmitRouteImport } from './app/api/cms/$contentTypeId/submit'
 import { Route as ApiCmsContentTypeIdItemSplatRouteImport } from './app/api/cms/$contentTypeId/item/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -39,6 +45,18 @@ const ApiSiteAuthCallbackRoute = ApiSiteAuthCallbackRouteImport.update({
   path: '/api/site-auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteAuthChangePasswordRoute =
+  ApiSiteAuthChangePasswordRouteImport.update({
+    id: '/api/site-auth/change-password',
+    path: '/api/site-auth/change-password',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSiteAuthForgotPasswordRoute =
+  ApiSiteAuthForgotPasswordRouteImport.update({
+    id: '/api/site-auth/forgot-password',
+    path: '/api/site-auth/forgot-password',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSiteAuthLoginRoute = ApiSiteAuthLoginRouteImport.update({
   id: '/api/site-auth/login',
   path: '/api/site-auth/login',
@@ -54,6 +72,17 @@ const ApiSiteAuthMagicLinkRoute = ApiSiteAuthMagicLinkRouteImport.update({
   path: '/api/site-auth/magic-link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteAuthOauthRoute = ApiSiteAuthOauthRouteImport.update({
+  id: '/api/site-auth/oauth',
+  path: '/api/site-auth/oauth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSiteAuthResetPasswordRoute =
+  ApiSiteAuthResetPasswordRouteImport.update({
+    id: '/api/site-auth/reset-password',
+    path: '/api/site-auth/reset-password',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSiteAuthSessionRoute = ApiSiteAuthSessionRouteImport.update({
   id: '/api/site-auth/session',
   path: '/api/site-auth/session',
@@ -64,6 +93,12 @@ const ApiSiteAuthSignupRoute = ApiSiteAuthSignupRouteImport.update({
   path: '/api/site-auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteAuthUpdateProfileRoute =
+  ApiSiteAuthUpdateProfileRouteImport.update({
+    id: '/api/site-auth/update-profile',
+    path: '/api/site-auth/update-profile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PreviewIdIndexRoute = PreviewIdIndexRouteImport.update({
   id: '/preview/$id/',
   path: '/preview/$id/',
@@ -90,6 +125,12 @@ const ApiCmsContentTypeIdIndexRoute =
     path: '/api/cms/$contentTypeId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCmsContentTypeIdSubmitRoute =
+  ApiCmsContentTypeIdSubmitRouteImport.update({
+    id: '/api/cms/$contentTypeId/submit',
+    path: '/api/cms/$contentTypeId/submit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCmsContentTypeIdItemSplatRoute =
   ApiCmsContentTypeIdItemSplatRouteImport.update({
     id: '/api/cms/$contentTypeId/item/$',
@@ -101,15 +142,21 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
+  '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
+  '/api/site-auth/forgot-password': typeof ApiSiteAuthForgotPasswordRoute
   '/api/site-auth/login': typeof ApiSiteAuthLoginRoute
   '/api/site-auth/logout': typeof ApiSiteAuthLogoutRoute
   '/api/site-auth/magic-link': typeof ApiSiteAuthMagicLinkRoute
+  '/api/site-auth/oauth': typeof ApiSiteAuthOauthRoute
+  '/api/site-auth/reset-password': typeof ApiSiteAuthResetPasswordRoute
   '/api/site-auth/session': typeof ApiSiteAuthSessionRoute
   '/api/site-auth/signup': typeof ApiSiteAuthSignupRoute
+  '/api/site-auth/update-profile': typeof ApiSiteAuthUpdateProfileRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId/': typeof ApiCmsContentTypeIdIndexRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
 }
@@ -117,15 +164,21 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
+  '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
+  '/api/site-auth/forgot-password': typeof ApiSiteAuthForgotPasswordRoute
   '/api/site-auth/login': typeof ApiSiteAuthLoginRoute
   '/api/site-auth/logout': typeof ApiSiteAuthLogoutRoute
   '/api/site-auth/magic-link': typeof ApiSiteAuthMagicLinkRoute
+  '/api/site-auth/oauth': typeof ApiSiteAuthOauthRoute
+  '/api/site-auth/reset-password': typeof ApiSiteAuthResetPasswordRoute
   '/api/site-auth/session': typeof ApiSiteAuthSessionRoute
   '/api/site-auth/signup': typeof ApiSiteAuthSignupRoute
+  '/api/site-auth/update-profile': typeof ApiSiteAuthUpdateProfileRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id': typeof PreviewIdIndexRoute
   '/sites/$subdomain': typeof SitesSubdomainIndexRoute
+  '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId': typeof ApiCmsContentTypeIdIndexRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
 }
@@ -134,15 +187,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
+  '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
+  '/api/site-auth/forgot-password': typeof ApiSiteAuthForgotPasswordRoute
   '/api/site-auth/login': typeof ApiSiteAuthLoginRoute
   '/api/site-auth/logout': typeof ApiSiteAuthLogoutRoute
   '/api/site-auth/magic-link': typeof ApiSiteAuthMagicLinkRoute
+  '/api/site-auth/oauth': typeof ApiSiteAuthOauthRoute
+  '/api/site-auth/reset-password': typeof ApiSiteAuthResetPasswordRoute
   '/api/site-auth/session': typeof ApiSiteAuthSessionRoute
   '/api/site-auth/signup': typeof ApiSiteAuthSignupRoute
+  '/api/site-auth/update-profile': typeof ApiSiteAuthUpdateProfileRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId/': typeof ApiCmsContentTypeIdIndexRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
 }
@@ -152,15 +211,21 @@ export interface FileRouteTypes {
     | '/'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
+    | '/api/site-auth/change-password'
+    | '/api/site-auth/forgot-password'
     | '/api/site-auth/login'
     | '/api/site-auth/logout'
     | '/api/site-auth/magic-link'
+    | '/api/site-auth/oauth'
+    | '/api/site-auth/reset-password'
     | '/api/site-auth/session'
     | '/api/site-auth/signup'
+    | '/api/site-auth/update-profile'
     | '/preview/$id/$'
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/cms/$contentTypeId/submit'
     | '/api/cms/$contentTypeId/'
     | '/api/cms/$contentTypeId/item/$'
   fileRoutesByTo: FileRoutesByTo
@@ -168,15 +233,21 @@ export interface FileRouteTypes {
     | '/'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
+    | '/api/site-auth/change-password'
+    | '/api/site-auth/forgot-password'
     | '/api/site-auth/login'
     | '/api/site-auth/logout'
     | '/api/site-auth/magic-link'
+    | '/api/site-auth/oauth'
+    | '/api/site-auth/reset-password'
     | '/api/site-auth/session'
     | '/api/site-auth/signup'
+    | '/api/site-auth/update-profile'
     | '/preview/$id/$'
     | '/sites/$subdomain/$'
     | '/preview/$id'
     | '/sites/$subdomain'
+    | '/api/cms/$contentTypeId/submit'
     | '/api/cms/$contentTypeId'
     | '/api/cms/$contentTypeId/item/$'
   id:
@@ -184,15 +255,21 @@ export interface FileRouteTypes {
     | '/'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
+    | '/api/site-auth/change-password'
+    | '/api/site-auth/forgot-password'
     | '/api/site-auth/login'
     | '/api/site-auth/logout'
     | '/api/site-auth/magic-link'
+    | '/api/site-auth/oauth'
+    | '/api/site-auth/reset-password'
     | '/api/site-auth/session'
     | '/api/site-auth/signup'
+    | '/api/site-auth/update-profile'
     | '/preview/$id/$'
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/cms/$contentTypeId/submit'
     | '/api/cms/$contentTypeId/'
     | '/api/cms/$contentTypeId/item/$'
   fileRoutesById: FileRoutesById
@@ -201,15 +278,21 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiPreviewEnterRoute: typeof ApiPreviewEnterRoute
   ApiSiteAuthCallbackRoute: typeof ApiSiteAuthCallbackRoute
+  ApiSiteAuthChangePasswordRoute: typeof ApiSiteAuthChangePasswordRoute
+  ApiSiteAuthForgotPasswordRoute: typeof ApiSiteAuthForgotPasswordRoute
   ApiSiteAuthLoginRoute: typeof ApiSiteAuthLoginRoute
   ApiSiteAuthLogoutRoute: typeof ApiSiteAuthLogoutRoute
   ApiSiteAuthMagicLinkRoute: typeof ApiSiteAuthMagicLinkRoute
+  ApiSiteAuthOauthRoute: typeof ApiSiteAuthOauthRoute
+  ApiSiteAuthResetPasswordRoute: typeof ApiSiteAuthResetPasswordRoute
   ApiSiteAuthSessionRoute: typeof ApiSiteAuthSessionRoute
   ApiSiteAuthSignupRoute: typeof ApiSiteAuthSignupRoute
+  ApiSiteAuthUpdateProfileRoute: typeof ApiSiteAuthUpdateProfileRoute
   PreviewIdSplatRoute: typeof PreviewIdSplatRoute
   SitesSubdomainSplatRoute: typeof SitesSubdomainSplatRoute
   PreviewIdIndexRoute: typeof PreviewIdIndexRoute
   SitesSubdomainIndexRoute: typeof SitesSubdomainIndexRoute
+  ApiCmsContentTypeIdSubmitRoute: typeof ApiCmsContentTypeIdSubmitRoute
   ApiCmsContentTypeIdIndexRoute: typeof ApiCmsContentTypeIdIndexRoute
   ApiCmsContentTypeIdItemSplatRoute: typeof ApiCmsContentTypeIdItemSplatRoute
 }
@@ -237,6 +320,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteAuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site-auth/change-password': {
+      id: '/api/site-auth/change-password'
+      path: '/api/site-auth/change-password'
+      fullPath: '/api/site-auth/change-password'
+      preLoaderRoute: typeof ApiSiteAuthChangePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site-auth/forgot-password': {
+      id: '/api/site-auth/forgot-password'
+      path: '/api/site-auth/forgot-password'
+      fullPath: '/api/site-auth/forgot-password'
+      preLoaderRoute: typeof ApiSiteAuthForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site-auth/login': {
       id: '/api/site-auth/login'
       path: '/api/site-auth/login'
@@ -258,6 +355,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteAuthMagicLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site-auth/oauth': {
+      id: '/api/site-auth/oauth'
+      path: '/api/site-auth/oauth'
+      fullPath: '/api/site-auth/oauth'
+      preLoaderRoute: typeof ApiSiteAuthOauthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site-auth/reset-password': {
+      id: '/api/site-auth/reset-password'
+      path: '/api/site-auth/reset-password'
+      fullPath: '/api/site-auth/reset-password'
+      preLoaderRoute: typeof ApiSiteAuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site-auth/session': {
       id: '/api/site-auth/session'
       path: '/api/site-auth/session'
@@ -270,6 +381,13 @@ declare module '@tanstack/react-router' {
       path: '/api/site-auth/signup'
       fullPath: '/api/site-auth/signup'
       preLoaderRoute: typeof ApiSiteAuthSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site-auth/update-profile': {
+      id: '/api/site-auth/update-profile'
+      path: '/api/site-auth/update-profile'
+      fullPath: '/api/site-auth/update-profile'
+      preLoaderRoute: typeof ApiSiteAuthUpdateProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/preview/$id/': {
@@ -307,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCmsContentTypeIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cms/$contentTypeId/submit': {
+      id: '/api/cms/$contentTypeId/submit'
+      path: '/api/cms/$contentTypeId/submit'
+      fullPath: '/api/cms/$contentTypeId/submit'
+      preLoaderRoute: typeof ApiCmsContentTypeIdSubmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cms/$contentTypeId/item/$': {
       id: '/api/cms/$contentTypeId/item/$'
       path: '/api/cms/$contentTypeId/item/$'
@@ -321,15 +446,21 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiPreviewEnterRoute: ApiPreviewEnterRoute,
   ApiSiteAuthCallbackRoute: ApiSiteAuthCallbackRoute,
+  ApiSiteAuthChangePasswordRoute: ApiSiteAuthChangePasswordRoute,
+  ApiSiteAuthForgotPasswordRoute: ApiSiteAuthForgotPasswordRoute,
   ApiSiteAuthLoginRoute: ApiSiteAuthLoginRoute,
   ApiSiteAuthLogoutRoute: ApiSiteAuthLogoutRoute,
   ApiSiteAuthMagicLinkRoute: ApiSiteAuthMagicLinkRoute,
+  ApiSiteAuthOauthRoute: ApiSiteAuthOauthRoute,
+  ApiSiteAuthResetPasswordRoute: ApiSiteAuthResetPasswordRoute,
   ApiSiteAuthSessionRoute: ApiSiteAuthSessionRoute,
   ApiSiteAuthSignupRoute: ApiSiteAuthSignupRoute,
+  ApiSiteAuthUpdateProfileRoute: ApiSiteAuthUpdateProfileRoute,
   PreviewIdSplatRoute: PreviewIdSplatRoute,
   SitesSubdomainSplatRoute: SitesSubdomainSplatRoute,
   PreviewIdIndexRoute: PreviewIdIndexRoute,
   SitesSubdomainIndexRoute: SitesSubdomainIndexRoute,
+  ApiCmsContentTypeIdSubmitRoute: ApiCmsContentTypeIdSubmitRoute,
   ApiCmsContentTypeIdIndexRoute: ApiCmsContentTypeIdIndexRoute,
   ApiCmsContentTypeIdItemSplatRoute: ApiCmsContentTypeIdItemSplatRoute,
 }

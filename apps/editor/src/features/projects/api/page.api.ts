@@ -35,6 +35,7 @@ export const createPage = createServerFn({ method: "POST" })
         type: data.Type,
         ...(data.ContentTypeId ? { contentTypeId: data.ContentTypeId } : {}),
         ...(data.RequireAuth !== undefined ? { requireAuth: data.RequireAuth } : {}),
+        ...(data.AllowedRoles !== undefined ? { allowedRoles: data.AllowedRoles } : {}),
         styles: (data.Styles ?? {}) as JsonRecord,
       },
       token,
@@ -50,6 +51,7 @@ const updatePageSchema = z.object({
   type: PageTypeSchema.exclude(["cp"]).optional(),
   contentTypeId: z.string().max(255).nullable().optional(),
   requireAuth: z.boolean().optional(),
+  allowedRoles: z.array(z.string().max(64)).max(20).optional(),
   codePreamble: z
     .strictObject({
       version: z.number().optional(),
@@ -75,6 +77,7 @@ export const updateProjectPage = createServerFn({ method: "POST" })
       type?: "sp" | "dp";
       contentTypeId?: string | null;
       requireAuth?: boolean;
+      allowedRoles?: string[];
       codePreamble?: PersistedCodePreamble | null;
     }) => updatePageSchema.parse(data),
   )
@@ -91,6 +94,7 @@ export const updateProjectPage = createServerFn({ method: "POST" })
           ? { contentTypeId: data.contentTypeId ?? "" }
           : {}),
         ...(data.requireAuth !== undefined ? { requireAuth: data.requireAuth } : {}),
+        ...(data.allowedRoles !== undefined ? { allowedRoles: data.allowedRoles } : {}),
         ...(data.codePreamble !== undefined ? { codePreamble: data.codePreamble } : {}),
       },
       token,

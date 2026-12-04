@@ -17,6 +17,7 @@ export interface SiteApiPage {
   readonly type: SitePageType;
   readonly contentTypeId?: string | null;
   readonly requireAuth?: boolean;
+  readonly allowedRoles?: readonly string[];
   readonly styles?: unknown;
   /** Interaction logic (variables and flows); absent until the page has some. */
   readonly logic?: unknown;

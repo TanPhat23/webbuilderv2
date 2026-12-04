@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { isApiError } from "@webbuilder/site-runtime/api-error";
 import {
   fetchPreviewCmsList,
+  fetchProjectCmsList,
   fetchPublicCmsList,
   readPreviewTokenFromCookieHeader,
+  resolveVisitorHeadersForRequest,
 } from "@/server/go-api";
 
 const VALID_SORT_BY = new Set(["title", "createdAt", "updatedAt"]);
@@ -57,6 +59,26 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/")({
                 headers: { "Cache-Control": "private, no-store" },
               });
             }
+
+            const visitorAuth = await resolveVisitorHeadersForRequest(
+              projectId,
+              request,
+            );
+            const scopedItems = await fetchProjectCmsList(
+              projectId,
+              contentTypeId,
+              { limit, sortBy, sortOrder },
+              visitorAuth.headers,
+            );
+            const headers = new Headers({
+              "Cache-Control": visitorAuth.authenticated
+                ? "private, no-store"
+                : "public, max-age=15, stale-while-revalidate=60",
+            });
+            if (visitorAuth.setCookieHeader) {
+              headers.append("Set-Cookie", visitorAuth.setCookieHeader);
+            }
+            return Response.json(scopedItems, { headers });
           }
 
           const items = await fetchPublicCmsList(contentTypeId, {

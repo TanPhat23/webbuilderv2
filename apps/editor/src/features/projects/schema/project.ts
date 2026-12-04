@@ -27,6 +27,8 @@ const projectAuthConfigSchema = z.object({
   supabaseAnonKey: z.string().min(1).max(1024),
   loginPath: z.string().max(200).optional(),
   afterLoginPath: z.string().max(200).optional(),
+  resetPasswordPath: z.string().max(200).optional(),
+  oauthProviders: z.array(z.string().max(40)).max(20).readonly().optional(),
 });
 
 const projectShape = {

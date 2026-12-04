@@ -15,8 +15,11 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import {
+  OAUTH_PROVIDER_LABELS,
+  OAUTH_PROVIDERS,
   validateSupabaseAnonKey,
   validateSupabaseUrl,
+  type OAuthProvider,
 } from "@webbuilder/site-runtime/auth";
 
 interface AuthTabProps {
@@ -25,12 +28,16 @@ interface AuthTabProps {
   readonly supabaseAnonKey: string;
   readonly loginPath: string;
   readonly afterLoginPath: string;
+  readonly resetPasswordPath: string;
+  readonly oauthProviders: readonly OAuthProvider[];
   readonly disabled: boolean;
   readonly onAuthEnabledChange: (enabled: boolean) => void;
   readonly onSupabaseUrlChange: (value: string) => void;
   readonly onSupabaseAnonKeyChange: (value: string) => void;
   readonly onLoginPathChange: (value: string) => void;
   readonly onAfterLoginPathChange: (value: string) => void;
+  readonly onResetPasswordPathChange: (value: string) => void;
+  readonly onOAuthProvidersChange: (providers: OAuthProvider[]) => void;
 }
 
 type TestResult =
@@ -45,12 +52,16 @@ export function AuthTab({
   supabaseAnonKey,
   loginPath,
   afterLoginPath,
+  resetPasswordPath,
+  oauthProviders,
   disabled,
   onAuthEnabledChange,
   onSupabaseUrlChange,
   onSupabaseAnonKeyChange,
   onLoginPathChange,
   onAfterLoginPathChange,
+  onResetPasswordPathChange,
+  onOAuthProvidersChange,
 }: AuthTabProps): ReactElement {
   const [testResult, setTestResult] = useState<TestResult>({ status: "idle" });
 
@@ -256,6 +267,56 @@ export function AuthTab({
                   Default landing page after sign-in when no <code className="font-mono">?next=</code> is set.
                 </p>
               </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <Label htmlFor="auth-reset-password-path">Reset Password Path</Label>
+                <Input
+                  id="auth-reset-password-path"
+                  value={resetPasswordPath}
+                  disabled={disabled}
+                  placeholder="/reset-password"
+                  className="font-mono text-xs"
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    onResetPasswordPathChange(event.target.value)
+                  }
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Where visitors land after clicking a password recovery email link.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label>OAuth / Social Login Providers</Label>
+                <Badge variant="outline" className="text-[10px]">
+                  Optional
+                </Badge>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {OAUTH_PROVIDERS.map((provider) => {
+                  const active = oauthProviders.includes(provider);
+                  return (
+                    <Button
+                      key={provider}
+                      type="button"
+                      size="xs"
+                      variant={active ? "default" : "outline"}
+                      disabled={disabled}
+                      onClick={() => {
+                        const next = active
+                          ? oauthProviders.filter((p) => p !== provider)
+                          : [...oauthProviders, provider];
+                        onOAuthProvidersChange(next);
+                      }}
+                    >
+                      {OAUTH_PROVIDER_LABELS[provider]}
+                    </Button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Leave all unselected to allow any provider configured in Supabase, or restrict to specific social buttons.
+              </p>
             </div>
 
             <div className="rounded-lg border border-border bg-muted/40 p-3 text-[11px] text-muted-foreground space-y-1">
@@ -264,14 +325,15 @@ export function AuthTab({
                 Quick setup checklist
               </p>
               <p>
-                1. Drop a <strong>Login</strong>, <strong>Sign Up</strong>, or{" "}
-                <strong>Magic Link</strong> form onto your <code className="font-mono">{loginPath || "/login"}</code> page.
+                1. Drop <strong>Login</strong>, <strong>Sign Up</strong>,{" "}
+                <strong>Forgot Password</strong>, <strong>Reset Password</strong>,{" "}
+                <strong>Update Profile</strong>, or <strong>OAuth</strong> buttons onto your pages.
               </p>
               <p>
-                2. Toggle <strong>Require Login</strong> in Page Settings on any page you want server-protected.
+                2. Toggle <strong>Require Login</strong> (and optional <strong>Allowed Roles</strong>) in Page Settings on any protected page.
               </p>
               <p>
-                3. For Magic Links, add <code className="font-mono">https://&lt;your-site&gt;/api/site-auth/callback</code> to Supabase Redirect URLs.
+                3. For Magic Links, Password Resets, Email Changes, and OAuth callbacks, add <code className="font-mono">https://&lt;your-site&gt;/api/site-auth/callback</code> to Supabase Redirect URLs.
               </p>
               <p>
                 4. Bind signed-in user info anywhere with{" "}

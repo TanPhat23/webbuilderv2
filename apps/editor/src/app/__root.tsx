@@ -45,7 +45,7 @@ function RootLayout() {
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <RootProviders>
           <Outlet />
         </RootProviders>

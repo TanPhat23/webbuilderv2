@@ -430,6 +430,8 @@ export function ProjectSettings({
                   supabaseAnonKey={state.supabaseAnonKey ?? ""}
                   loginPath={state.authLoginPath ?? "/login"}
                   afterLoginPath={state.authAfterLoginPath ?? "/"}
+                  resetPasswordPath={state.authResetPasswordPath ?? "/reset-password"}
+                  oauthProviders={state.oauthProviders ?? []}
                   disabled={!canManageSubdomain}
                   onAuthEnabledChange={(authEnabled) =>
                     updateState((prev) => ({ ...prev, authEnabled }))
@@ -445,6 +447,12 @@ export function ProjectSettings({
                   }
                   onAfterLoginPathChange={(authAfterLoginPath) =>
                     updateState((prev) => ({ ...prev, authAfterLoginPath }))
+                  }
+                  onResetPasswordPathChange={(authResetPasswordPath) =>
+                    updateState((prev) => ({ ...prev, authResetPasswordPath }))
+                  }
+                  onOAuthProvidersChange={(oauthProviders) =>
+                    updateState((prev) => ({ ...prev, oauthProviders }))
                   }
                 />
               </TabsContent>

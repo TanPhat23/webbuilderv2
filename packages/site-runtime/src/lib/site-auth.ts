@@ -1,7 +1,78 @@
 import { buildSiteHref, type SiteRoutingMode } from "./site-routing";
+import { replacePlaceholders } from "../elements/lib/replacePlaceholders";
 
-export type AuthVisibility = "always" | "authenticated" | "guest";
-export type FormAuthAction = "login" | "signup" | "magic-link" | "logout";
+export const OAUTH_PROVIDERS = [
+  "google",
+  "github",
+  "discord",
+  "apple",
+  "facebook",
+  "twitter",
+  "linkedin_oidc",
+] as const;
+
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+export const OAUTH_PROVIDER_LABELS: Readonly<Record<OAuthProvider, string>> = {
+  google: "Google",
+  github: "GitHub",
+  discord: "Discord",
+  apple: "Apple",
+  facebook: "Facebook",
+  twitter: "X (Twitter)",
+  linkedin_oidc: "LinkedIn",
+};
+
+const OAUTH_PROVIDER_SET = new Set<string>(OAUTH_PROVIDERS);
+const VALID_ROLE_PATTERN = /^[a-z0-9_:-]{1,64}$/;
+
+export function isOAuthProvider(value: string): value is OAuthProvider {
+  return OAUTH_PROVIDER_SET.has(value);
+}
+
+export function parseOAuthProviders(raw: unknown): OAuthProvider[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<OAuthProvider>();
+  const out: OAuthProvider[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const clean = entry.trim().toLowerCase();
+    if (!isOAuthProvider(clean) || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+export function normalizeAllowedRoles(raw: unknown): string[] {
+  const entries: unknown[] = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of entries) {
+    if (typeof entry !== "string") continue;
+    const clean = entry.trim().toLowerCase();
+    if (!clean || !VALID_ROLE_PATTERN.test(clean) || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export type AuthVisibility = "always" | "authenticated" | "guest" | "roles";
+export type FormAuthAction =
+  | "login"
+  | "signup"
+  | "magic-link"
+  | "logout"
+  | "forgot-password"
+  | "reset-password"
+  | "update-profile"
+  | "change-password";
 
 export interface ProjectAuthConfig {
   readonly provider: "supabase";
@@ -9,6 +80,8 @@ export interface ProjectAuthConfig {
   readonly supabaseAnonKey: string;
   readonly loginPath?: string;
   readonly afterLoginPath?: string;
+  readonly resetPasswordPath?: string;
+  readonly oauthProviders?: readonly OAuthProvider[];
 }
 
 export interface SiteAuthUser {
@@ -17,6 +90,7 @@ export interface SiteAuthUser {
   readonly name?: string;
   readonly avatarUrl?: string;
   readonly role?: string;
+  readonly roles?: readonly string[];
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
@@ -167,6 +241,13 @@ export function parseProjectAuthConfig(raw: unknown): ProjectAuthConfig | null {
     typeof raw.afterLoginPath === "string" ? raw.afterLoginPath : "/",
     "/",
   );
+  const resetPasswordPath = sanitizeRedirectPath(
+    typeof raw.resetPasswordPath === "string"
+      ? raw.resetPasswordPath
+      : "/reset-password",
+    "/reset-password",
+  );
+  const oauthProviders = parseOAuthProviders(raw.oauthProviders);
 
   return {
     provider: "supabase",
@@ -174,7 +255,66 @@ export function parseProjectAuthConfig(raw: unknown): ProjectAuthConfig | null {
     supabaseAnonKey: checkedKey.normalized,
     loginPath,
     afterLoginPath,
+    resetPasswordPath,
+    ...(oauthProviders.length > 0 ? { oauthProviders } : {}),
   };
+}
+
+export function validateAvatarUrl(
+  raw: string,
+):
+  | { readonly valid: true; readonly normalized: string }
+  | { readonly valid: false; readonly error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: true, normalized: "" };
+  }
+  if (trimmed.length > 2048 || /[\r\n\t]/.test(trimmed)) {
+    return {
+      valid: false,
+      error: "Avatar URL must be 2048 characters or fewer",
+    };
+  }
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return { valid: true, normalized: trimmed };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      valid: false,
+      error: "Avatar URL must be a valid https://, http://, or / path",
+    };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return {
+      valid: false,
+      error: "Avatar URL must use https://, http://, or a relative / path",
+    };
+  }
+  return { valid: true, normalized: parsed.toString() };
+}
+
+export function resolveInputDefaultValue(
+  raw: string | number | undefined,
+  data: unknown,
+  user?: SiteAuthUser | null,
+): string | number {
+  if (typeof raw !== "string") {
+    return raw ?? "";
+  }
+  if (!raw.includes("{{")) {
+    return raw;
+  }
+  const dataRecord = isRecord(data) ? data : {};
+  const mergedData: Record<string, unknown> = user
+    ? { ...dataRecord, user }
+    : dataRecord;
+  const replaced = replacePlaceholders(raw, mergedData);
+  // Clear unresolved {{user.*}} placeholders so profile inputs start empty
+  // rather than showing literal template syntax when a user field is unset.
+  return replaced.replace(/\{\{\s*user\.[^}]+\}\}/g, "");
 }
 
 export function buildLoginRedirectHref(
@@ -193,12 +333,55 @@ export function buildLoginRedirectHref(
   return `${targetLoginHref}?next=${encodeURIComponent(nextHref)}`;
 }
 
+export function getUserRoles(
+  user: SiteAuthUser | null | undefined,
+): string[] {
+  if (!user) return [];
+  const candidates: string[] = [];
+  if (typeof user.role === "string" && user.role.trim()) {
+    candidates.push(user.role);
+  }
+  if (Array.isArray(user.roles)) {
+    for (const r of user.roles) {
+      if (typeof r === "string" && r.trim()) {
+        candidates.push(r);
+      }
+    }
+  }
+  return normalizeAllowedRoles(candidates);
+}
+
+export function hasAnyRequiredRole(
+  user: SiteAuthUser | null | undefined,
+  allowedRoles: readonly string[] | undefined,
+): boolean {
+  const required = normalizeAllowedRoles(allowedRoles);
+  if (required.length === 0) {
+    return Boolean(user);
+  }
+  const userRoles = new Set(getUserRoles(user));
+  return required.some((role) => userRoles.has(role));
+}
+
 export function shouldRenderForAuthVisibility(
   visibility: unknown,
-  isAuthenticated: boolean,
+  userOrAuthed: boolean | SiteAuthUser | null | undefined,
+  allowedRoles?: readonly string[],
 ): boolean {
-  if (visibility === "authenticated") return isAuthenticated;
+  const user =
+    typeof userOrAuthed === "boolean" ? null : (userOrAuthed ?? null);
+  const isAuthenticated =
+    typeof userOrAuthed === "boolean" ? userOrAuthed : Boolean(user);
+
   if (visibility === "guest") return !isAuthenticated;
+  if (visibility === "authenticated" || visibility === "roles") {
+    if (!isAuthenticated) return false;
+    const required = normalizeAllowedRoles(allowedRoles);
+    if (required.length === 0) {
+      return visibility === "authenticated";
+    }
+    return user ? hasAnyRequiredRole(user, required) : false;
+  }
   return true;
 }
 
@@ -207,8 +390,18 @@ export function readElementAuthVisibility(
 ): AuthVisibility | undefined {
   if (!isRecord(settings)) return undefined;
   const raw = settings.authVisibility;
-  if (raw === "always" || raw === "authenticated" || raw === "guest") {
+  if (
+    raw === "always" ||
+    raw === "authenticated" ||
+    raw === "guest" ||
+    raw === "roles"
+  ) {
     return raw;
   }
   return undefined;
+}
+
+export function readElementAuthRoles(settings: unknown): string[] {
+  if (!isRecord(settings)) return [];
+  return normalizeAllowedRoles(settings.authRoles);
 }

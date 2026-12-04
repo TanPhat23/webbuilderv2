@@ -13,6 +13,7 @@ export interface Page {
   Type: PageType;
   ContentTypeId?: string | null;
   RequireAuth?: boolean;
+  AllowedRoles?: string[];
   Styles: JsonRecord | null;
   /** Page code from the code view; undefined when the API has none for this page. */
   CodePreamble?: PersistedCodePreamble | null;

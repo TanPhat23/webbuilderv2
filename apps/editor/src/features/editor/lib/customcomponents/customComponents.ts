@@ -32,9 +32,16 @@ import {
 } from "./sidebar/sidebarRightComponents";
 import { formComponent1, formComponent2 } from "./form/formComponents";
 import {
+  changePasswordFormComponent,
+  forgotPasswordFormComponent,
+  githubSignInButtonComponent,
+  googleSignInButtonComponent,
   loginFormComponent,
   magicLinkFormComponent,
+  resetPasswordFormComponent,
   signupFormComponent,
+  socialLoginSectionComponent,
+  updateProfileFormComponent,
 } from "./form/authFormComponents";
 import { landingPageSections } from "./landingpage/landingPageComponents";
 
@@ -68,6 +75,13 @@ const customComponents: CustomComponent[] = [
   loginFormComponent,
   signupFormComponent,
   magicLinkFormComponent,
+  forgotPasswordFormComponent,
+  resetPasswordFormComponent,
+  updateProfileFormComponent,
+  changePasswordFormComponent,
+  googleSignInButtonComponent,
+  githubSignInButtonComponent,
+  socialLoginSectionComponent,
   ...landingPageSections,
   ...siteTemplates,
 ];
@@ -91,6 +105,6 @@ export const sectionTemplateGroups: SectionTemplateGroup[] = [
   { id: "header", label: "Header", templates: templatesOf([headerComponent, headerComponent2, headerComponent3]) },
   { id: "landing", label: "Hero & landing", templates: templatesOf(landingPageSections) },
   { id: "sidebar", label: "Sidebar", templates: templatesOf([sidebarLeftComponent, sidebarLeftComponent2, sidebarLeftComponent3, sidebarLeftComponent4, sidebarRightComponent, sidebarRightComponent2, sidebarRightComponent3, sidebarRightComponent4]) },
-  { id: "form", label: "Form", templates: templatesOf([formComponent1, formComponent2, loginFormComponent, signupFormComponent, magicLinkFormComponent]) },
+  { id: "form", label: "Form", templates: templatesOf([formComponent1, formComponent2, loginFormComponent, signupFormComponent, magicLinkFormComponent, forgotPasswordFormComponent, resetPasswordFormComponent, updateProfileFormComponent, changePasswordFormComponent, googleSignInButtonComponent, githubSignInButtonComponent, socialLoginSectionComponent]) },
   { id: "footer", label: "Footer", templates: templatesOf([footerComponent, footerComponent2, footerComponent3, footerComponent4]) },
 ];

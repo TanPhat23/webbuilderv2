@@ -6,6 +6,7 @@ import { elementUtils } from "../elements/lib/elementhelper";
 import { isMissingComponent } from "../projects/components";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
 import {
+  readElementAuthRoles,
   readElementAuthVisibility,
   shouldRenderForAuthVisibility,
 } from "../lib/site-auth";
@@ -35,7 +36,8 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
     siteNav &&
     !shouldRenderForAuthVisibility(
       readElementAuthVisibility(sourceElement.settings),
-      Boolean(siteNav.user),
+      siteNav.user ?? null,
+      readElementAuthRoles(sourceElement.settings),
     )
   ) {
     return null;

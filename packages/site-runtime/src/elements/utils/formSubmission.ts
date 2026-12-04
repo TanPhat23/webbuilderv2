@@ -4,6 +4,7 @@ export interface SubmitFormParams {
   readonly collectionId: string;
   readonly payload: Readonly<Record<string, string>>;
   readonly fetchImpl?: typeof fetch;
+  readonly submitUrl?: string;
 }
 
 export type FormSubmitResult =
@@ -67,11 +68,13 @@ export async function submitFormToCollection(
   params: SubmitFormParams,
 ): Promise<FormSubmitResult> {
   const fetchFn = params.fetchImpl ?? globalThis.fetch;
-  const url = buildPublicCollectionSubmitUrl(
-    params.apiBaseUrl,
-    params.projectId,
-    params.collectionId,
-  );
+  const url =
+    params.submitUrl ??
+    buildPublicCollectionSubmitUrl(
+      params.apiBaseUrl,
+      params.projectId,
+      params.collectionId,
+    );
 
   let response: Response;
   try {

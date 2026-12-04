@@ -150,6 +150,10 @@ export const FormConfigurationAccordion = () => {
                   <SelectItem value="login">Sign In (Email &amp; Password)</SelectItem>
                   <SelectItem value="signup">Sign Up</SelectItem>
                   <SelectItem value="magic-link">Magic Link (Email)</SelectItem>
+                  <SelectItem value="forgot-password">Forgot Password (Email)</SelectItem>
+                  <SelectItem value="reset-password">Reset Password</SelectItem>
+                  <SelectItem value="update-profile">Update Profile</SelectItem>
+                  <SelectItem value="change-password">Change Password</SelectItem>
                   <SelectItem value="logout">Sign Out</SelectItem>
                 </SelectGroup>
               </SelectContent>
@@ -177,31 +181,62 @@ export const FormConfigurationAccordion = () => {
                   <code className="font-mono">email</code> + a Submit button.
                 </p>
               )}
+              {settings.authAction === "forgot-password" && (
+                <p>
+                  <code className="font-mono">email</code> + a Submit button.
+                </p>
+              )}
+              {settings.authAction === "reset-password" && (
+                <p>
+                  <code className="font-mono">password</code> and optional{" "}
+                  <code className="font-mono">confirmPassword</code> + a Submit button.
+                </p>
+              )}
+              {settings.authAction === "update-profile" && (
+                <p>
+                  Any of <code className="font-mono">name</code>,{" "}
+                  <code className="font-mono">avatarUrl</code>,{" "}
+                  <code className="font-mono">email</code> + a Submit button.
+                </p>
+              )}
+              {settings.authAction === "change-password" && (
+                <p>
+                  <code className="font-mono">currentPassword</code>,{" "}
+                  <code className="font-mono">newPassword</code>, optional{" "}
+                  <code className="font-mono">confirmPassword</code> + a Submit button.
+                </p>
+              )}
               {settings.authAction === "logout" && (
                 <p>Just a Submit button — clears the visitor&apos;s session cookie.</p>
               )}
             </div>
           )}
 
-          {settings.authAction &&
-            (settings.authAction === "signup" ||
-              settings.authAction === "magic-link") && (
-              <ConfigTextInput
-                label="Success Message"
-                hint="Shown inline after sending a magic link or confirmation email."
-                vertical
-                id="form-authSuccessMessage"
-                name="successMessage"
-                value={settings.successMessage || ""}
-                onValueChange={(value) => updateSetting("successMessage", value)}
-                placeholder={
-                  settings.authAction === "magic-link"
-                    ? "Check your email for a sign-in link."
-                    : "Check your email to confirm your account."
-                }
-                className="h-7 w-full px-2 text-[11px] rounded-md"
-              />
-            )}
+          {settings.authAction && settings.authAction !== "login" && settings.authAction !== "logout" && (
+            <ConfigTextInput
+              label="Success Message"
+              hint="Shown inline after completing this auth action."
+              vertical
+              id="form-authSuccessMessage"
+              name="successMessage"
+              value={settings.successMessage || ""}
+              onValueChange={(value) => updateSetting("successMessage", value)}
+              placeholder={
+                settings.authAction === "magic-link"
+                  ? "Check your email for a sign-in link."
+                  : settings.authAction === "forgot-password"
+                    ? "If an account exists for that email, a password reset link has been sent."
+                    : settings.authAction === "reset-password"
+                      ? "Your password has been updated."
+                      : settings.authAction === "update-profile"
+                        ? "Your profile has been updated."
+                        : settings.authAction === "change-password"
+                          ? "Your password has been changed."
+                          : "Check your email to confirm your account."
+              }
+              className="h-7 w-full px-2 text-[11px] rounded-md"
+            />
+          )}
 
           <SectionDivider />
 
