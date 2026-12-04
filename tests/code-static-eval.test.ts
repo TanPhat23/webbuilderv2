@@ -5,7 +5,7 @@ import * as t from "@babel/types";
 import {
   evaluateStaticExpression,
   type StaticValue,
-} from "../apps/editor/src/features/editor/lib/code/normalize/staticScope";
+} from "../apps/editor/src/features/editor/lib/code/normalize/staticEval";
 
 const CONSTS: ReadonlyMap<string, StaticValue> = new Map<string, StaticValue>([
   ["n", 3],

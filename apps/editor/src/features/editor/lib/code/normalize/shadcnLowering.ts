@@ -1,6 +1,7 @@
 import * as t from "@babel/types";
 import { attributeName, attributeValue, unparen } from "../astLiterals";
-import { collectPatternNames, evaluateStaticExpression, type StaticValue } from "./staticScope";
+import { evaluateStaticExpression, type StaticValue } from "./staticEval";
+import { collectPatternNames } from "./staticScope";
 
 interface ShadcnTagSpec {
   readonly htmlTag: string;

@@ -21,11 +21,11 @@ import {
 import { updateElementSettings } from "../elementBuilder";
 import type { LocatedPage } from "../extractPreamble";
 import { convertElement, type ParseContext } from "../parseElements";
+import { type StaticValue } from "./staticEval";
 import {
   analyzeModuleScope,
   collectPatternNames,
   type ModuleScope,
-  type StaticValue,
 } from "./staticScope";
 import { unrollStaticJsxRoot } from "./unrollStaticJsx";
 

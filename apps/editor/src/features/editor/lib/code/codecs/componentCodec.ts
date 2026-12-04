@@ -29,7 +29,7 @@ import { updateElementSettings } from "../elementBuilder";
 import {
   evaluateStaticExpression,
   type StaticValue,
-} from "../normalize/staticScope";
+} from "../normalize/staticEval";
 import { findUnboundIdentifier } from "../normalize/unboundIdentifiers";
 import {
   codePropNames,

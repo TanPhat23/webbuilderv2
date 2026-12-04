@@ -2,10 +2,13 @@ import * as t from "@babel/types";
 import { attributeName, CodeError, unparen } from "../astLiterals";
 import { lowerShadcnElement } from "./shadcnLowering";
 import {
-  collectPatternNames,
   evaluateStaticExpression,
-  type ModuleScope,
+  isStaticObject,
   type StaticValue,
+} from "./staticEval";
+import {
+  collectPatternNames,
+  type ModuleScope,
 } from "./staticScope";
 
 export const MAX_UNROLLED_ITEMS = 100;
@@ -34,12 +37,6 @@ function isAstNode(value: unknown): value is t.Node {
     "type" in value &&
     typeof value.type === "string"
   );
-}
-
-function isStaticObject(
-  value: StaticValue,
-): value is { readonly [key: string]: StaticValue } {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function staticValueToAst(
