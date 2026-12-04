@@ -108,6 +108,14 @@ export function collectPatternNames(pattern: t.Node, into: Set<string>): void {
   }
 }
 
+type StaticObject = { readonly [key: string]: StaticValue };
+
+const DYNAMIC: StaticEvalResult = { ok: false };
+
+function resolved(value: StaticValue): StaticEvalResult {
+  return { ok: true, value };
+}
+
 function unwrapStaticNode(node: t.Node): t.Node {
   let current = node;
   while (
@@ -120,6 +128,82 @@ function unwrapStaticNode(node: t.Node): t.Node {
     current = current.expression;
   }
   return current;
+}
+
+function evaluateIdentifier(
+  node: t.Identifier,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  if (consts.has(node.name)) return resolved(consts.get(node.name));
+  return node.name === "undefined" ? resolved(undefined) : DYNAMIC;
+}
+
+function evaluateTemplate(
+  node: t.TemplateLiteral,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  let out = "";
+  for (let i = 0; i < node.quasis.length; i++) {
+    out += node.quasis[i]?.value.cooked ?? "";
+    if (i < node.expressions.length) {
+      const expr = node.expressions[i];
+      if (!expr) return DYNAMIC;
+      const evaluated = evaluateStaticExpression(expr, consts);
+      if (!evaluated.ok) return DYNAMIC;
+      out += String(evaluated.value);
+    }
+  }
+  return resolved(out);
+}
+
+/** Unary `+` and `-` are only evaluated for primitives that convert predictably. */
+function isNumberLike(value: StaticValue): value is number | string | boolean | null {
+  return (
+    typeof value === "number" ||
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    value === null
+  );
+}
+
+function evaluateUnary(
+  node: t.UnaryExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  const inner = evaluateStaticExpression(node.argument, consts);
+  if (!inner.ok) return DYNAMIC;
+  if (node.operator === "!") return resolved(!inner.value);
+  if ((node.operator !== "+" && node.operator !== "-") || !isNumberLike(inner.value)) {
+    return DYNAMIC;
+  }
+  const num = Number(inner.value);
+  return resolved(node.operator === "-" ? -num : num);
+}
+
+/** Evaluates array elements or call arguments in order, splicing in spread arrays. */
+function evaluateItems(
+  items: ReadonlyArray<t.Node | null>,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticValue[] | null {
+  const out: StaticValue[] = [];
+  for (const item of items) {
+    if (!item) return null;
+    const spread = t.isSpreadElement(item);
+    const evaluated = evaluateStaticExpression(spread ? item.argument : item, consts);
+    if (!evaluated.ok) return null;
+    if (!spread) out.push(evaluated.value);
+    else if (isStaticArray(evaluated.value)) out.push(...evaluated.value);
+    else return null;
+  }
+  return out;
+}
+
+function evaluateArray(
+  node: t.ArrayExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  const items = evaluateItems(node.elements, consts);
+  return items ? resolved(items) : DYNAMIC;
 }
 
 function objectKeyName(
@@ -143,6 +227,112 @@ function objectKeyName(
   return null;
 }
 
+function evaluateObject(
+  node: t.ObjectExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  const out: Record<string, StaticValue> = {};
+  for (const prop of node.properties) {
+    if (t.isSpreadElement(prop)) {
+      const spread = evaluateStaticExpression(prop.argument, consts);
+      if (!spread.ok || !isStaticObject(spread.value)) return DYNAMIC;
+      Object.assign(out, spread.value);
+      continue;
+    }
+    if (!t.isObjectProperty(prop)) return DYNAMIC;
+    const key = objectKeyName(prop, consts);
+    if (key === null) return DYNAMIC;
+    const value = evaluateStaticExpression(prop.value, consts);
+    if (!value.ok) return DYNAMIC;
+    out[key] = value.value;
+  }
+  return resolved(out);
+}
+
+/** `+` adds two numbers, or concatenates when either side is a string and neither is a container. */
+function add(left: StaticValue, right: StaticValue): StaticEvalResult {
+  if (typeof left === "number" && typeof right === "number") return resolved(left + right);
+  const hasString = typeof left === "string" || typeof right === "string";
+  const hasContainer = [left, right].some((side) => isStaticArray(side) || isStaticObject(side));
+  return hasString && !hasContainer ? resolved(String(left) + String(right)) : DYNAMIC;
+}
+
+function evaluateBinary(
+  node: t.BinaryExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  if (t.isPrivateName(node.left)) return DYNAMIC;
+  const left = evaluateStaticExpression(node.left, consts);
+  const right = evaluateStaticExpression(node.right, consts);
+  if (!left.ok || !right.ok) return DYNAMIC;
+
+  switch (node.operator) {
+    case "===":
+      return resolved(left.value === right.value);
+    case "!==":
+      return resolved(left.value !== right.value);
+    case "+":
+      return add(left.value, right.value);
+    case "-":
+      return typeof left.value === "number" && typeof right.value === "number"
+        ? resolved(left.value - right.value)
+        : DYNAMIC;
+    default:
+      return DYNAMIC;
+  }
+}
+
+/** The right side is evaluated only when the operator would reach it. */
+function evaluateLogical(
+  node: t.LogicalExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  const left = evaluateStaticExpression(node.left, consts);
+  if (!left.ok) return DYNAMIC;
+  const needsRight = {
+    "&&": Boolean(left.value),
+    "||": !left.value,
+    "??": left.value === null || left.value === undefined,
+  }[node.operator];
+  return needsRight ? evaluateStaticExpression(node.right, consts) : left;
+}
+
+/** `object.name`: an array's `length`, or an object's own property. */
+function readNamedMember(target: StaticValue, name: string): StaticEvalResult {
+  if (isStaticArray(target) && name === "length") return resolved(target.length);
+  if (isStaticObject(target) && Object.hasOwn(target, name)) return resolved(target[name]);
+  return DYNAMIC;
+}
+
+/** `object[key]`: an array index in range, or an object's own property. */
+function readComputedMember(target: StaticValue, key: StaticValue): StaticEvalResult {
+  if (isStaticArray(target)) {
+    const inRange =
+      typeof key === "number" && Number.isInteger(key) && key >= 0 && key < target.length;
+    return inRange ? resolved(target[key]) : DYNAMIC;
+  }
+  if (!isStaticObject(target) || (typeof key !== "string" && typeof key !== "number")) {
+    return DYNAMIC;
+  }
+  const name = String(key);
+  return Object.hasOwn(target, name) ? resolved(target[name]) : DYNAMIC;
+}
+
+function evaluateMember(
+  node: t.MemberExpression,
+  consts: ReadonlyMap<string, StaticValue>,
+): StaticEvalResult {
+  const target = evaluateStaticExpression(node.object, consts);
+  if (!target.ok) return DYNAMIC;
+  if (!node.computed) {
+    return t.isIdentifier(node.property)
+      ? readNamedMember(target.value, node.property.name)
+      : DYNAMIC;
+  }
+  const key = evaluateStaticExpression(node.property, consts);
+  return key.ok ? readComputedMember(target.value, key.value) : DYNAMIC;
+}
+
 function appendClassTokens(value: StaticValue, out: string[]): void {
   if (typeof value === "string") {
     if (value) out.push(value);
@@ -163,7 +353,8 @@ function appendClassTokens(value: StaticValue, out: string[]): void {
   }
 }
 
-function evaluateCallExpression(
+/** The only calls evaluated are the class name helpers `cn` and `clsx`. */
+function evaluateClassNameCall(
   node: t.CallExpression,
   consts: ReadonlyMap<string, StaticValue>,
 ): StaticEvalResult {
@@ -171,21 +362,13 @@ function evaluateCallExpression(
     !t.isIdentifier(node.callee) ||
     (node.callee.name !== "cn" && node.callee.name !== "clsx")
   ) {
-    return { ok: false };
+    return DYNAMIC;
   }
+  const args = evaluateItems(node.arguments, consts);
+  if (!args) return DYNAMIC;
   const tokens: string[] = [];
-  for (const arg of node.arguments) {
-    if (t.isSpreadElement(arg)) {
-      const spreadVal = evaluateStaticExpression(arg.argument, consts);
-      if (!spreadVal.ok || !isStaticArray(spreadVal.value)) return { ok: false };
-      for (const item of spreadVal.value) appendClassTokens(item, tokens);
-      continue;
-    }
-    const evaluated = evaluateStaticExpression(arg, consts);
-    if (!evaluated.ok) return { ok: false };
-    appendClassTokens(evaluated.value, tokens);
-  }
-  return { ok: true, value: tokens.join(" ") };
+  for (const arg of args) appendClassTokens(arg, tokens);
+  return resolved(tokens.join(" "));
 }
 
 /**
@@ -196,187 +379,34 @@ export function evaluateStaticExpression(
   consts: ReadonlyMap<string, StaticValue>,
 ): StaticEvalResult {
   const node = unwrapStaticNode(rawNode);
-
-  if (
-    t.isStringLiteral(node) ||
-    t.isNumericLiteral(node) ||
-    t.isBooleanLiteral(node)
-  ) {
-    return { ok: true, value: node.value };
+  switch (node.type) {
+    case "StringLiteral":
+    case "NumericLiteral":
+    case "BooleanLiteral":
+      return resolved(node.value);
+    case "NullLiteral":
+      return resolved(null);
+    case "Identifier":
+      return evaluateIdentifier(node, consts);
+    case "TemplateLiteral":
+      return evaluateTemplate(node, consts);
+    case "UnaryExpression":
+      return evaluateUnary(node, consts);
+    case "ArrayExpression":
+      return evaluateArray(node, consts);
+    case "ObjectExpression":
+      return evaluateObject(node, consts);
+    case "BinaryExpression":
+      return evaluateBinary(node, consts);
+    case "LogicalExpression":
+      return evaluateLogical(node, consts);
+    case "MemberExpression":
+      return evaluateMember(node, consts);
+    case "CallExpression":
+      return evaluateClassNameCall(node, consts);
+    default:
+      return DYNAMIC;
   }
-  if (t.isNullLiteral(node)) {
-    return { ok: true, value: null };
-  }
-  if (t.isIdentifier(node)) {
-    if (consts.has(node.name)) {
-      return { ok: true, value: consts.get(node.name) };
-    }
-    if (node.name === "undefined") {
-      return { ok: true, value: undefined };
-    }
-    return { ok: false };
-  }
-  if (t.isTemplateLiteral(node)) {
-    let out = "";
-    for (let i = 0; i < node.quasis.length; i++) {
-      out += node.quasis[i]?.value.cooked ?? "";
-      if (i < node.expressions.length) {
-        const expr = node.expressions[i];
-        if (!expr) return { ok: false };
-        const evaluated = evaluateStaticExpression(expr, consts);
-        if (!evaluated.ok) return { ok: false };
-        out += String(evaluated.value);
-      }
-    }
-    return { ok: true, value: out };
-  }
-  if (t.isUnaryExpression(node)) {
-    const inner = evaluateStaticExpression(node.argument, consts);
-    if (!inner.ok) return { ok: false };
-    if (node.operator === "!") {
-      return { ok: true, value: !inner.value };
-    }
-    if (node.operator === "+" || node.operator === "-") {
-      const val = inner.value;
-      if (
-        typeof val !== "number" &&
-        typeof val !== "string" &&
-        typeof val !== "boolean" &&
-        val !== null
-      ) {
-        return { ok: false };
-      }
-      const num = Number(val);
-      return { ok: true, value: node.operator === "-" ? -num : num };
-    }
-    return { ok: false };
-  }
-  if (t.isArrayExpression(node)) {
-    const out: StaticValue[] = [];
-    for (const item of node.elements) {
-      if (!item) return { ok: false };
-      if (t.isSpreadElement(item)) {
-        const spreadVal = evaluateStaticExpression(item.argument, consts);
-        if (!spreadVal.ok || !isStaticArray(spreadVal.value)) return { ok: false };
-        out.push(...spreadVal.value);
-      } else {
-        const evaluated = evaluateStaticExpression(item, consts);
-        if (!evaluated.ok) return { ok: false };
-        out.push(evaluated.value);
-      }
-    }
-    return { ok: true, value: out };
-  }
-  if (t.isObjectExpression(node)) {
-    const out: Record<string, StaticValue> = {};
-    for (const prop of node.properties) {
-      if (t.isSpreadElement(prop)) {
-        const spreadVal = evaluateStaticExpression(prop.argument, consts);
-        if (!spreadVal.ok || !isStaticObject(spreadVal.value)) return { ok: false };
-        Object.assign(out, spreadVal.value);
-        continue;
-      }
-      if (!t.isObjectProperty(prop)) return { ok: false };
-      const key = objectKeyName(prop, consts);
-      if (key === null) return { ok: false };
-      const val = evaluateStaticExpression(prop.value, consts);
-      if (!val.ok) return { ok: false };
-      out[key] = val.value;
-    }
-    return { ok: true, value: out };
-  }
-  if (t.isBinaryExpression(node)) {
-    if (t.isPrivateName(node.left)) return { ok: false };
-    const left = evaluateStaticExpression(node.left, consts);
-    const right = evaluateStaticExpression(node.right, consts);
-    if (!left.ok || !right.ok) return { ok: false };
-
-    if (node.operator === "===") return { ok: true, value: left.value === right.value };
-    if (node.operator === "!==") return { ok: true, value: left.value !== right.value };
-    if (node.operator === "-") {
-      if (typeof left.value === "number" && typeof right.value === "number") {
-        return { ok: true, value: left.value - right.value };
-      }
-      return { ok: false };
-    }
-    if (node.operator === "+") {
-      if (typeof left.value === "number" && typeof right.value === "number") {
-        return { ok: true, value: left.value + right.value };
-      }
-      if (
-        (typeof left.value === "string" || typeof right.value === "string") &&
-        !isStaticObject(left.value) &&
-        !isStaticObject(right.value) &&
-        !isStaticArray(left.value) &&
-        !isStaticArray(right.value)
-      ) {
-        return { ok: true, value: String(left.value) + String(right.value) };
-      }
-      return { ok: false };
-    }
-    return { ok: false };
-  }
-  if (t.isLogicalExpression(node)) {
-    const left = evaluateStaticExpression(node.left, consts);
-    if (!left.ok) return { ok: false };
-    if (node.operator === "&&") {
-      return left.value
-        ? evaluateStaticExpression(node.right, consts)
-        : { ok: true, value: left.value };
-    }
-    if (node.operator === "||") {
-      return left.value
-        ? { ok: true, value: left.value }
-        : evaluateStaticExpression(node.right, consts);
-    }
-    if (node.operator === "??") {
-      return left.value !== null && left.value !== undefined
-        ? { ok: true, value: left.value }
-        : evaluateStaticExpression(node.right, consts);
-    }
-    return { ok: false };
-  }
-  if (t.isMemberExpression(node)) {
-    const obj = evaluateStaticExpression(node.object, consts);
-    if (!obj.ok) return { ok: false };
-    if (!node.computed) {
-      if (!t.isIdentifier(node.property)) return { ok: false };
-      const propName = node.property.name;
-      if (isStaticArray(obj.value) && propName === "length") {
-        return { ok: true, value: obj.value.length };
-      }
-      if (isStaticObject(obj.value) && Object.hasOwn(obj.value, propName)) {
-        return { ok: true, value: obj.value[propName] };
-      }
-      return { ok: false };
-    }
-    const prop = evaluateStaticExpression(node.property, consts);
-    if (!prop.ok) return { ok: false };
-    if (
-      isStaticArray(obj.value) &&
-      typeof prop.value === "number" &&
-      Number.isInteger(prop.value) &&
-      prop.value >= 0 &&
-      prop.value < obj.value.length
-    ) {
-      return { ok: true, value: obj.value[prop.value] };
-    }
-    if (
-      isStaticObject(obj.value) &&
-      (typeof prop.value === "string" || typeof prop.value === "number")
-    ) {
-      const key = String(prop.value);
-      if (Object.hasOwn(obj.value, key)) {
-        return { ok: true, value: obj.value[key] };
-      }
-    }
-    return { ok: false };
-  }
-  if (t.isCallExpression(node)) {
-    return evaluateCallExpression(node, consts);
-  }
-
-  return { ok: false };
 }
 
 function processDeclarationStatement(
