@@ -29,6 +29,7 @@
     "@tanstack/react-start": "1.169.5",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.26",
+    "@tanstack/redact": "0.3.1",
     "@webbuilder/site-runtime": "workspace:*",
     "ai": "^5.0.290",
     "class-variance-authority": "^0.7.1",
