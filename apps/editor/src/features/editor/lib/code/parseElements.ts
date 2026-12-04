@@ -43,9 +43,9 @@ import { instantiateElement, isPlainRecord, type LooseRecord } from "./elementBu
 import { generateStrategies } from "./generatestrategies";
 import {
   evaluateStaticExpression,
-  findUnboundIdentifier,
   type StaticValue,
 } from "./normalize/staticScope";
+import { findUnboundIdentifier } from "./normalize/unboundIdentifiers";
 
 const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> = new Set([
   "Heading",

@@ -3,9 +3,9 @@ import * as t from "@babel/types";
 import type { CodeTextSegment } from "./customCode";
 import {
   evaluateStaticExpression,
-  findUnboundIdentifier,
   type StaticValue,
 } from "./normalize/staticScope";
+import { findUnboundIdentifier } from "./normalize/unboundIdentifiers";
 
 export interface CodeDiagnostic {
   message: string;

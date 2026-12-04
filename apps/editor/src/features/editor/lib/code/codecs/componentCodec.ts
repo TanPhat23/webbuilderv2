@@ -28,9 +28,9 @@ import { HIDDEN_SETTINGS } from "../customCode";
 import { updateElementSettings } from "../elementBuilder";
 import {
   evaluateStaticExpression,
-  findUnboundIdentifier,
   type StaticValue,
 } from "../normalize/staticScope";
+import { findUnboundIdentifier } from "../normalize/unboundIdentifiers";
 import {
   codePropNames,
   decorateGeneratedElement,

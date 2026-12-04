@@ -28,9 +28,9 @@ import {
 import { collectShadcnBindings } from "./normalize/shadcnLowering";
 import {
   analyzeModuleScope,
-  findUnboundIdentifier,
   type ModuleScope,
 } from "./normalize/staticScope";
+import { findUnboundIdentifier } from "./normalize/unboundIdentifiers";
 import {
   collectReferencedIdentifiers,
   unrollStaticJsxRoot,

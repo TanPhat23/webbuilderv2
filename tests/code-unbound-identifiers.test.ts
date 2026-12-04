@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseExpression } from '@babel/parser';
-import { findUnboundIdentifier } from '../apps/editor/src/features/editor/lib/code/normalize/staticScope';
+import { findUnboundIdentifier } from '../apps/editor/src/features/editor/lib/code/normalize/unboundIdentifiers';
 
 /** The name of the first reference in `source` that nothing binds, or null. */
 function unbound(source: string, ...allowed: string[]): string | null {
