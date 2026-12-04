@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseExpression } from '@babel/parser';
+import { parseCode } from '../apps/editor/src/features/editor/lib/code/parseCode';
 import { findUnboundIdentifier } from '../apps/editor/src/features/editor/lib/code/normalize/unboundIdentifiers';
 
 /** The name of the first reference in `source` that nothing binds, or null. */
@@ -133,4 +134,43 @@ test('labels, JSX names and meta properties are not references', () => {
     ['() => import.meta.url', null],
     ['function () { return new.target }', null],
   ]);
+});
+
+test('switch cases share one block scope, and only the discriminant is outside it', () => {
+  expectAll([
+    ['() => { switch (1) { case 1: const y = 2; return y } }', null],
+    ['() => { switch (1) { case 1: const y = 2; break; case 2: return y } }', null],
+    ['() => { switch (1) { case 1: log(); break; default: function log() {} } }', null],
+    ['() => { switch (1) { case 1: new Row(); break; default: class Row {} } }', null],
+    ['() => { switch (kind) {} }', 'kind'],
+    ['() => { switch (y) { case 1: const y = 2 } }', 'y'],
+    ['() => { switch (1) { case wanted: break } }', 'wanted'],
+    ['() => { switch (1) { case 1: y; const y = 2 } }', 'y'],
+    ['() => { switch (1) { case 1: const y = 2 } return y }', 'y'],
+  ]);
+});
+
+test('class static blocks and private methods have scopes of their own', () => {
+  expectAll([
+    ['class { static { const s = 1; s } }', null],
+    ['class { static { run(); function run() {} } }', null],
+    ['class A { static { A.ready = init } }', 'init'],
+    ['class { static { const s = 1 } read() { return s } }', 's'],
+    ['class { #add(step) { return step } }', null],
+    ['class { static #add(a, b = a) { return b } }', null],
+    ['class { #add(step = fallback) { return step } }', 'fallback'],
+    ['class { #add(step) {} read() { return step } }', 'step'],
+  ]);
+});
+
+test('page code using those constructs is accepted by the code import', () => {
+  const handlers = [
+    '(e) => { switch (e.type) { case "click": const label = "go"; console.log(label) } }',
+    '() => { class Counter { static { const start = 1; console.log(start) } } return Counter }',
+    '() => { class Counter { #add(step) { return step } } return Counter }',
+  ];
+  for (const handler of handlers) {
+    const result = parseCode(`const Page = () => (<><section data-x={${handler}}><div>Hi</div></section></>);`, [], 'page_1');
+    assert.ok(result.ok, result.ok ? '' : result.diagnostic.message);
+  }
 });
