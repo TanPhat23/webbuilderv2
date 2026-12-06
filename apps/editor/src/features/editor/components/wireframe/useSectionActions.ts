@@ -18,12 +18,13 @@ export function useSectionActions(pageId: string) {
   const moveElement = useMoveElement();
   const setSelected = useSetSelectedElement();
 
-  const insertAt = (el: EditorElement | undefined, index: number) => {
-    if (!el) return;
+  const insertAt = (el: EditorElement | undefined, index: number): EditorElement | undefined => {
+    if (!el) return undefined;
     if (sections.length === 0) addElement(el);
     else if (index >= sections.length) insertRelative(el, sections[sections.length - 1].id, "after");
     else insertRelative(el, sections[Math.max(0, index)].id, "before");
     setSelected(el);
+    return el;
   };
 
   return {

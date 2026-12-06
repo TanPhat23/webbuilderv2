@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isApiError } from "@webbuilder/site-runtime/api-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,8 @@ export function FigmaImportButton() {
   );
 }
 
+const RECONNECT_CODES = new Set(["figma_not_connected", "figma_token_invalid"]);
+
 function FigmaImportDialog({ onClose }: { onClose: () => void }) {
   const { projectId, pageId } = useEditorContext();
   const actions = useSectionActions(pageId);
@@ -42,9 +45,29 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The import awaits up to ~75 s; read the page, sections and selection as they are
+  // when it finishes, not as they were at submit.
+  const live = useRef({ pageId, actions, selectedId: selected?.id });
   useEffect(() => {
-    figmaService.status().then(setStatus, (e) => setError(figmaErrorMessage(e)));
+    live.current = { pageId, actions, selectedId: selected?.id };
+  });
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
+
+  const loadStatus = () => figmaService.status().then(setStatus, (e) => setError(figmaErrorMessage(e)));
+  useEffect(() => {
+    void loadStatus();
+  }, []);
+
+  const retryStatus = () => {
+    setError(null);
+    void loadStatus();
+  };
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -52,15 +75,18 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
     try {
       await work();
     } catch (e) {
+      if (!mounted.current) return;
+      if (!isApiError(e)) console.error("[figma import]", e);
       setError(figmaErrorMessage(e));
+      if (isApiError(e) && RECONNECT_CODES.has(e.message)) setStatus({ connected: false });
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
   const connect = () =>
     run(async () => {
-      setStatus(await figmaService.connect(token));
+      setStatus(await figmaService.connect(token.trim()));
       setToken("");
     });
 
@@ -77,11 +103,29 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     if (!projectId) return;
+    const submittedPageId = pageId;
     return run(async () => {
       const res = await figmaService.importNode(projectId, parsed.target);
+      if (!mounted.current) return;
       const { template, warnings, fonts } = figmaToTemplate(res.document, res.assets);
-      actions.insertTemplateAt(template, insertIndexAfter(actions.sections, selected?.id));
-      const loaded = new Set(await projectService.getFonts());
+      // A font lookup failure must not fail the import; just skip the font warning.
+      let loaded = new Set<string>();
+      try {
+        loaded = new Set(await projectService.getFonts());
+      } catch (e) {
+        console.error("[figma import] couldn't load project fonts", e);
+      }
+      if (!mounted.current) return;
+      const now = live.current;
+      if (now.pageId !== submittedPageId) {
+        setError("The page changed while importing. Please try again.");
+        return;
+      }
+      const inserted = now.actions.insertTemplateAt(template, insertIndexAfter(now.actions.sections, now.selectedId));
+      if (!inserted) {
+        setError("Couldn't add the imported section to the page.");
+        return;
+      }
       const summary = importSummary(warnings, res.warnings ?? [], fonts.filter((f) => !loaded.has(f)));
       if (summary) toast.warning("Imported from Figma", { description: summary });
       else toast.success("Imported from Figma");
@@ -129,6 +173,9 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
         )}
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {status === null && error && (
+          <Button type="button" variant="outline" size="sm" onClick={retryStatus}>Retry</Button>
+        )}
       </DialogContent>
     </Dialog>
   );
