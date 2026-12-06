@@ -73,15 +73,29 @@ export function richContent(node: FigmaNode): { html: string; flattenedRuns: num
   return { html, flattenedRuns };
 }
 
-const genericFamily = (family: string) =>
-  /mono|code|courier/i.test(family) ? "monospace" : /serif/i.test(family) && !/sans/i.test(family) ? "serif" : "sans-serif";
+/**
+ * Quoted family name for a CSS font-family value, with no generic fallback: the
+ * renderer maps any value containing "sans", "serif" or "monospace" to a generic
+ * class and drops the name. Characters that could end the CSS string or the
+ * declaration are removed; returns null when nothing printable remains.
+ */
+const cssFontFamily = (family: string): string | null => {
+  const safe = Array.from(family)
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 0x20 && code !== 0x7f && !'"\\;{}'.includes(ch);
+    })
+    .join("");
+  return safe ? `"${safe}"` : null;
+};
 const ALIGN = { LEFT: undefined, CENTER: "center", RIGHT: "right", JUSTIFIED: "justify" } as const;
 const CASE = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" } as const;
 
 export function typographyStyles(node: FigmaNode): CSSProperties {
   const s = node.style ?? {};
   const out: CSSProperties = { margin: "0px" };
-  if (s.fontFamily) out.fontFamily = `"${s.fontFamily.replace(/["\\]/g, "")}", ${genericFamily(s.fontFamily)}`;
+  const family = s.fontFamily ? cssFontFamily(s.fontFamily) : null;
+  if (family) out.fontFamily = family;
   if (s.fontSize) out.fontSize = px(s.fontSize);
   if (s.fontWeight) out.fontWeight = String(s.fontWeight);
   if (s.italic) out.fontStyle = "italic";

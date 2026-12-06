@@ -35,12 +35,18 @@ test("richContent counts runs whose style can't be expressed", () => {
   assert.equal(r.flattenedRuns, 1);
 });
 
-// Review Focus 1: no characters lost around surrogate pairs.
-test("richContent keeps emoji intact next to styled runs", () => {
-  const chars = "Hi 👋 there";
-  const r = richContent(text({ characters: chars, characterStyleOverrides: overridesFor(chars, 6, chars.length), styleOverrideTable: { 1: { fontWeight: 700 } } }));
-  assert.equal(r.html.replace(/<\/?strong>/g, ""), chars);
-  assert.ok(r.html.includes("👋"));
+// "👋" is two UTF-16 units (index 1 and 2 of "a👋b"); each override boundary below falls inside it.
+const emojiRich = (overrides: number[]) =>
+  richContent(text({ characters: "a👋b", characterStyleOverrides: overrides, styleOverrideTable: { 1: { fontWeight: 700 } } }));
+
+test("richContent keeps a surrogate pair whole when the override starts on its high unit", () => {
+  assert.equal(emojiRich([0, 1, 0, 0]).html, "a<strong>👋</strong>b");
+});
+
+test("richContent keeps a surrogate pair whole when the override starts on its low unit", () => {
+  const r = emojiRich([0, 0, 1, 1]);
+  assert.equal(r.html, "a👋<strong>b</strong>");
+  assert.equal(r.html.replace(/<\/?strong>/g, ""), "a👋b");
 });
 
 test("typographyStyles maps font, size, line height, case and color", () => {
@@ -50,11 +56,21 @@ test("typographyStyles maps font, size, line height, case and color", () => {
       fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0, a: 1 } }],
     })),
     {
-      margin: "0px", fontFamily: '"JetBrains Mono", monospace', fontSize: "14px", fontWeight: "500", lineHeight: "20px",
+      margin: "0px", fontFamily: '"JetBrains Mono"', fontSize: "14px", fontWeight: "500", lineHeight: "20px",
       letterSpacing: "0.5px", textAlign: "center", textTransform: "uppercase", textDecoration: "underline", color: "#000000",
     },
   );
   assert.equal(typographyStyles(text({ style: { lineHeightUnit: "FONT_SIZE_%", lineHeightPercentFontSize: 150 } })).lineHeight, "1.5");
+});
+
+test("typographyStyles keeps font names that contain generic family words", () => {
+  assert.equal(typographyStyles(text({ style: { fontFamily: "Source Sans Pro" } })).fontFamily, '"Source Sans Pro"');
+  assert.equal(typographyStyles(text({ style: { fontFamily: "IBM Plex Serif" } })).fontFamily, '"IBM Plex Serif"');
+});
+
+test("typographyStyles strips characters that could break out of the CSS value", () => {
+  assert.equal(typographyStyles(text({ style: { fontFamily: "Evil\n; } body{x:y}" } })).fontFamily, '"Evil  bodyx:y"');
+  assert.equal(typographyStyles(text({ style: { fontFamily: ';{}"\\' } })).fontFamily, undefined);
 });
 
 test("mapText builds a Heading with level and reports fonts", () => {
