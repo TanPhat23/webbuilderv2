@@ -10,15 +10,15 @@ const child = (extra: Partial<FigmaNode>): FigmaNode => ({ id: "c", name: "c", t
 test("containerStyles maps auto-layout to flex", () => {
   assert.deepEqual(
     containerStyles(frame({ layoutMode: "VERTICAL", paddingTop: 16, paddingRight: 16, paddingBottom: 16, paddingLeft: 16, itemSpacing: 8, counterAxisAlignItems: "CENTER" })),
-    { display: "flex", flexDirection: "column", padding: "16px", alignItems: "center", gap: "8px" },
+    { position: "relative", display: "flex", flexDirection: "column", padding: "16px", alignItems: "center", gap: "8px" },
   );
   assert.deepEqual(
     containerStyles(frame({ layoutMode: "HORIZONTAL", primaryAxisAlignItems: "SPACE_BETWEEN", itemSpacing: 8, paddingTop: 4, paddingBottom: 4, paddingLeft: 8, paddingRight: 8 })),
-    { display: "flex", flexDirection: "row", padding: "4px 8px", justifyContent: "space-between", alignItems: "flex-start" },
+    { position: "relative", display: "flex", flexDirection: "row", padding: "4px 8px", justifyContent: "space-between", alignItems: "flex-start" },
   );
   assert.deepEqual(
     containerStyles(frame({ layoutMode: "HORIZONTAL", layoutWrap: "WRAP", itemSpacing: 8, counterAxisSpacing: 12 })),
-    { display: "flex", flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", rowGap: "12px", columnGap: "8px" },
+    { position: "relative", display: "flex", flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", rowGap: "12px", columnGap: "8px" },
   );
   assert.deepEqual(containerStyles(frame({ layoutMode: "NONE" })), { position: "relative" });
 });
@@ -26,7 +26,7 @@ test("containerStyles maps auto-layout to flex", () => {
 test("childStyles sizes flow children by FIXED / FILL / HUG", () => {
   const row = frame({ layoutMode: "HORIZONTAL" });
   assert.deepEqual(childStyles(child({ layoutSizingHorizontal: "FILL", layoutSizingVertical: "FIXED" }), row), {
-    flex: "1 1 0", minWidth: "0px", height: "40px",
+    flex: "1 1 0%", minWidth: "0px", height: "40px",
   });
   assert.deepEqual(childStyles(child({ layoutSizingHorizontal: "HUG", layoutSizingVertical: "FILL" }), row), {
     flexShrink: "0", alignSelf: "stretch",
@@ -48,6 +48,9 @@ test("childStyles positions children of non-auto-layout frames by constraints", 
   assert.deepEqual(childStyles(child({ constraints: { horizontal: "SCALE", vertical: "TOP" } }), p), {
     position: "absolute", left: "5%", width: "50%", top: "20px", height: "40px",
   });
+  assert.deepEqual(childStyles(child({ constraints: { horizontal: "SCALE", vertical: "SCALE" } }), frame({ layoutMode: "NONE", absoluteBoundingBox: box(0, 0, 0, 0) })), {
+    position: "absolute", left: "10px", width: "100px", top: "20px", height: "40px",
+  });
   assert.deepEqual(childStyles(child({ absoluteBoundingBox: box(50, 30, 100, 40), constraints: { horizontal: "CENTER", vertical: "CENTER" } }), p), {
     position: "absolute", left: "calc(50% + 0px)", width: "100px", top: "calc(50% + 0px)", height: "40px", transform: "translate(-50%, -50%)",
   });
@@ -56,6 +59,10 @@ test("childStyles positions children of non-auto-layout frames by constraints", 
 test("absolute-positioned children of auto-layout frames are placed absolutely", () => {
   const styles = childStyles(child({ layoutPositioning: "ABSOLUTE" }), frame({ layoutMode: "VERTICAL" }));
   assert.equal(styles.position, "absolute");
+});
+
+test("auto-layout containers are the containing block for absolute children", () => {
+  assert.equal(containerStyles(frame({ layoutMode: "VERTICAL" })).position, "relative");
 });
 
 test("rootStyles centers the section at the frame's width", () => {

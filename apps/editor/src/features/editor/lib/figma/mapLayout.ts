@@ -15,7 +15,8 @@ function padding([t, r, b, l]: number[]): string {
 
 export function containerStyles(node: FigmaNode): CSSProperties {
   if (!isAutoLayout(node)) return { position: "relative" };
-  const out: CSSProperties = { display: "flex", flexDirection: node.layoutMode === "HORIZONTAL" ? "row" : "column" };
+  // position: relative is the containing block for ABSOLUTE children.
+  const out: CSSProperties = { position: "relative", display: "flex", flexDirection: node.layoutMode === "HORIZONTAL" ? "row" : "column" };
   const pad = [node.paddingTop, node.paddingRight, node.paddingBottom, node.paddingLeft].map((v) => v ?? 0);
   if (pad.some((v) => v !== 0)) out.padding = padding(pad);
   const justify = node.primaryAxisAlignItems ?? "MIN";
@@ -53,7 +54,8 @@ function flowChildStyles(child: FigmaNode, parent: FigmaNode): CSSProperties {
     } else if (mode === "FILL") {
       if (isMain) {
         delete out.flexShrink;
-        out.flex = "1 1 0";
+        // 0% rather than 0: a bare 0 basis collapses inside a HUG (indefinite) parent.
+        out.flex = "1 1 0%";
         out[axis === "width" ? "minWidth" : "minHeight"] = "0px";
       } else {
         out.alignSelf = "stretch";
@@ -86,6 +88,8 @@ function placeAxis(
     case "CENTER":
       return { styles: { [keys.start]: `calc(50% + ${px(start + size / 2 - parentSize / 2)})`, [keys.size]: px(size) }, centered: true };
     case "SCALE":
+      // A zero-size parent has no proportions to scale against; keep the START placement.
+      if (parentSize === 0) return { styles: { [keys.start]: px(start), [keys.size]: px(size) }, centered: false };
       return { styles: { [keys.start]: pct(start / parentSize), [keys.size]: pct(size / parentSize) }, centered: false };
     default:
       return { styles: { [keys.start]: px(start), [keys.size]: px(size) }, centered: false };
