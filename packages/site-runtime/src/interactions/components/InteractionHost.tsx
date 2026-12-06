@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorElement } from "../../types/global.type";
 import type { Step } from "../schema";
@@ -91,12 +91,18 @@ export function InteractionHost({
     vars,
   });
 
+  const [portalMounted, setPortalMounted] = useState(false);
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
+
   return (
     <>
       <div ref={ref} style={{ display: "contents" }}>
         {children}
       </div>
-      {showLog && enabled && typeof document !== "undefined"
+      {portalMounted && showLog && enabled
         ? createPortal(<RunLogPanel />, document.body)
         : null}
     </>

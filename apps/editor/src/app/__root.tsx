@@ -8,7 +8,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import RootProviders from "@/providers/rootprovider";
 import { Toaster } from "@/components/ui/sonner";
-import appCss from "./globals.css?url";
+import "./globals.css";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -18,7 +18,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "WebBuilder" },
       { name: "description", content: "WebBuilder - Visual website builder" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootLayout,
   notFoundComponent: () => {
