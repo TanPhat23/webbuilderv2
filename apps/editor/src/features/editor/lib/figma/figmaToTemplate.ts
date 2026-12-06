@@ -1,0 +1,122 @@
+import type { CSSProperties } from "react";
+import type { ContainerElementTemplate, ElementTemplate } from "@webbuilder/site-runtime/types/global.type";
+import type { FigmaNode } from "./figmaTypes";
+import { isVectorLike, isVisible } from "./isVectorLike";
+import { childStyles, containerStyles, rootStyles } from "./mapLayout";
+import { assetUrl, cssColor, effectStyles, opacityStyles, paintStyles, px, type Assets, type PaintWarnings } from "./mapPaint";
+import { mapText } from "./mapText";
+
+export interface FigmaImportWarnings extends PaintWarnings {
+  skippedNodes: number;
+  flattenedTextRuns: number;
+  rotatedNodes: number;
+}
+
+export interface FigmaConversion {
+  template: ContainerElementTemplate;
+  warnings: FigmaImportWarnings;
+  fonts: string[];
+}
+
+interface Ctx { assets: Assets; warnings: FigmaImportWarnings; fonts: Set<string> }
+
+const FRAME_TYPES = new Set(["FRAME", "COMPONENT", "INSTANCE", "COMPONENT_SET", "SECTION", "GROUP"]);
+const SHAPE_TYPES = new Set(["RECTANGLE", "ELLIPSE"]);
+const OBJECT_FIT = { FILL: "cover", FIT: "contain", CROP: "cover", TILE: "cover" } as const;
+const BASE: CSSProperties = { boxSizing: "border-box" };
+const PLACEHOLDER: CSSProperties = { backgroundColor: "#e5e7eb" };
+
+export function figmaToTemplate(root: FigmaNode, assets: Assets): FigmaConversion {
+  const ctx: Ctx = {
+    assets,
+    warnings: { skippedNodes: 0, approximatedGradients: 0, missingAssets: 0, flattenedTextRuns: 0, rotatedNodes: 0 },
+    fonts: new Set(),
+  };
+  const template: ContainerElementTemplate = {
+    type: "Section",
+    name: root.name,
+    styles: { default: { ...BASE, ...rootStyles(root), ...paintStyles(root, assets, ctx.warnings) } },
+    elements: convertChildren(root, ctx),
+  };
+  return { template, warnings: ctx.warnings, fonts: [...ctx.fonts].sort() };
+}
+
+function convertChildren(parent: FigmaNode, ctx: Ctx): ElementTemplate[] {
+  return (parent.children ?? [])
+    .filter(isVisible)
+    .map((child) => convertNode(child, parent, ctx))
+    .filter((t): t is ElementTemplate => t !== null);
+}
+
+/** An asset the renderer can use: present and an absolute http(s) URL. */
+function usableAsset(ctx: Ctx, key: string): string | null {
+  const src = ctx.assets[key];
+  return src && assetUrl(src) !== null ? src : null;
+}
+
+function placeholder(node: FigmaNode, place: CSSProperties, ctx: Ctx): ElementTemplate {
+  ctx.warnings.missingAssets++;
+  return { type: "Frame", name: node.name, styles: { default: { ...place, ...PLACEHOLDER } }, elements: [] };
+}
+
+function convertNode(node: FigmaNode, parent: FigmaNode, ctx: Ctx): ElementTemplate | null {
+  if (node.rotation) ctx.warnings.rotatedNodes++;
+  const place: CSSProperties = { ...BASE, ...childStyles(node, parent) };
+
+  if (isVectorLike(node)) {
+    const src = usableAsset(ctx, `vector:${node.id}`);
+    if (!src) return placeholder(node, place, ctx);
+    return { type: "Image", name: node.name, src, settings: { objectFit: "contain" }, styles: { default: place } } as ElementTemplate;
+  }
+
+  if (node.type === "TEXT") {
+    const text = mapText(node);
+    text.fonts.forEach((f) => ctx.fonts.add(f));
+    ctx.warnings.flattenedTextRuns += text.flattenedRuns;
+    if (node.textAutoResize !== "NONE" && node.textAutoResize !== "TRUNCATE") delete place.height;
+    text.template.styles = { default: { ...place, ...opacityStyles(node), ...text.template.styles?.default } };
+    return text.template;
+  }
+
+  if (node.type === "RECTANGLE") {
+    const fill = node.fills?.find((f) => isVisible(f) && f.type === "IMAGE");
+    if (fill) {
+      const src = fill.imageRef ? usableAsset(ctx, `image:${fill.imageRef}`) : null;
+      if (!src) return placeholder(node, place, ctx);
+      return {
+        type: "Image",
+        name: node.name,
+        src,
+        settings: { objectFit: OBJECT_FIT[fill.scaleMode ?? "FILL"] },
+        styles: { default: { ...place, ...paintStyles(node, ctx.assets, ctx.warnings, { background: false }) } },
+      } as ElementTemplate;
+    }
+  }
+
+  if (node.type === "LINE") return separator(node, place);
+
+  if (FRAME_TYPES.has(node.type) || SHAPE_TYPES.has(node.type)) {
+    const isFrame = FRAME_TYPES.has(node.type);
+    // Placement last: a frame's own `position: relative` must not override its absolute placement.
+    return {
+      type: "Frame",
+      name: node.name,
+      styles: { default: { ...(isFrame ? containerStyles(node) : {}), ...paintStyles(node, ctx.assets, ctx.warnings), ...place } },
+      elements: isFrame ? convertChildren(node, ctx) : [],
+    };
+  }
+
+  ctx.warnings.skippedNodes++;
+  return null;
+}
+
+function separator(node: FigmaNode, place: CSSProperties): ElementTemplate {
+  const stroke = (node.strokes ?? []).filter(isVisible).find((p) => p.type === "SOLID" && p.color);
+  const line = stroke?.color ? `${px(node.strokeWeight ?? 1)} solid ${cssColor(stroke.color, stroke.opacity ?? 1)}` : "1px solid currentColor";
+  const box = node.absoluteBoundingBox;
+  const vertical = box ? box.height > box.width : false;
+  const styles: CSSProperties = vertical
+    ? { ...place, width: "0px", border: "none", borderLeft: line }
+    : { ...place, height: "0px", border: "none", borderTop: line };
+  return { type: "Separator", name: node.name, styles: { default: { ...styles, ...effectStyles(node) } } };
+}
