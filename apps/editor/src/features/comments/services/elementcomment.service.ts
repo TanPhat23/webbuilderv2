@@ -1,109 +1,146 @@
 import { URLBuilder } from "@/utils/urlbuilder";
-import { ElementComment, ElementCommentResponse, CreateElementCommentRequest, UpdateElementCommentRequest } from "@/features/comments/interfaces/elementcomment.interface";
 import apiClient from "@/services/apiclient";
 import { API_ENDPOINTS } from "@/utils/shared/constants/endpoints";
+import type {
+  CommentMessage,
+  CommentThread,
+  CommentThreadFilter,
+  CommentThreadListResponse,
+  CreateCommentMessageRequest,
+  CreateCommentThreadRequest,
+  UpdateCommentMessageRequest,
+  UpdateCommentThreadRequest,
+} from "@/features/comments/interfaces/elementcomment.interface";
 
-interface IElementCommentService {
-  // Element comment operations
-  createElementComment: (
-    data: CreateElementCommentRequest,
-  ) => Promise<ElementComment>;
-  getElementCommentById: (commentId: string) => Promise<ElementComment>;
-  listElementComments: (elementId: string) => Promise<ElementCommentResponse>;
-  listProjectComments: (projectId: string) => Promise<ElementCommentResponse>;
-  listCommentsByAuthorId: (authorId: string) => Promise<ElementCommentResponse>;
-  updateElementComment: (
-    commentId: string,
-    data: UpdateElementCommentRequest,
-  ) => Promise<ElementComment>;
-  deleteElementComment: (commentId: string) => Promise<boolean>;
-  toggleResolvedStatus: (commentId: string) => Promise<ElementComment>;
+export interface DeleteMessageResult {
+  readonly deleted: boolean;
+  readonly messageId: string;
+  readonly threadDeleted: boolean;
 }
 
-export const elementCommentService: IElementCommentService = {
-  // Create a new element comment
-  createElementComment: async (
-    data: CreateElementCommentRequest,
-  ): Promise<ElementComment> => {
-    return apiClient.post<ElementComment>(
-      new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.CREATE)
-        .build(),
-      data,
-    );
-  },
+export interface DeleteThreadResult {
+  readonly deleted: boolean;
+  readonly threadId: string;
+}
 
-  // Get element comment by ID
-  getElementCommentById: async (commentId: string): Promise<ElementComment> => {
-    return apiClient.get<ElementComment>(
-      new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.GET_BY_ID(commentId))
-        .build(),
-    );
-  },
-
-  // Get all comments for a specific element
-  listElementComments: async (
-    elementId: string,
-  ): Promise<ElementCommentResponse> => {
-    return apiClient.get<ElementCommentResponse>(
-      new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.GET_BY_ELEMENT(elementId))
-        .build(),
-    );
-  },
-
-  // Get all comments for a project
-  listProjectComments: async (
+export interface CommentService {
+  readonly listProjectThreads: (
     projectId: string,
-  ): Promise<ElementCommentResponse> => {
-    return apiClient.get<ElementCommentResponse>(
-      new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.GET_BY_PROJECT(projectId))
-        .build(),
+    filter?: CommentThreadFilter,
+  ) => Promise<CommentThreadListResponse>;
+  readonly createThread: (
+    projectId: string,
+    data: CreateCommentThreadRequest,
+  ) => Promise<CommentThread>;
+  readonly getThread: (threadId: string) => Promise<CommentThread>;
+  readonly updateThread: (
+    threadId: string,
+    data: UpdateCommentThreadRequest,
+  ) => Promise<CommentThread>;
+  readonly deleteThread: (threadId: string) => Promise<boolean>;
+  readonly addMessage: (
+    threadId: string,
+    data: CreateCommentMessageRequest,
+  ) => Promise<CommentMessage>;
+  readonly updateMessage: (
+    messageId: string,
+    data: UpdateCommentMessageRequest,
+  ) => Promise<CommentMessage>;
+  readonly deleteMessage: (messageId: string) => Promise<boolean>;
+}
+
+export const elementCommentService: CommentService = {
+  listProjectThreads: async (
+    projectId: string,
+    filter?: CommentThreadFilter,
+  ): Promise<CommentThreadListResponse> => {
+    const builder = new URLBuilder("api").setPath(
+      API_ENDPOINTS.COMMENTS.LIST_BY_PROJECT(projectId),
     );
+    if (filter?.pageId) builder.addQueryParam("pageId", filter.pageId);
+    if (filter?.elementId) builder.addQueryParam("elementId", filter.elementId);
+    if (filter?.resolved !== undefined) {
+      builder.addQueryParam("resolved", String(filter.resolved));
+    }
+    if (filter?.sort) builder.addQueryParam("sort", filter.sort);
+    if (filter?.limit !== undefined) {
+      builder.addQueryParam("limit", String(filter.limit));
+    }
+    if (filter?.offset !== undefined) {
+      builder.addQueryParam("offset", String(filter.offset));
+    }
+    return apiClient.get<CommentThreadListResponse>(builder.build());
   },
 
-  // Get all comments by a specific author
-  listCommentsByAuthorId: async (
-    authorId: string,
-  ): Promise<ElementCommentResponse> => {
-    return apiClient.get<ElementCommentResponse>(
+  createThread: async (
+    projectId: string,
+    data: CreateCommentThreadRequest,
+  ): Promise<CommentThread> => {
+    return apiClient.post<CommentThread>(
       new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.GET_BY_AUTHOR(authorId))
-        .build(),
-    );
-  },
-
-  // Update an element comment
-  updateElementComment: async (
-    commentId: string,
-    data: UpdateElementCommentRequest,
-  ): Promise<ElementComment> => {
-    return apiClient.patch<ElementComment>(
-      new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.UPDATE(commentId))
+        .setPath(API_ENDPOINTS.COMMENTS.CREATE_THREAD(projectId))
         .build(),
       data,
     );
   },
 
-  // Delete an element comment
-  deleteElementComment: async (commentId: string): Promise<boolean> => {
+  getThread: async (threadId: string): Promise<CommentThread> => {
+    return apiClient.get<CommentThread>(
+      new URLBuilder("api")
+        .setPath(API_ENDPOINTS.COMMENTS.GET_THREAD(threadId))
+        .build(),
+    );
+  },
+
+  updateThread: async (
+    threadId: string,
+    data: UpdateCommentThreadRequest,
+  ): Promise<CommentThread> => {
+    return apiClient.patch<CommentThread>(
+      new URLBuilder("api")
+        .setPath(API_ENDPOINTS.COMMENTS.UPDATE_THREAD(threadId))
+        .build(),
+      data,
+    );
+  },
+
+  deleteThread: async (threadId: string): Promise<boolean> => {
     return apiClient.delete(
       new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.DELETE(commentId))
+        .setPath(API_ENDPOINTS.COMMENTS.DELETE_THREAD(threadId))
         .build(),
     );
   },
 
-  // Toggle resolved status of an element comment
-  toggleResolvedStatus: async (commentId: string): Promise<ElementComment> => {
-    return apiClient.patch<ElementComment>(
+  addMessage: async (
+    threadId: string,
+    data: CreateCommentMessageRequest,
+  ): Promise<CommentMessage> => {
+    return apiClient.post<CommentMessage>(
       new URLBuilder("api")
-        .setPath(API_ENDPOINTS.ELEMENT_COMMENTS.TOGGLE_RESOLVED(commentId))
+        .setPath(API_ENDPOINTS.COMMENTS.ADD_MESSAGE(threadId))
         .build(),
-      {},
+      data,
+    );
+  },
+
+  updateMessage: async (
+    messageId: string,
+    data: UpdateCommentMessageRequest,
+  ): Promise<CommentMessage> => {
+    return apiClient.patch<CommentMessage>(
+      new URLBuilder("api")
+        .setPath(API_ENDPOINTS.COMMENTS.UPDATE_MESSAGE(messageId))
+        .build(),
+      data,
+    );
+  },
+
+  deleteMessage: async (messageId: string): Promise<boolean> => {
+    return apiClient.delete(
+      new URLBuilder("api")
+        .setPath(API_ENDPOINTS.COMMENTS.DELETE_MESSAGE(messageId))
+        .build(),
     );
   },
 };

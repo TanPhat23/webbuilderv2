@@ -20,6 +20,7 @@ import { sendElementOperation } from "@/features/collaboration/lib/realtime/send
 import { ElementStore, useElementStore } from "@/features/editor/store/element-store";
 import { useMouseStore } from "@/features/editor/store/mouse-store";
 import { useLogicStore } from "@/features/interactions/logic-store";
+import { dispatchCommentBroadcast } from "@/features/comments/utils/commentEventBus";
 import { createOfflineDraftRecovery } from "./collabDrafts";
 
 const INITIAL_STATE: WSCollabState = {
@@ -121,6 +122,9 @@ export function useCollabRoom({
         useLogicStore
           .getState()
           .receiveChange(payload.scope, payload.pageId, payload.logic, payload.revision),
+      onCommentEvent: (payload) => {
+        dispatchCommentBroadcast(projectId, payload);
+      },
     });
 
     providerRef.current = provider;

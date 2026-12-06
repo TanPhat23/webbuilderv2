@@ -154,19 +154,20 @@ export const API_ENDPOINTS = {
     RETURN: "/api/vnpay/return",
     IPN: "/api/vnpay/ipn",
   },
-  ELEMENT_COMMENTS: {
-    CREATE: "/api/v1/element-comments",
-    GET_BY_ID: (id: string) => `/api/v1/element-comments/${id}`,
-    GET_BY_ELEMENT: (elementId: string) =>
-      `/api/v1/elements/${elementId}/comments`,
-    UPDATE: (id: string) => `/api/v1/element-comments/${id}`,
-    DELETE: (id: string) => `/api/v1/element-comments/${id}`,
-    TOGGLE_RESOLVED: (id: string) =>
-      `/api/v1/element-comments/${id}/toggle-resolved`,
-    GET_BY_AUTHOR: (authorId: string) =>
-      `/api/v1/element-comments/author/${authorId}`,
-    GET_BY_PROJECT: (projectId: string) =>
+  COMMENTS: {
+    LIST_BY_PROJECT: (projectId: string) =>
       `/api/v1/projects/${projectId}/comments`,
+    CREATE_THREAD: (projectId: string) =>
+      `/api/v1/projects/${projectId}/comments`,
+    GET_THREAD: (threadId: string) => `/api/v1/comment-threads/${threadId}`,
+    UPDATE_THREAD: (threadId: string) => `/api/v1/comment-threads/${threadId}`,
+    DELETE_THREAD: (threadId: string) => `/api/v1/comment-threads/${threadId}`,
+    ADD_MESSAGE: (threadId: string) =>
+      `/api/v1/comment-threads/${threadId}/messages`,
+    UPDATE_MESSAGE: (messageId: string) =>
+      `/api/v1/comment-messages/${messageId}`,
+    DELETE_MESSAGE: (messageId: string) =>
+      `/api/v1/comment-messages/${messageId}`,
   },
 };
 

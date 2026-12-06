@@ -244,6 +244,7 @@ export interface RealtimeProviderOptions {
   onLogicSync?: (payload: LogicSyncPayload) => void;
   /** `own` is true when this is the acknowledgement of a change this client sent. */
   onLogicChanged?: (payload: LogicChangedPayload, own: boolean) => void;
+  onCommentEvent?: (payload: unknown) => void;
 }
 
 export type RoomState = "connecting" | "connected" | "disconnected" | "error";

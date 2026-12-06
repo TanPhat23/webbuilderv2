@@ -14,7 +14,7 @@ import type {
   CollaborationContextValue,
   WSCollaborationConfig,
 } from '../apps/editor/src/features/collaboration/interfaces/websocket';
-import type { ElementComment } from '../apps/editor/src/features/comments/interfaces/elementcomment.interface';
+import type { CommentThread } from '../apps/editor/src/features/comments/interfaces/elementcomment.interface';
 
 redirectModules({
   '@clerk/tanstack-react-start': './test-clerk-stub.ts',
@@ -25,7 +25,8 @@ redirectModules({
 
 const { authState, userState } = await import('./support/test-clerk-stub');
 const { routerState } = await import('./support/editor-router-stub');
-const { useElementComments, useProjectComments, elementCommentKeys } = await import('../apps/editor/src/features/comments/hooks/useElementComments');
+const { useProjectComments, commentThreadKeys } = await import('../apps/editor/src/features/comments/hooks/useProjectComments');
+const { dispatchCommentBroadcast } = await import('../apps/editor/src/features/comments/utils/commentEventBus');
 const { useCollabRoom } = await import('../apps/editor/src/providers/collaboration/useCollabRoom');
 const { useComponentActions } = await import('../apps/editor/src/features/editor/hooks/useComponentActions');
 const { useInteractionEvents } = await import('@webbuilder/site-runtime/interactions/hooks/useInteractionEvents');
@@ -119,7 +120,7 @@ afterEach(async () => {
 
 after(cleanup);
 
-test('useElementComments and useProjectComments manage comments, counts, and mutations', async () => {
+test('useProjectComments manages threads, replies, RBAC permissions, and live WS patches', async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: Infinity } },
   });
@@ -132,73 +133,127 @@ test('useElementComments and useProjectComments manage comments, counts, and mut
     if (url.pathname === '/api/gettoken') return Response.json({ tokenJWT: 'tok-1' });
     const method = init?.method ?? 'GET';
     calls.push({ method, path: url.pathname });
-    if (url.pathname.endsWith('/toggle-resolved') || method === 'PUT' || method === 'PATCH') {
-      return Response.json({ id: 'c1', elementId: 'el-1', authorId: 'user-1', content: 'Updated', resolved: true });
+    if (method === 'POST' && url.pathname === '/api/v1/projects/proj-1/comments') {
+      return Response.json({
+        id: 't-new',
+        projectId: 'proj-1',
+        pageId: 'page-1',
+        authorId: 'user-1',
+        anchorType: 'page',
+        x: 12,
+        y: 24,
+        orphaned: false,
+        resolved: false,
+        replyCount: 0,
+        lastActivityAt: '2026-12-06T12:00:00Z',
+        createdAt: '2026-12-06T12:00:00Z',
+        updatedAt: '2026-12-06T12:00:00Z',
+        messages: [{ id: 'm-new', threadId: 't-new', authorId: 'user-1', content: 'Hello', createdAt: '2026-12-06T12:00:00Z', updatedAt: '2026-12-06T12:00:00Z' }],
+      });
     }
-    if (method === 'POST') {
-      return Response.json({ id: 'c-new', elementId: 'el-1', authorId: 'user-1', content: 'Hello', resolved: false });
+    if (method === 'POST' && url.pathname.endsWith('/messages')) {
+      return Response.json({ id: 'm-reply', threadId: 't1', authorId: 'user-1', content: 'Reply', createdAt: '2026-12-06T12:01:00Z', updatedAt: '2026-12-06T12:01:00Z' });
     }
-    if (method === 'DELETE') return Response.json({ ok: true });
-    return Response.json({ data: [] });
+    if (method === 'PATCH' && url.pathname === '/api/v1/comment-threads/t1') {
+      return Response.json({
+        id: 't1',
+        projectId: 'proj-1',
+        pageId: 'page-1',
+        authorId: 'user-1',
+        anchorType: 'page',
+        x: 10,
+        y: 20,
+        orphaned: false,
+        resolved: true,
+        replyCount: 0,
+        lastActivityAt: '2026-12-06T12:02:00Z',
+        createdAt: '2026-12-06T10:00:00Z',
+        updatedAt: '2026-12-06T12:02:00Z',
+      });
+    }
+    if (method === 'DELETE') return Response.json({ deleted: true, threadId: 't2', threadDeleted: true });
+    return Response.json({ data: [], total: 0 });
   }) as typeof fetch;
 
   try {
     client.setQueryData(projectKeys.detail('proj-1'), { id: 'proj-1', name: 'Site' });
-    const seedComments: ElementComment[] = [
+    const seedThreads: CommentThread[] = [
       {
-        id: 'c1',
-        elementId: 'el-1',
-        authorId: 'user-1',
+        id: 't1',
         projectId: 'proj-1',
-        content: 'First',
+        pageId: 'page-1',
+        authorId: 'user-1',
+        anchorType: 'page',
+        x: 10,
+        y: 20,
+        orphaned: false,
         resolved: false,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-01-01',
+        replyCount: 0,
+        lastActivityAt: '2026-12-06T10:00:00Z',
+        createdAt: '2026-12-06T10:00:00Z',
+        updatedAt: '2026-12-06T10:00:00Z',
+        messages: [{ id: 'm1', threadId: 't1', authorId: 'user-1', content: 'First', createdAt: '2026-12-06T10:00:00Z', updatedAt: '2026-12-06T10:00:00Z' }],
       },
       {
-        id: 'c2',
-        elementId: 'el-1',
-        authorId: 'user-2',
+        id: 't2',
         projectId: 'proj-1',
-        content: 'Second',
+        pageId: 'page-1',
+        authorId: 'user-2',
+        anchorType: 'element',
+        elementId: 'el-1',
+        x: 0,
+        y: 0,
+        offsetX: 0.5,
+        offsetY: 0.5,
+        orphaned: false,
         resolved: true,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-01-01',
+        replyCount: 0,
+        lastActivityAt: '2026-12-06T09:00:00Z',
+        createdAt: '2026-12-06T09:00:00Z',
+        updatedAt: '2026-12-06T09:00:00Z',
+        messages: [{ id: 'm2', threadId: 't2', authorId: 'user-2', content: 'Second', createdAt: '2026-12-06T09:00:00Z', updatedAt: '2026-12-06T09:00:00Z' }],
       },
     ];
-    client.setQueryData(elementCommentKeys.list('el-1'), { data: seedComments });
-    client.setQueryData(elementCommentKeys.projectList('proj-1'), { data: seedComments });
+    client.setQueryData(commentThreadKeys.projectList('proj-1'), { data: seedThreads, total: 2 });
 
-    const elApiRef: { current: ReturnType<typeof useElementComments> | undefined } = { current: undefined };
     const projApiRef: { current: ReturnType<typeof useProjectComments> | undefined } = { current: undefined };
 
     function Probe() {
-      elApiRef.current = useElementComments({ elementId: 'el-1', autoLoad: false });
       projApiRef.current = useProjectComments('proj-1');
       return null;
     }
 
-    await render(h(QueryClientProvider, { client }, h(Probe)));
-    assert.equal(elApiRef.current?.comments.length, 2);
-    assert.equal(elApiRef.current?.unresolvedCount, 1);
-    assert.equal(elApiRef.current?.canEditComment(seedComments[0]), true);
-    assert.equal(elApiRef.current?.canDeleteComment(seedComments[1]), false);
-    assert.equal(projApiRef.current?.totalComments, 2);
-    assert.deepEqual(projApiRef.current?.elementIds, ['el-1']);
+    await render(h(QueryClientProvider, { client }, h(EditorContext.Provider, { value: editorValue() }, h(Probe))));
+    assert.equal(projApiRef.current?.threads.length, 2);
+    assert.equal(projApiRef.current?.openCount, 1);
+    assert.equal(projApiRef.current?.canEditMessage(seedThreads[0].messages![0]), true);
+    assert.equal(projApiRef.current?.canDeleteMessage(seedThreads[1].messages![0]), false);
 
     await act(async () => {
-      const created = await elApiRef.current?.createComment('Hello');
-      assert.equal(created?.id, 'c-new');
-      const updated = await elApiRef.current?.updateComment('c1', 'Updated');
-      assert.equal(updated?.id, 'c1');
-      const toggled = await elApiRef.current?.toggleResolved('c1');
-      assert.equal(toggled?.id, 'c1');
-      const deleted = await elApiRef.current?.deleteComment('c2');
+      const created = await projApiRef.current?.createThread({
+        pageId: 'page-1',
+        anchorType: 'page',
+        x: 12,
+        y: 24,
+        content: 'Hello',
+      });
+      assert.equal(created?.id, 't-new');
+      const reply = await projApiRef.current?.addMessage('t1', 'Reply');
+      assert.equal(reply?.id, 'm-reply');
+      const resolved = await projApiRef.current?.updateThread('t1', { resolved: true });
+      assert.equal(resolved?.resolved, true);
+      const deleted = await projApiRef.current?.deleteThread('t2');
       assert.equal(deleted, true);
-      const invalid = await elApiRef.current?.createComment('   ');
-      assert.equal(invalid, null);
+      dispatchCommentBroadcast('proj-1', {
+        type: 'comment:thread:created',
+        projectId: 'proj-1',
+        pageId: 'page-2',
+        threadId: 't-ws',
+        thread: { ...seedThreads[0], id: 't-ws', pageId: 'page-2' },
+      });
     });
 
+    assert.equal(projApiRef.current?.threads.some((t) => t.id === 't-ws'), true);
     assert.equal(calls.some((c) => c.method === 'POST'), true);
     assert.equal(calls.some((c) => c.method === 'DELETE'), true);
   } finally {

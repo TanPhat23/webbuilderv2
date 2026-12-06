@@ -47,6 +47,7 @@ export class RealtimeProvider implements RealtimeProviderClient {
 
   private readonly onError?: (error: ErrorMessage) => void;
   private readonly onPresence?: (data: PresenceBroadcastPayload) => void;
+  private readonly onCommentEvent?: RealtimeProviderOptions["onCommentEvent"];
 
   private readonly statusListeners = new Set<StatusListener>();
   private readonly syncedListeners = new Set<SyncedListener>();
@@ -67,6 +68,7 @@ export class RealtimeProvider implements RealtimeProviderClient {
     this.userName = options.userName ?? options.userId;
     this.onError = options.onError;
     this.onPresence = options.onPresence;
+    this.onCommentEvent = options.onCommentEvent;
 
     this.connection = new RealtimeSocketConnection({
       url: options.url,
@@ -174,6 +176,10 @@ export class RealtimeProvider implements RealtimeProviderClient {
         this.onError?.({ type: "error", message, code: "PROCESS_ERROR" });
       },
       onEnvelope: (envelope) => {
+        if (envelope.type.startsWith("comment:")) {
+          this.onCommentEvent?.(envelope.payload);
+          return;
+        }
         if (this.logicClient.routeEnvelope(envelope)) return;
         this.messageHandler.routeEnvelope(envelope);
       },

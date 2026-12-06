@@ -72,7 +72,7 @@ test("image upload schemas validate MIME types, byte limits, base64 URIs, and dr
   );
 });
 
-test("useElementCommentStore manages visibility, active element, filter, and sort order", async () => {
+test("useCommentUiStore manages comment mode, pin visibility, sidebar, filters, and drafts", async () => {
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const backing = new Map<string, string>();
   Object.defineProperty(globalThis, "localStorage", {
@@ -86,30 +86,41 @@ test("useElementCommentStore manages visibility, active element, filter, and sor
   });
 
   try {
-    const { useElementCommentStore } = await import(
+    const { useCommentUiStore } = await import(
       "../apps/editor/src/features/editor/store/element-comment-store"
     );
-    const s = useElementCommentStore.getState();
-    assert.equal(s.isCommentsVisible, true);
-    s.toggleCommentsVisibility();
-    assert.equal(useElementCommentStore.getState().isCommentsVisible, false);
-    s.setCommentsVisible(true);
-    assert.equal(useElementCommentStore.getState().isCommentsVisible, true);
+    const s = useCommentUiStore.getState();
+    assert.equal(s.showPinsOnCanvas, true);
+    assert.equal(s.isCommentMode, false);
+    s.toggleCommentMode();
+    assert.equal(useCommentUiStore.getState().isCommentMode, true);
+    s.setCommentMode(false);
+    assert.equal(useCommentUiStore.getState().isCommentMode, false);
 
-    s.toggleCommentButtons();
-    assert.equal(useElementCommentStore.getState().showCommentButtons, false);
-    s.setCommentButtonsVisible(true);
-    assert.equal(useElementCommentStore.getState().showCommentButtons, true);
+    s.togglePinsOnCanvas();
+    assert.equal(useCommentUiStore.getState().showPinsOnCanvas, false);
+    s.setPinsOnCanvas(true);
 
-    s.setActiveCommentElement("el-1");
-    assert.equal(useElementCommentStore.getState().activeCommentElementId, "el-1");
-    s.clearActiveElement();
-    assert.equal(useElementCommentStore.getState().activeCommentElementId, undefined);
+    s.setDraftPin({
+      pageId: "pg-1",
+      anchorType: "page",
+      x: 40,
+      y: 80,
+      anchorWidth: 1440,
+    });
+    assert.equal(useCommentUiStore.getState().draftPin?.x, 40);
+    s.setActiveThreadId("t-1");
+    assert.equal(useCommentUiStore.getState().activeThreadId, "t-1");
+    assert.equal(useCommentUiStore.getState().draftPin, null);
 
-    s.setViewMode("unresolved");
-    s.setSortOrder("oldest");
-    assert.equal(useElementCommentStore.getState().viewMode, "unresolved");
-    assert.equal(useElementCommentStore.getState().sortOrder, "oldest");
+    s.setScopeFilter("project");
+    s.setStatusFilter("resolved");
+    s.setSortBy("newest");
+    assert.equal(useCommentUiStore.getState().scopeFilter, "project");
+    assert.equal(useCommentUiStore.getState().statusFilter, "resolved");
+    assert.equal(useCommentUiStore.getState().sortBy, "newest");
+    s.clearSelection();
+    assert.equal(useCommentUiStore.getState().activeThreadId, null);
   } finally {
     if (originalStorage) {
       Object.defineProperty(globalThis, "localStorage", originalStorage);

@@ -8,11 +8,11 @@ import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import {
   useHoveredElementId,
   useSelectedElement,
-  useElementCommentStore,
 } from "@/features/editor";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { useAltKey } from "@/features/editor/hooks/useAltKey";
-import { ElementCommentButton } from "@/features/editor/components/comments/ElementCommentButton";
+import { CanvasCommentPins } from "@/features/editor/components/comments/CanvasCommentPins";
+import { CommentThreadPopover } from "@/features/editor/components/comments/CommentThreadPopover";
 import { useCanvasViewportStore } from "@/features/editor/store/canvas-viewport-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { ElementLabel } from "../resizehandler/ElementLabel";
@@ -61,10 +61,6 @@ export function computeClipInset(stageRect: RectLike, frameRect: RectLike): Clip
     right: stageRect.left + stageRect.width - (frameRect.left + frameRect.width),
     bottom: stageRect.top + stageRect.height - (frameRect.top + frameRect.height),
   };
-}
-
-function isSmallBox(rect: ElementRect): boolean {
-  return rect.width < 96 || rect.height < 48;
 }
 
 function boxStyle(rect: ElementRect): React.CSSProperties {
@@ -149,7 +145,6 @@ function SelectionChrome({
   const { session, startResize, startSpacing } = controller;
   const linked = !!componentSetting(element);
   const [manualSpacingMode, setManualSpacingMode] = useState(false);
-  const showCommentButtons = useElementCommentStore((s) => s.showCommentButtons);
   const isEditing = useSelectionStore((s) => s.editingElementId === element.id);
   const altKeyPressed = useAltKey(iframeRef);
   const showAllSpacing = !linked && (manualSpacingMode || altKeyPressed);
@@ -164,22 +159,6 @@ function SelectionChrome({
           showSpacingInfo={showAllSpacing}
           onToggleSpacing={() => setManualSpacingMode((prev) => !prev)}
         />
-      )}
-      {showCommentButtons && session.kind === "idle" && (
-        <div
-          className="pointer-events-auto"
-          style={
-            isSmallBox(rect)
-              ? {
-                  position: "absolute",
-                  left: rect.width + 36,
-                  top: rect.height / 2 - 3,
-                }
-              : undefined
-          }
-        >
-          <ElementCommentButton element={element} />
-        </div>
       )}
       {showHandles && (
         <>
@@ -380,6 +359,7 @@ export function CanvasHud({
 }: CanvasHudProps): React.ReactElement | null {
   const { renderAgentCanvasOverlay } = useEditorContext();
   const layout = useFrameLayout();
+  const frameWidth = useCanvasViewportStore((s) => s.frameWidthPx);
   const stageWidth = useCanvasViewportStore((s) => s.stageWidthPx);
   const stageHeight = useCanvasViewportStore((s) => s.stageHeightPx);
   const selectedElement = useSelectedElement();
@@ -466,6 +446,14 @@ export function CanvasHud({
             drop={activeDrop}
           />
         )}
+        <CanvasCommentPins
+          siteRoot={siteRoot}
+          stageEl={stageEl}
+          iframeEl={iframeEl}
+          zoom={layout.zoom}
+          frameWidth={frameWidth}
+          instances={instances}
+        />
       </OutlineClippedLayer>
       <FloatingChromeLayer>
         {selectionVisible && selectedElement && selected.rect && (
@@ -488,6 +476,16 @@ export function CanvasHud({
           siteRoot={siteRoot}
           stageEl={stageEl}
           iframeEl={iframeEl}
+        />
+        <CommentThreadPopover
+          siteRoot={siteRoot}
+          stageEl={stageEl}
+          iframeEl={iframeEl}
+          zoom={layout.zoom}
+          frameWidth={frameWidth}
+          stageWidth={stageWidth}
+          stageHeight={stageHeight}
+          instances={instances}
         />
         {renderAgentCanvasOverlay?.(siteRoot, projectRect)}
       </FloatingChromeLayer>

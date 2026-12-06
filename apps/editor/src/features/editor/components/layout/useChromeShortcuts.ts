@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
+import { useCommentUiStore } from "@/features/editor/store/element-comment-store";
 import { isTypingTarget } from "./isTypingTarget";
 
 /**
- * ⌘/Ctrl+\ toggles the left panel, ⌘/Ctrl+. the inspector, `?` shows the
- * shortcuts dialog. Ignored while typing.
+ * ⌘/Ctrl+\ toggles the left panel, ⌘/Ctrl+. the inspector, C toggles comment pin placement,
+ * Escape clears active comment pin/mode, `?` shows the shortcuts dialog. Ignored while typing.
  */
 export function useChromeShortcuts({
   onShowShortcuts,
@@ -22,6 +23,15 @@ export function useChromeShortcuts({
       } else if (mod && e.key === ".") {
         e.preventDefault();
         useEditorChromeStore.getState().toggleInspector();
+      } else if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        useCommentUiStore.getState().toggleCommentMode();
+      } else if (!mod && e.key === "Escape") {
+        const commentUi = useCommentUiStore.getState();
+        if (commentUi.draftPin || commentUi.activeThreadId || commentUi.isCommentMode) {
+          commentUi.clearSelection();
+          commentUi.setCommentMode(false);
+        }
       } else if (!mod && e.key === "?" && showRef.current) {
         e.preventDefault();
         showRef.current();

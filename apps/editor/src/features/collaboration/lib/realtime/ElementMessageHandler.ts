@@ -79,6 +79,9 @@ export class ElementMessageHandler {
   dispose(): void { this.session.dispose(); }
 
   routeEnvelope(envelope: WSEnvelope<unknown>): void {
+    if (envelope.type.startsWith("comment:")) {
+      return;
+    }
     if (envelope.type === "error") {
       const payload = envelope.payload as ErrorPayload & { clientOpId?: string };
       const id = envelope.clientOpId ?? payload.clientOpId ?? envelope.requestId;

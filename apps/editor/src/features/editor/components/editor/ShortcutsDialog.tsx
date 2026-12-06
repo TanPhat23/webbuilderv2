@@ -16,6 +16,7 @@ const SHORTCUTS: { label: string; keys: string[] }[] = [
   { label: "Delete element", keys: ["Delete"] },
   { label: "Deselect", keys: ["Esc"] },
   { label: "Switch page", keys: ["⌘", "K"] },
+  { label: "Comment pin mode", keys: ["C"] },
   { label: "Toggle left panel", keys: ["⌘", "\\"] },
   { label: "Toggle inspector", keys: ["⌘", "."] },
   { label: "Show shortcuts", keys: ["?"] },

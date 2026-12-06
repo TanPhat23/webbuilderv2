@@ -1,227 +1,328 @@
-
-import React, { useState, useEffect } from "react";
-import { useUser } from '@clerk/tanstack-react-start';
-import { Eye, MousePointer } from "lucide-react";
-import { motion } from "framer-motion";
-
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, type ReactElement } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  Check,
+  Eye,
+  EyeOff,
+  MapPin,
+  MessageSquare,
+  RotateCcw,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useProjectComments } from "@/features/comments/hooks/useProjectComments";
+import type {
+  CommentScopeFilter,
+  CommentSortOrder,
+  CommentStatusFilter,
+  CommentThread,
+} from "@/features/comments/interfaces/elementcomment.interface";
+import {
+  filterCommentThreads,
+  sortCommentThreads,
+} from "@/features/comments/utils/cache";
+import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { useCommentUiStore } from "@/features/editor/store/element-comment-store";
+import { useProjectPages } from "@/features/projects/hooks/useProjects";
+import { cn } from "@webbuilder/site-runtime/lib/utils";
+import {
+  formatAuthorInitials,
+  formatAuthorName,
+  formatRelativeTime,
+} from "./commentPinStage";
 
-import { useElementCommentStore } from "@/features/editor";
-import { useSelectedElementWithSetter } from "@/features/editor";
-import { useElementComments, useProjectComments } from "@/features/comments/hooks/useElementComments";
-import { useCurrentProject } from "@/features/projects/hooks/useProjects";
-import { useElementCommentControls } from "@/features/comments";
-
-import { CommentsPanelHeader } from "./components/CommentsPanelHeader";
-import { CommentsListView } from "./components/CommentsListView";
-import { CommentInput } from "./components/CommentInput";
-import { COMMENTS_SCROLL_HEIGHT, COMMENTS_PANEL } from "@/features/comments";
+function parseSortOrder(value: string): CommentSortOrder {
+  switch (value) {
+    case "newest":
+    case "oldest":
+      return value;
+    default:
+      return "activity";
+  }
+}
 
 /**
- * ElementCommentsPanel - Main component for displaying and managing comments
- * in the editor. Supports both single-element and project-wide comment views.
+ * Docked comments sidebar displayed inside EditorLayout when `sidebarOpen` is true.
+ * Never alters active canvas selection on background updates; navigates/scrolls only on click.
  */
-export function ElementCommentsPanel() {
-  const { user } = useUser();
-  const { data: project } = useCurrentProject();
-  const { selectedElement, setSelectedElement } =
-    useSelectedElementWithSetter();
-  const {
-    activeCommentElementId,
-    isCommentsVisible,
-    toggleCommentsVisibility,
-    setActiveCommentElement,
-  } = useElementCommentStore();
+export function ElementCommentsPanel(): ReactElement | null {
+  const navigate = useNavigate();
+  const { projectId, pageId } = useEditorContext();
+  const activeProjectId = projectId ?? "";
+  const activePageId = pageId ?? "";
 
-  const [newCommentText, setNewCommentText] = useState("");
+  const sidebarOpen = useCommentUiStore((s) => s.sidebarOpen);
+  const showPinsOnCanvas = useCommentUiStore((s) => s.showPinsOnCanvas);
+  const activeThreadId = useCommentUiStore((s) => s.activeThreadId);
+  const scopeFilter = useCommentUiStore((s) => s.scopeFilter);
+  const statusFilter = useCommentUiStore((s) => s.statusFilter);
+  const sortBy = useCommentUiStore((s) => s.sortBy);
 
-  // Determine if we're showing single element or all comments
-  const elementId = selectedElement?.id || activeCommentElementId;
-  const showAllComments = !elementId;
+  const setSidebarOpen = useCommentUiStore((s) => s.setSidebarOpen);
+  const togglePinsOnCanvas = useCommentUiStore((s) => s.togglePinsOnCanvas);
+  const setActiveThreadId = useCommentUiStore((s) => s.setActiveThreadId);
+  const setPendingFocusThreadId = useCommentUiStore(
+    (s) => s.setPendingFocusThreadId,
+  );
+  const setScopeFilter = useCommentUiStore((s) => s.setScopeFilter);
+  const setStatusFilter = useCommentUiStore((s) => s.setStatusFilter);
+  const setSortBy = useCommentUiStore((s) => s.setSortBy);
 
-  // Clear active comment element when selected element changes
-  useEffect(() => {
-    if (
-      selectedElement &&
-      activeCommentElementId &&
-      activeCommentElementId !== selectedElement.id
-    ) {
-      setActiveCommentElement(undefined);
+  const { threads, openCount, isLoading, updateThread, canResolveThread } =
+    useProjectComments(activeProjectId);
+  const { data: pages = [] } = useProjectPages(activeProjectId);
+
+  const pageNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of pages) {
+      map.set(p.Id, p.Name?.trim() || (p.Slug ? `/${p.Slug}` : "Home"));
     }
-  }, [selectedElement?.id, activeCommentElementId, setActiveCommentElement]);
+    return map;
+  }, [pages]);
 
-  // Single element comments
-  const {
-    comments: singleElementComments,
-    unresolvedCount: singleUnresolvedCount,
-    isLoading: singleLoading,
-    createComment,
-    updateComment,
-    deleteComment,
-    toggleResolved,
-  } = useElementComments({
-    elementId: elementId || undefined,
-    autoLoad: isCommentsVisible && !showAllComments,
-  });
-
-  // All project comments
-  const {
-    commentsByElement,
-    elementIds,
-    totalComments,
-    unresolvedCount: projectUnresolvedCount,
-    isLoading: projectLoading,
-  } = useProjectComments(
-    isCommentsVisible && showAllComments ? project?.id : undefined,
+  const visibleThreads = useMemo(
+    () =>
+      sortCommentThreads(
+        filterCommentThreads(threads, {
+          scope: scopeFilter,
+          pageId: activePageId,
+          status: statusFilter,
+        }),
+        sortBy,
+      ),
+    [threads, scopeFilter, activePageId, statusFilter, sortBy],
   );
 
-  const isLoading = showAllComments ? projectLoading : singleLoading;
-  const unresolvedCount = showAllComments
-    ? projectUnresolvedCount
-    : singleUnresolvedCount;
+  if (!sidebarOpen) return null;
 
-  // Use comment manager hook for state and operations
-  const {
-    editingCommentId,
-    editingText,
-    viewMode,
-    sortOrder,
-    isEditing,
-    processedComments,
-    setViewMode,
-    setSortOrder,
-    setEditingText,
-    startEditing,
-    cancelEditing,
-    updateComment: handleCommentUpdate,
-    deleteComment: handleCommentDelete,
-    toggleCommentResolved: handleToggleCommentResolved,
-  } = useElementCommentControls({
-    comments: showAllComments ? [] : singleElementComments,
-    isLoading,
-    onUpdate: updateComment,
-    onDelete: deleteComment,
-    onToggleResolved: toggleResolved,
-  });
-
-  const handleCreateComment = async () => {
-    if (!newCommentText.trim()) return;
-
-    const result = await createComment(newCommentText);
-    if (result) {
-      setNewCommentText("");
+  const handleJumpToThread = (thread: CommentThread): void => {
+    setPendingFocusThreadId(thread.id);
+    if (thread.pageId !== activePageId && activeProjectId) {
+      void navigate({ to: `/editor/${activeProjectId}?page=${thread.pageId}` });
+    } else {
+      setActiveThreadId(thread.id);
     }
   };
 
-  const handleElementSelect = (id: string) => {
-    setActiveCommentElement(id);
-  };
-
-  const handleClearSelection = () => {
-    setActiveCommentElement(undefined);
-    setSelectedElement(undefined);
-  };
-
-  // Hidden state - show floating button
-  if (!isCommentsVisible) {
-    return (
-      <motion.div
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className={COMMENTS_PANEL.POSITION}
-      >
-        <Button
-          size="icon"
-          variant="outline"
-          onClick={toggleCommentsVisibility}
-          className="h-12 w-12 rounded-full shadow-xl hover:shadow-2xl transition-all bg-card border-border"
-          title="Show comments"
-        >
-          <Eye className="h-5 w-5" />
-        </Button>
-      </motion.div>
-    );
-  }
-
-  // Visible panel
   return (
-    <motion.div
-      initial={{ x: 400, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 400, opacity: 0 }}
-      transition={{ type: "spring", damping: 25, stiffness: 200 }}
+    <aside
+      aria-label="Comments sidebar"
+      className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-card text-card-foreground"
     >
-      <Card
-        className={`${COMMENTS_PANEL.POSITION} ${COMMENTS_PANEL.WIDTH} shadow-2xl border-border`}
-      >
-        <CommentsPanelHeader
-          title={showAllComments ? "All Comments" : "Comments"}
-          description={
-            showAllComments
-              ? `${totalComments} comments across project`
-              : "Collaborate on elements"
-          }
-          showAllComments={showAllComments}
-          totalComments={totalComments}
-          unresolvedCount={unresolvedCount}
-          viewMode={viewMode}
-          sortOrder={sortOrder}
-          onViewModeChange={setViewMode}
-          onSortOrderChange={setSortOrder}
-          onClose={toggleCommentsVisibility}
-          onClearSelection={handleClearSelection}
-        />
+      <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
+        <div className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 text-primary" />
+          <span className="text-sm font-semibold">Comments</span>
+          {openCount > 0 && (
+            <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
+              {openCount}
+            </Badge>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            title={showPinsOnCanvas ? "Hide canvas pins" : "Show canvas pins"}
+            aria-label={
+              showPinsOnCanvas ? "Hide canvas pins" : "Show canvas pins"
+            }
+            onClick={togglePinsOnCanvas}
+          >
+            {showPinsOnCanvas ? (
+              <Eye className="h-3.5 w-3.5" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            aria-label="Close comments sidebar"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
 
-        <CardContent className="space-y-4 p-4 pt-0">
-          {/* Comments list */}
-          <ScrollArea className={`${COMMENTS_SCROLL_HEIGHT} pr-3`}>
-            <CommentsListView
-              comments={showAllComments ? [] : processedComments}
-              isLoading={isLoading}
-              viewMode={viewMode}
-              isEditing={isEditing}
-              editingCommentId={editingCommentId}
-              editingText={editingText}
-              isAllComments={showAllComments}
-              commentsByElement={commentsByElement}
-              elementIds={elementIds}
-              onStartEdit={startEditing}
-              onCancelEdit={cancelEditing}
-              onUpdate={handleCommentUpdate}
-              onDelete={handleCommentDelete}
-              onToggleResolved={handleToggleCommentResolved}
-              onEditTextChange={setEditingText}
-              onElementSelect={handleElementSelect}
-              userId={user?.id}
-            />
-          </ScrollArea>
+      <div className="space-y-2 border-b border-border px-3 py-2">
+        <div className="grid grid-cols-2 gap-1 rounded-md bg-muted/60 p-0.5">
+          {(["page", "project"] as readonly CommentScopeFilter[]).map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              onClick={() => setScopeFilter(scope)}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-medium transition-colors",
+                scopeFilter === scope
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {scope === "page" ? "This page" : "All pages"}
+            </button>
+          ))}
+        </div>
 
-          {/* New comment input or select element message */}
-          {!showAllComments ? (
-            <CommentInput
-              value={newCommentText}
-              onChange={setNewCommentText}
-              onSubmit={handleCreateComment}
-              isLoading={isLoading}
-              placeholder="Share your thoughts..."
-            />
-          ) : (
-            <div className="text-center py-8 border-t border-border">
-              <div className="h-12 w-12 rounded-full bg-accent flex items-center justify-center mx-auto mb-3">
-                <MousePointer />
-              </div>
-              <p className="text-sm font-medium text-foreground mb-1">
-                Select an element
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            {(["open", "resolved", "all"] as readonly CommentStatusFilter[]).map(
+              (status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 text-[11px] font-medium capitalize transition-colors",
+                    statusFilter === status
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {status}
+                </button>
+              ),
+            )}
+          </div>
+
+          <select
+            aria-label="Sort comments"
+            value={sortBy}
+            onChange={(e) => setSortBy(parseSortOrder(e.target.value))}
+            className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] text-foreground"
+          >
+            <option value="activity">Recent activity</option>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+          </select>
+        </div>
+      </div>
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-2 p-3">
+          {isLoading ? (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              Loading comments…
+            </p>
+          ) : visibleThreads.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border p-6 text-center">
+              <MapPin className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
+              <p className="text-xs font-medium text-foreground">
+                No {statusFilter === "all" ? "" : statusFilter} threads
               </p>
-              <p className="text-xs text-muted-foreground">
-                Click on an element or focus button to add comments
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Press <kbd className="rounded border px-1 font-mono">C</kbd> and
+                click anywhere on the canvas to drop a pin.
               </p>
             </div>
+          ) : (
+            visibleThreads.map((thread) => {
+              const rootMsg = thread.messages?.[0];
+              const isSelected = activeThreadId === thread.id;
+              const pageLabel = pageNameById.get(thread.pageId) ?? "Page";
+              return (
+                <div
+                  key={thread.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleJumpToThread(thread)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleJumpToThread(thread);
+                    }
+                  }}
+                  className={cn(
+                    "group cursor-pointer rounded-lg border p-2.5 text-left transition-colors",
+                    isSelected
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-background hover:border-primary/40",
+                  )}
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[9px] font-bold text-primary">
+                        {formatAuthorInitials(thread.author, thread.authorId)}
+                      </span>
+                      <span className="truncate text-xs font-medium">
+                        {formatAuthorName(thread.author, thread.authorId)}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span className="text-[10px] text-muted-foreground">
+                        {formatRelativeTime(thread.lastActivityAt)}
+                      </span>
+                      {canResolveThread() && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 opacity-0 transition-opacity group-hover:opacity-100"
+                          title={thread.resolved ? "Reopen" : "Resolve"}
+                          aria-label={thread.resolved ? "Reopen" : "Resolve"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void updateThread(thread.id, {
+                              resolved: !thread.resolved,
+                            });
+                          }}
+                        >
+                          {thread.resolved ? (
+                            <RotateCcw className="h-3 w-3" />
+                          ) : (
+                            <Check className="h-3 w-3 text-emerald-600" />
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="line-clamp-2 text-xs leading-relaxed text-foreground">
+                    {rootMsg?.content ?? "(empty thread)"}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {scopeFilter === "project" && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {pageLabel}
+                      </Badge>
+                    )}
+                    <Badge variant="secondary" className="max-w-[140px] truncate text-[10px]">
+                      {thread.anchorType === "element"
+                        ? (thread.elementLabel ?? "Element")
+                        : "Page pin"}
+                    </Badge>
+                    {thread.orphaned && (
+                      <Badge
+                        variant="secondary"
+                        className="gap-0.5 bg-amber-500/15 text-[10px] text-amber-700"
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        Removed
+                      </Badge>
+                    )}
+                    {thread.replyCount > 0 && (
+                      <span className="ml-auto text-[10px] font-medium text-muted-foreground">
+                        {thread.replyCount}{" "}
+                        {thread.replyCount === 1 ? "reply" : "replies"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
           )}
-        </CardContent>
-      </Card>
-    </motion.div>
+        </div>
+      </ScrollArea>
+    </aside>
   );
 }

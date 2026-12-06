@@ -113,25 +113,45 @@ test('aiContentService.generateContentStream is silent without content and repor
 });
 
 test('elementCommentService maps each operation to its verb and route', async () => {
-  net.respond = () => Response.json({ id: 'c1', data: [] });
-  await elementCommentService.createElementComment({ elementId: 'e', content: 'hi', projectId: 'p' });
-  await elementCommentService.getElementCommentById('c1');
-  await elementCommentService.listElementComments('e1');
-  await elementCommentService.listProjectComments('p1');
-  await elementCommentService.listCommentsByAuthorId('a1');
-  await elementCommentService.updateElementComment('c1', { content: 'x' });
-  assert.equal(await elementCommentService.deleteElementComment('c1'), true);
-  await elementCommentService.toggleResolvedStatus('c1');
+  net.respond = () => Response.json({ id: 't1', data: [] });
+  await elementCommentService.createThread('p1', {
+    pageId: 'pg1',
+    anchorType: 'element',
+    elementId: 'e1',
+    x: 0,
+    y: 0,
+    offsetX: 0.5,
+    offsetY: 0.5,
+    content: 'hi',
+  });
+  await elementCommentService.getThread('t1');
+  await elementCommentService.listProjectThreads('p1', { pageId: 'pg1', resolved: false, sort: 'activity' });
+  await elementCommentService.updateThread('t1', { resolved: true });
+  assert.equal(await elementCommentService.deleteThread('t1'), true);
+  await elementCommentService.addMessage('t1', { content: 'reply' });
+  await elementCommentService.updateMessage('m1', { content: 'edited' });
+  assert.equal(await elementCommentService.deleteMessage('m1'), true);
 
   const calls = net.api();
-  assert.deepEqual(calls.map((c) => c.method), ['POST', 'GET', 'GET', 'GET', 'GET', 'PATCH', 'DELETE', 'PATCH']);
-  assert.deepEqual(calls[0].body, { elementId: 'e', content: 'hi', projectId: 'p' });
-  assert.deepEqual(calls[5].body, { content: 'x' });
-  assert.deepEqual(calls[7].body, {});
-  assert.ok(calls[2].url.pathname.includes('e1'));
-  assert.ok(calls[3].url.pathname.includes('p1'));
-  assert.ok(calls[4].url.pathname.includes('a1'));
-  assert.ok(calls[1].url.pathname.includes('c1'));
+  assert.deepEqual(calls.map((c) => c.method), ['POST', 'GET', 'GET', 'PATCH', 'DELETE', 'POST', 'PATCH', 'DELETE']);
+  assert.deepEqual(calls[0].body, {
+    pageId: 'pg1',
+    anchorType: 'element',
+    elementId: 'e1',
+    x: 0,
+    y: 0,
+    offsetX: 0.5,
+    offsetY: 0.5,
+    content: 'hi',
+  });
+  assert.deepEqual(calls[3].body, { resolved: true });
+  assert.deepEqual(calls[5].body, { content: 'reply' });
+  assert.deepEqual(calls[6].body, { content: 'edited' });
+  assert.ok(calls[2].url.pathname.includes('/projects/p1/comments'));
+  assert.equal(calls[2].url.searchParams.get('pageId'), 'pg1');
+  assert.equal(calls[2].url.searchParams.get('resolved'), 'false');
+  assert.ok(calls[1].url.pathname.includes('/comment-threads/t1'));
+  assert.ok(calls[6].url.pathname.includes('/comment-messages/m1'));
 });
 
 test('imageService uploads multipart data with the token and reports failures', async () => {

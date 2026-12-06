@@ -20,6 +20,12 @@ export const WS_MESSAGE = {
   AGENT_RESPONSE: "agent:response",
   LOGIC_MOVE: "logic:move",
   LOGIC_SYNC: "logic:sync",
+  COMMENT_THREAD_CREATED: "comment:thread:created",
+  COMMENT_THREAD_UPDATED: "comment:thread:updated",
+  COMMENT_THREAD_DELETED: "comment:thread:deleted",
+  COMMENT_MESSAGE_CREATED: "comment:message:created",
+  COMMENT_MESSAGE_UPDATED: "comment:message:updated",
+  COMMENT_MESSAGE_DELETED: "comment:message:deleted",
   ERROR: "error",
 } as const;
 
