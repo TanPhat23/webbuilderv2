@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { ContainerElementTemplate, ElementTemplate } from "@webbuilder/site-runtime/types/global.type";
 import type { FigmaNode } from "./figmaTypes";
 import { isVectorLike, isVisible } from "./isVectorLike";
-import { childStyles, containerStyles, rootStyles } from "./mapLayout";
+import { childStyles, containerStyles, isAutoLayout, rootStyles } from "./mapLayout";
 import { assetUrl, cssColor, effectStyles, opacityStyles, paintStyles, px, type Assets, type PaintWarnings } from "./mapPaint";
 import { mapText } from "./mapText";
 
@@ -59,17 +59,44 @@ function placeholder(node: FigmaNode, place: CSSProperties, ctx: Ctx): ElementTe
   return { type: "Frame", name: node.name, styles: { default: { ...place, ...PLACEHOLDER } }, elements: [] };
 }
 
+/**
+ * An <img> with no width/height renders at its intrinsic size (vector PNGs are 2x),
+ * so give it the Figma box size unless layout already sizes that axis.
+ */
+function sizeImage(styles: CSSProperties, node: FigmaNode, parent: FigmaNode): CSSProperties {
+  const box = node.absoluteBoundingBox;
+  const out: Record<string, unknown> = { ...styles };
+  const flow = isAutoLayout(parent) && node.layoutPositioning !== "ABSOLUTE";
+  const horizontal = parent.layoutMode === "HORIZONTAL";
+  const axes = [
+    { size: "width", start: "left", end: "right", main: horizontal },
+    { size: "height", start: "top", end: "bottom", main: !horizontal },
+  ] as const;
+  for (const { size, start, end, main } of axes) {
+    if (out[size] !== undefined) continue;
+    // Flex growth (main axis) and stretch (cross axis) already size the image.
+    if (flow && (main ? out.flex !== undefined : out.alignSelf === "stretch")) continue;
+    if (typeof out[start] === "string" && typeof out[end] === "string") out[size] = `calc(100% - ${out[start]} - ${out[end]})`;
+    else if (box) out[size] = px(box[size]);
+  }
+  return out as CSSProperties;
+}
+
 function convertNode(node: FigmaNode, parent: FigmaNode, ctx: Ctx): ElementTemplate | null {
-  if (node.rotation) ctx.warnings.rotatedNodes++;
+  // Rotation is only reported where it is dropped: vector-like nodes are rasterised with it.
+  const countRotation = () => {
+    if (node.rotation) ctx.warnings.rotatedNodes++;
+  };
   const place: CSSProperties = { ...BASE, ...childStyles(node, parent) };
 
   if (isVectorLike(node)) {
     const src = usableAsset(ctx, `vector:${node.id}`);
     if (!src) return placeholder(node, place, ctx);
-    return { type: "Image", name: node.name, src, settings: { objectFit: "contain" }, styles: { default: place } } as ElementTemplate;
+    return { type: "Image", name: node.name, src, settings: { objectFit: "contain" }, styles: { default: sizeImage(place, node, parent) } } as ElementTemplate;
   }
 
   if (node.type === "TEXT") {
+    countRotation();
     const text = mapText(node);
     text.fonts.forEach((f) => ctx.fonts.add(f));
     ctx.warnings.flattenedTextRuns += text.flattenedRuns;
@@ -81,21 +108,26 @@ function convertNode(node: FigmaNode, parent: FigmaNode, ctx: Ctx): ElementTempl
   if (node.type === "RECTANGLE") {
     const fill = node.fills?.find((f) => isVisible(f) && f.type === "IMAGE");
     if (fill) {
+      countRotation();
       const src = fill.imageRef ? usableAsset(ctx, `image:${fill.imageRef}`) : null;
       if (!src) return placeholder(node, place, ctx);
       return {
         type: "Image",
         name: node.name,
         src,
-        settings: { objectFit: OBJECT_FIT[fill.scaleMode ?? "FILL"] },
-        styles: { default: { ...place, ...paintStyles(node, ctx.assets, ctx.warnings, { background: false }) } },
+        settings: { objectFit: OBJECT_FIT[fill.scaleMode ?? "FILL"] ?? "cover" },
+        styles: { default: sizeImage({ ...place, ...paintStyles(node, ctx.assets, ctx.warnings, { background: false }) }, node, parent) },
       } as ElementTemplate;
     }
   }
 
-  if (node.type === "LINE") return separator(node, place);
+  if (node.type === "LINE") {
+    countRotation();
+    return separator(node, place);
+  }
 
   if (FRAME_TYPES.has(node.type) || SHAPE_TYPES.has(node.type)) {
+    countRotation();
     const isFrame = FRAME_TYPES.has(node.type);
     // Placement last: a frame's own `position: relative` must not override its absolute placement.
     return {
