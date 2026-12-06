@@ -125,21 +125,7 @@ export async function exchangePreviewTicket(
   return raw;
 }
 
-export function fetchPublicProject(projectId: string): Promise<Project> {
-  return fetchGoJson<Project>(
-    `/api/v1/projects/public/${encodeURIComponent(projectId)}`,
-  );
-}
-
-export function fetchPublicProjectBySubdomain(
-  subdomain: string,
-): Promise<Project> {
-  return fetchGoJson<Project>(
-    `/api/v1/projects/public/by-subdomain/${encodeURIComponent(subdomain)}`,
-  );
-}
-
-function internalSiteSecretHeaders(): Record<string, string> {
+function internalSiteSecretHeaders(): Readonly<Record<string, string>> {
   const secret =
     process.env.SITE_AUTH_INTERNAL_SECRET?.trim() ||
     process.env.PREVIEW_INTERNAL_SECRET?.trim() ||
@@ -147,15 +133,38 @@ function internalSiteSecretHeaders(): Record<string, string> {
   return secret ? { "X-Site-Internal-Secret": secret } : {};
 }
 
+function fetchPublicGoJson<T>(
+  path: string,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): Promise<T> {
+  const headers = { ...internalSiteSecretHeaders(), ...extraHeaders };
+  return fetchGoJson<T>(
+    path,
+    Object.keys(headers).length > 0 ? { headers } : {},
+  );
+}
+
+export function fetchPublicProject(projectId: string): Promise<Project> {
+  return fetchPublicGoJson<Project>(
+    `/api/v1/projects/public/${encodeURIComponent(projectId)}`,
+  );
+}
+
+export function fetchPublicProjectBySubdomain(
+  subdomain: string,
+): Promise<Project> {
+  return fetchPublicGoJson<Project>(
+    `/api/v1/projects/public/by-subdomain/${encodeURIComponent(subdomain)}`,
+  );
+}
+
 export function fetchPublicPages(
   projectId: string,
   previewCache = false,
 ): Promise<SiteApiPage[]> {
   const query = previewCache ? "?previewCache=1" : "";
-  const headers = internalSiteSecretHeaders();
-  return fetchGoJson<SiteApiPage[]>(
+  return fetchPublicGoJson<SiteApiPage[]>(
     `/api/v1/pages/public/${encodeURIComponent(projectId)}${query}`,
-    Object.keys(headers).length > 0 ? { headers } : {},
   );
 }
 
@@ -164,10 +173,8 @@ export function fetchPublicElements(
   previewCache = false,
 ): Promise<EditorElement[]> {
   const query = previewCache ? "?previewCache=1" : "";
-  const headers = internalSiteSecretHeaders();
-  return fetchGoJson<EditorElement[]>(
+  return fetchPublicGoJson<EditorElement[]>(
     `/api/v1/elements/public/${encodeURIComponent(projectId)}${query}`,
-    Object.keys(headers).length > 0 ? { headers } : {},
   );
 }
 
@@ -185,7 +192,7 @@ export function fetchPublicCmsList(
   if (options.limit !== undefined) params.set("limit", String(options.limit));
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
-  return fetchGoJson<Record<string, unknown>[]>(
+  return fetchPublicGoJson<Record<string, unknown>[]>(
     `/api/v1/public/content?${params.toString()}`,
   );
 }
@@ -194,7 +201,7 @@ export function fetchPublicCmsItem(
   contentTypeId: string,
   slug: string,
 ): Promise<Record<string, unknown>> {
-  return fetchGoJson<Record<string, unknown>>(
+  return fetchPublicGoJson<Record<string, unknown>>(
     `/api/v1/public/content/${encodeURIComponent(contentTypeId)}/${encodeSlugPath(slug)}`,
   );
 }
@@ -210,9 +217,9 @@ export async function fetchProjectCmsList(
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
   const query = params.size > 0 ? `?${params.toString()}` : "";
-  const page = await fetchGoJson<{ readonly items?: Record<string, unknown>[] }>(
+  const page = await fetchPublicGoJson<{ readonly items?: Record<string, unknown>[] }>(
     `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items${query}`,
-    { headers: visitorHeaders },
+    visitorHeaders,
   );
   return Array.isArray(page?.items) ? page.items : [];
 }
@@ -223,9 +230,9 @@ export function fetchProjectCmsItem(
   slug: string,
   visitorHeaders: Readonly<Record<string, string>> = {},
 ): Promise<Record<string, unknown>> {
-  return fetchGoJson<Record<string, unknown>>(
+  return fetchPublicGoJson<Record<string, unknown>>(
     `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(contentTypeId)}/items/${encodeSlugPath(slug)}`,
-    { headers: visitorHeaders },
+    visitorHeaders,
   );
 }
 
