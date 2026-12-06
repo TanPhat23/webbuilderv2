@@ -11,7 +11,6 @@ test("insertIndexAfter inserts after a selected section", () => {
   assert.equal(insertIndexAfter(sections, "b"), 2);
 });
 
-// Review Focus 5
 test("insertIndexAfter appends when nothing or a nested element is selected", () => {
   assert.equal(insertIndexAfter(sections, undefined), 3);
   assert.equal(insertIndexAfter(sections, "nested-child"), 3);
@@ -51,6 +50,13 @@ test("figmaErrorMessage covers every server error code", () => {
   const generic = "Something went wrong on our side. Please try again.";
   assert.equal(figmaErrorMessage(new ApiError(generic, 503, "server")), "Figma import isn't configured on this server.");
   assert.equal(figmaErrorMessage(new ApiError(generic, 504, "server")), "Figma took too long to respond. Try again.");
-  // figma_failed (500) has no mapping: the generic server message is shown as-is.
-  assert.equal(figmaErrorMessage(new ApiError(generic, 500, "server")), generic);
+  // figma_failed (500) has no mapping: fall back to the Figma-specific generic message.
+  assert.equal(figmaErrorMessage(new ApiError(generic, 500, "server")), "Figma import failed. Please try again.");
+});
+
+test("figmaErrorMessage never surfaces raw server text for non-figma errors", () => {
+  assert.equal(figmaErrorMessage(new ApiError("forbidden", 403, "forbidden")), "You don't have permission to import into this project.");
+  assert.equal(figmaErrorMessage(new ApiError("not found", 404, "not_found")), "This project couldn't be found.");
+  assert.equal(figmaErrorMessage(new ApiError("weird_code", 400, "client")), "Figma import failed. Please try again.");
+  assert.equal(figmaErrorMessage(new ApiError("figma_no_access", 403, "forbidden")), "This Figma file isn't shared with your Figma account.");
 });

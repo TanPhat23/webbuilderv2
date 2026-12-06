@@ -11,12 +11,19 @@ const MESSAGES: Record<string, string> = {
   figma_rate_limited: "Figma is rate-limiting requests. Try again in a minute.",
 };
 const UNAVAILABLE = "Figma import isn't configured on this server.";
+const FALLBACK = "Figma import failed. Please try again.";
+const FORBIDDEN = "You don't have permission to import into this project.";
+const NOT_FOUND = "This project couldn't be found.";
 const TIMEOUT = "Figma took too long to respond. Try again.";
 
 /** 4xx bodies carry the code as the message; 5xx bodies are hidden, so map by status. */
 export function figmaErrorMessage(error: unknown): string {
-  if (!isApiError(error)) return "Figma import failed. Please try again.";
+  if (!isApiError(error)) return FALLBACK;
   if (error.kind === "timeout" || error.status === 504) return TIMEOUT;
   if (error.status === 503) return UNAVAILABLE;
-  return MESSAGES[error.message] ?? error.message;
+  const mapped = Object.hasOwn(MESSAGES, error.message) ? MESSAGES[error.message] : undefined;
+  if (mapped) return mapped;
+  if (error.status === 403) return FORBIDDEN;
+  if (error.status === 404) return NOT_FOUND;
+  return FALLBACK;
 }
