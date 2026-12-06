@@ -320,3 +320,35 @@ test('10. edge-to-edge card: Ctrl+click climbs one level per click and never sta
   assert.equal(await selectedId(page), 'cover', 'Alt+click still selects the parent of the clicked element');
   await page.close();
 });
+
+test('11. inspector highlight draws overlay, badge, and scrolls element into view on locate', async () => {
+  const page = await openStage({ width: 800, height: 500 });
+  // Push text-2 below the fold inside the iframe to verify scroll-into-view on locate.
+  await page.evaluate(() => {
+    const iframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+    const spacer = iframe.contentDocument!.createElement('div');
+    spacer.style.height = '1800px';
+    iframe.contentDocument!.getElementById('wb-site-root')!.prepend(spacer);
+    window.__harness!.stores.selection.getState().setHighlightedElement({
+      id: 'text-2',
+      label: 'Nav Work',
+      mode: 'locate',
+      scrollNonce: Date.now(),
+    });
+  });
+
+  const outline = page.locator('[data-inspector-highlight-outline]');
+  const badge = page.locator('[data-inspector-highlight-badge]');
+  await outline.waitFor({ timeout: 5000 });
+  await badge.waitFor({ timeout: 5000 });
+  assert.equal(await badge.textContent(), 'Nav Work');
+
+  const box = await outline.boundingBox();
+  assert.ok(box && box.width > 0 && box.height > 0, 'highlight outline has non-zero geometry');
+  const scrolledY = await page.evaluate(() => {
+    const iframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+    return iframe.contentWindow!.scrollY;
+  });
+  assert.ok(scrolledY > 0, `expected iframe to scroll down (scrollY=${scrolledY})`);
+  await page.close();
+});

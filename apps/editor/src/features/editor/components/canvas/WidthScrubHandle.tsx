@@ -4,7 +4,7 @@ import {
   computeEffectiveZoom,
   useCanvasViewportStore,
 } from "@/features/editor/store/canvas-viewport-store";
-import type { FrameLayout } from "./SiteFrame";
+import { frameCssLeft, frameVerticalMidCss, type FrameLayout } from "./SiteFrame";
 
 const HANDLE_GAP_PX = 12;
 const HANDLE_WIDTH_PX = 8;
@@ -30,10 +30,13 @@ export interface WidthScrubHandleProps {
  */
 export function WidthScrubHandle({ side, layout }: WidthScrubHandleProps): ReactElement {
   const dragRef = useRef<ScrubDrag | null>(null);
+  const panX = useCanvasViewportStore((s) => s.panX);
+  const panY = useCanvasViewportStore((s) => s.panY);
   const left =
     side === "left"
-      ? layout.left - HANDLE_GAP_PX - HANDLE_WIDTH_PX
-      : layout.left + layout.scaledWidth + HANDLE_GAP_PX;
+      ? frameCssLeft(-(HANDLE_GAP_PX + HANDLE_WIDTH_PX), layout.scaledWidth, panX)
+      : frameCssLeft(layout.scaledWidth + HANDLE_GAP_PX, layout.scaledWidth, panX);
+  const top = frameVerticalMidCss(-HANDLE_HEIGHT_PX / 2, panY);
   const direction = side === "left" ? -1 : 1;
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -78,7 +81,7 @@ export function WidthScrubHandle({ side, layout }: WidthScrubHandleProps): React
       className="pointer-events-auto absolute z-[1001] cursor-ew-resize touch-none rounded-full bg-border transition-colors hover:bg-primary/60 active:bg-primary"
       style={{
         left,
-        top: layout.top + layout.scaledHeight / 2 - HANDLE_HEIGHT_PX / 2,
+        top,
         width: HANDLE_WIDTH_PX,
         height: HANDLE_HEIGHT_PX,
       }}

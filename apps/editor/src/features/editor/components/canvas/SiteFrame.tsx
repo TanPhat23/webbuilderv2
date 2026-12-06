@@ -105,6 +105,25 @@ export function computeFrameLayout(input: FrameLayoutInput): FrameLayout {
   };
 }
 
+/** CSS `left` relative to stage center (`50%`) so the frame stays centered even before `stageBounds` is measured. */
+export function frameCssLeft(
+  offsetFromFrameLeftPx: number,
+  scaledWidth: number,
+  panX: number,
+): string {
+  const offset = panX - scaledWidth / 2 + offsetFromFrameLeftPx;
+  return `calc(50% + ${offset}px)`;
+}
+
+/** CSS `top` relative to the vertical midpoint of the stage-inner frame. */
+export function frameVerticalMidCss(offsetFromMidPx: number, panY: number): string {
+  const offset = panY + (STAGE_TOP_GUTTER_PX - STAGE_BOTTOM_GUTTER_PX) / 2 + offsetFromMidPx;
+  return `calc(50% + ${offset}px)`;
+}
+
+/** Stage-inner height inside top and bottom gutters regardless of initial `stageHeightPx`. */
+export const STAGE_INNER_HEIGHT_CSS = `calc(100% - ${STAGE_TOP_GUTTER_PX + STAGE_BOTTOM_GUTTER_PX}px)`;
+
 /** The frame layout for the current viewport store state. */
 export function useFrameLayout(): FrameLayout {
   const frameWidthPx = useCanvasViewportStore((s) => s.frameWidthPx);
@@ -235,6 +254,7 @@ export function SiteFrame({
   const collab = useCollaborationOptional();
   const setCanvasElement = collab?.setCanvasElement;
   const layout = useFrameLayout();
+  const panX = useCanvasViewportStore((s) => s.panX);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -293,10 +313,10 @@ export function SiteFrame({
   }, [mountNode, projectStyleCss]);
 
   const frameStyle: React.CSSProperties = {
-    left: layout.left,
+    left: frameCssLeft(0, layout.scaledWidth, panX),
     top: layout.top,
     width: layout.width,
-    height: layout.height,
+    height: `calc((100% - ${STAGE_TOP_GUTTER_PX + STAGE_BOTTOM_GUTTER_PX}px) / ${layout.zoom})`,
     transform: `scale(${layout.zoom})`,
     transformOrigin: "0 0",
   };

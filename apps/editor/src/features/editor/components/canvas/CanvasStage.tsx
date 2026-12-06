@@ -30,7 +30,14 @@ import AddSectionDivider from "@/features/editor/components/editor/AddSectionDiv
 import EmptyPageStarter from "@/features/editor/components/editor/EmptyPageStarter";
 import ElementLoading from "@/features/editor/components/skeleton/ElementLoading";
 import { CanvasHud } from "./CanvasHud";
-import { SiteFrame, useFrameLayout, type FrameLayout, type SiteFrameHandle } from "./SiteFrame";
+import {
+  STAGE_INNER_HEIGHT_CSS,
+  SiteFrame,
+  frameCssLeft,
+  useFrameLayout,
+  type FrameLayout,
+  type SiteFrameHandle,
+} from "./SiteFrame";
 import { routeSiteContextMenu } from "./contextMenuRetarget";
 import { useCanvasController } from "./useCanvasController";
 import { WidthScrubHandle } from "./WidthScrubHandle";
@@ -58,10 +65,12 @@ function parentRealmOnly(handler: DragHandler): DragHandler {
 /** Positions an editor-DOM overlay over the (scaled) page frame. */
 function FrameOverlay({
   layout,
+  panX,
   className,
   children,
 }: {
   readonly layout: FrameLayout;
+  readonly panX: number;
   readonly className: string;
   readonly children: React.ReactNode;
 }): ReactElement {
@@ -69,10 +78,10 @@ function FrameOverlay({
     <div
       className={className}
       style={{
-        left: layout.left,
+        left: frameCssLeft(0, layout.scaledWidth, panX),
         top: layout.top,
         width: layout.scaledWidth,
-        height: layout.scaledHeight,
+        height: STAGE_INNER_HEIGHT_CSS,
       }}
     >
       {children}
@@ -102,6 +111,7 @@ export default function CanvasStage(): ReactElement {
 
   const page = useResolvedPage();
   const layout = useFrameLayout();
+  const panX = useCanvasViewportStore((s) => s.panX);
 
   // Elements arrive over the collab socket after the REST queries finish, so
   // the page is only known to be empty once it has synced.
@@ -205,7 +215,7 @@ export default function CanvasStage(): ReactElement {
 
   const showStarter = isEmpty && canInsert && showAddSection;
   const showAddSectionDivider =
-    !editor.selectedElement && !isEmpty && !isMaster && showAddSection;
+    !editor.isLoading && !editor.selectedElement && !isEmpty && !isMaster && showAddSection;
 
   return (
     <div
@@ -227,12 +237,16 @@ export default function CanvasStage(): ReactElement {
       </EditorContextMenu>
 
       {editor.isLoading && (
-        <FrameOverlay layout={layout} className="absolute overflow-hidden bg-card">
+        <FrameOverlay layout={layout} panX={panX} className="absolute overflow-hidden bg-card">
           <ElementLoading count={6} />
         </FrameOverlay>
       )}
       {showStarter && (
-        <FrameOverlay layout={layout} className="absolute overflow-auto bg-card text-card-foreground">
+        <FrameOverlay
+          layout={layout}
+          panX={panX}
+          className="absolute overflow-auto bg-card text-card-foreground"
+        >
           <EmptyPageStarter onAddSection={editor.addNewSection} />
         </FrameOverlay>
       )}
@@ -254,7 +268,10 @@ export default function CanvasStage(): ReactElement {
       {showAddSectionDivider && (
         <div
           className="pointer-events-none absolute bottom-0 z-[1001]"
-          style={{ left: layout.left, width: layout.scaledWidth }}
+          style={{
+            left: frameCssLeft(0, layout.scaledWidth, panX),
+            width: layout.scaledWidth,
+          }}
         >
           <AddSectionDivider
             onAddSection={editor.addNewSection}

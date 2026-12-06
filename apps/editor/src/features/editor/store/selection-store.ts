@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
+export interface InspectorHighlight {
+  readonly id: string;
+  readonly label: string;
+  readonly mode?: "hover" | "focus" | "locate";
+  readonly scrollNonce?: number;
+}
+
 type SelectionStoreState = {
   selectedElementId: string | undefined;
   /** Element whose text is being edited inline; always implies it is selected. */
@@ -8,11 +15,14 @@ type SelectionStoreState = {
   draggingElementId: string | undefined;
   draggedOverElementId: string | undefined;
   hoveredElementId: string | undefined;
+  /** Element highlighted from an inspector panel (e.g. hovering a component override card). */
+  highlightedElement: InspectorHighlight | undefined;
   setSelectedElement: (element: EditorElement | undefined) => void;
   setEditingElementId: (id: string | undefined) => void;
   setDraggingElement: (element: EditorElement | undefined) => void;
   setDraggedOverElement: (element: EditorElement | undefined) => void;
   setHoveredElement: (element: EditorElement | undefined) => void;
+  setHighlightedElement: (highlight: InspectorHighlight | undefined) => void;
   clearSelection: () => void;
 };
 
@@ -22,17 +32,23 @@ export const useSelectionStore = create<SelectionStoreState>((set) => ({
   draggingElementId: undefined,
   draggedOverElementId: undefined,
   hoveredElementId: undefined,
+  highlightedElement: undefined,
   // Selecting a different element (or nothing) always leaves text editing.
   setSelectedElement: (element) =>
     set((state) =>
       element?.id === state.selectedElementId
         ? state
-        : { selectedElementId: element?.id, editingElementId: undefined },
+        : {
+            selectedElementId: element?.id,
+            editingElementId: undefined,
+            highlightedElement: undefined,
+          },
     ),
   setEditingElementId: (id) => set({ editingElementId: id }),
   setDraggingElement: (element) => set({ draggingElementId: element?.id }),
   setDraggedOverElement: (element) => set({ draggedOverElementId: element?.id }),
   setHoveredElement: (element) => set({ hoveredElementId: element?.id }),
+  setHighlightedElement: (highlight) => set({ highlightedElement: highlight }),
   clearSelection: () =>
     set({
       selectedElementId: undefined,
@@ -40,6 +56,7 @@ export const useSelectionStore = create<SelectionStoreState>((set) => ({
       draggingElementId: undefined,
       draggedOverElementId: undefined,
       hoveredElementId: undefined,
+      highlightedElement: undefined,
     }),
 }));
 

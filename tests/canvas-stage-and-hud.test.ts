@@ -21,6 +21,8 @@ const {
   SITE_IFRAME_SRCDOC,
   SiteFrame,
   computeFrameLayout,
+  frameCssLeft,
+  frameVerticalMidCss,
   syncElementStyleTags,
 } = await import(
   `${CANVAS_DIR}/SiteFrame`
@@ -188,6 +190,22 @@ test("computeFrameLayout centers the scaled frame under the top gutter and appli
   assert.equal(layout.top, 40 - 5);
   assert.equal(layout.scaledHeight, 640 - 40 - 32);
   assert.equal(layout.height * layout.zoom, layout.scaledHeight);
+});
+
+test("frameCssLeft and frameVerticalMidCss keep frame and handles centered at 50% regardless of stageBounds measurement", () => {
+  assert.equal(frameCssLeft(0, 1136, 0), "calc(50% + -568px)");
+  assert.equal(frameCssLeft(0, 720, 10), "calc(50% + -350px)");
+  assert.equal(frameCssLeft(-20, 720, 0), "calc(50% + -380px)");
+  assert.equal(frameCssLeft(732, 720, 0), "calc(50% + 372px)");
+  assert.equal(frameVerticalMidCss(-24, 0), "calc(50% + -20px)");
+  assert.equal(frameVerticalMidCss(-24, 15), "calc(50% + -5px)");
+
+  const stage = fs.readFileSync(
+    path.join(REPO_ROOT, "apps/editor/src/features/editor/components/canvas/CanvasStage.tsx"),
+    "utf8",
+  );
+  assert.match(stage, /left:\s*frameCssLeft\(/);
+  assert.match(stage, /showAddSectionDivider\s*=\s*\n?\s*!editor\.isLoading/);
 });
 
 test("computeClipInset clips the HUD outline layer to the frame rect inside the stage rect", () => {
