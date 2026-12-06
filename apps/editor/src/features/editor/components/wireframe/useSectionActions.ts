@@ -9,6 +9,7 @@ import {
 import { ElementFactory } from "@/features/editor/lib/ElementFactory";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import type { EditorElement, ElementTemplate } from "@webbuilder/site-runtime/types/global.type";
+import { confirmPlaced } from "./confirmPlaced";
 import { cloneWithNewIds, dropTarget } from "./sketchModel";
 
 /** Structural edits to the open page's top-level sections. */
@@ -23,16 +24,21 @@ export function useSectionActions(pageId: string) {
     if (sections.length === 0) addElement(el);
     else if (index >= sections.length) insertRelative(el, sections[sections.length - 1].id, "after");
     else insertRelative(el, sections[Math.max(0, index)].id, "before");
-    setSelected(el);
-    return el;
+    // The store silently drops placements it can't honour; only report success if the element landed.
+    const placed = confirmPlaced(useElementStore.getState().elements, el);
+    if (placed) setSelected(placed);
+    return placed;
   };
 
   return {
     sections,
     insertBlankAt: (index: number) =>
       insertAt(ElementFactory.getInstance().createElement({ type: "Section", pageId }), index),
-    insertTemplateAt: (template: ElementTemplate, index: number) =>
-      insertAt(ElementFactory.getInstance().createElementFromTemplate({ element: template, pageId }), index),
+    insertTemplateAt: (template: ElementTemplate, index: number, options?: { explicitTailwind?: boolean }) =>
+      insertAt(
+        ElementFactory.getInstance().createElementFromTemplate({ element: template, pageId, explicitTailwind: options?.explicitTailwind }),
+        index,
+      ),
     duplicate: (el: EditorElement) => {
       const copy = cloneWithNewIds(el as never, newEntityId) as EditorElement;
       insertRelative(copy, el.id, "after");

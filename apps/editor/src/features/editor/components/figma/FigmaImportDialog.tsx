@@ -78,7 +78,7 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
       if (!mounted.current) return;
       if (!isApiError(e)) console.error("[figma import]", e);
       setError(figmaErrorMessage(e));
-      if (isApiError(e) && RECONNECT_CODES.has(e.message)) setStatus({ connected: false });
+      if (isApiError(e) && RECONNECT_CODES.has(e.message)) setStatus({ connected: false, available: true });
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -93,7 +93,7 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
   const disconnect = () =>
     run(async () => {
       await figmaService.disconnect();
-      setStatus({ connected: false });
+      setStatus({ connected: false, available: true });
     });
 
   const runImport = () => {
@@ -121,7 +121,9 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
         setError("The page changed while importing. Please try again.");
         return;
       }
-      const inserted = now.actions.insertTemplateAt(template, insertIndexAfter(now.actions.sections, now.selectedId));
+      const inserted = now.actions.insertTemplateAt(template, insertIndexAfter(now.actions.sections, now.selectedId), {
+        explicitTailwind: true,
+      });
       if (!inserted) {
         setError("Couldn't add the imported section to the page.");
         return;
@@ -139,7 +141,9 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Import from Figma</DialogTitle>
           <DialogDescription>
-            {status?.connected
+            {status?.available === false
+              ? "Figma import isn't set up on this server."
+              : status?.connected
               ? "Paste a link to a frame. In Figma: right-click the frame, Copy/Paste as, Copy link to selection."
               : "Connect your Figma account with a personal access token (read access to files is enough)."}
           </DialogDescription>
@@ -147,7 +151,7 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
 
         {status === null && !error && <p className="text-sm text-muted-foreground">Checking connection…</p>}
 
-        {status && !status.connected && (
+        {status && status.available && !status.connected && (
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
             <Input type="password" autoComplete="off" placeholder="figd_…" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy} />
             <a className="text-xs text-muted-foreground underline" href={TOKEN_HELP_URL} target="_blank" rel="noreferrer">

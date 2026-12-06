@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ContainerElementTemplate, ElementTemplate } from "@webbuilder/site-runtime/types/global.type";
+import computeTailwindFromStyles from "@webbuilder/site-runtime/elements/lib/computeTailwindFromStyles";
 import type { FigmaNode } from "./figmaTypes";
 import { isVectorLike, isVisible } from "./isVectorLike";
 import { childStyles, containerStyles, isAutoLayout, rootStyles } from "./mapLayout";
@@ -38,7 +39,15 @@ export function figmaToTemplate(root: FigmaNode, assets: Assets): FigmaConversio
     styles: { default: { ...BASE, ...rootStyles(root), ...paintStyles(root, assets, ctx.warnings) } },
     elements: convertChildren(root, ctx),
   };
+  applyTailwind(template);
   return { template, warnings: ctx.warnings, fonts: [...ctx.fonts].sort() };
+}
+
+// An explicit tailwindStyles (even "") stops the element factory from falling back to the
+// element type's default classes (bg-white, rounded-lg, p-4, ...) on imported layers.
+function applyTailwind(node: ElementTemplate): void {
+  node.tailwindStyles = computeTailwindFromStyles(node.styles);
+  if ("elements" in node) (node.elements ?? []).forEach(applyTailwind);
 }
 
 function convertChildren(parent: FigmaNode, ctx: Ctx): ElementTemplate[] {
