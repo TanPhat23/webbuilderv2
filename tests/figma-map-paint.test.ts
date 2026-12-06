@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  backgroundStyles, borderStyles, cssColor, effectStyles, linearAngle, radiusStyles, type PaintWarnings,
+  assetUrl, backgroundStyles, borderStyles, cssColor, effectStyles, linearAngle, radiusStyles, type PaintWarnings,
 } from "../apps/editor/src/features/editor/lib/figma/mapPaint";
 import type { FigmaNode } from "../apps/editor/src/features/editor/lib/figma/figmaTypes";
 
@@ -63,4 +63,47 @@ test("effectStyles maps shadows and halves blur radii", () => {
     ],
   }));
   assert.deepEqual(styles, { boxShadow: "0px 4px 8px 0px rgba(0, 0, 0, 0.25)", filter: "blur(4px)" });
+});
+
+test("assetUrl percent-encodes characters that can break a CSS url() string", () => {
+  assert.equal(assetUrl('https://cdn.test/a"b'), 'url("https://cdn.test/a%22b")');
+  assert.equal(assetUrl("https://cdn.test/a\\b"), 'url("https://cdn.test/a%5Cb")');
+  assert.equal(assetUrl("https://cdn.test/a\nb"), 'url("https://cdn.test/a%0Ab")');
+  assert.equal(assetUrl("https://cdn.test/a\rb"), 'url("https://cdn.test/a%0Db")');
+  assert.equal(assetUrl("https://cdn.test/a\fb"), 'url("https://cdn.test/a%0Cb")');
+  assert.equal(assetUrl("https://cdn.test/a\x7fb"), 'url("https://cdn.test/a%7Fb")');
+  assert.equal(assetUrl("https://cdn.test/a'(b)"), 'url("https://cdn.test/a%27%28b%29")');
+});
+
+test("assetUrl keeps an injection payload inside the url() string token", () => {
+  assert.equal(
+    assetUrl('https://cdn.test/x"); background:red;//'),
+    'url("https://cdn.test/x%22%29; background:red;//")',
+  );
+});
+
+test("assetUrl rejects non-http(s) and relative sources", () => {
+  assert.equal(assetUrl("javascript:alert(1)"), null);
+  assert.equal(assetUrl("/relative/a.png"), null);
+  assert.equal(assetUrl('x"); background:red;//'), null);
+});
+
+test("backgroundStyles treats a javascript: or relative asset as missing", () => {
+  const w = warnings();
+  assert.deepEqual(backgroundStyles([{ type: "IMAGE", imageRef: "bad" }], { "image:bad": "javascript:alert(1)" }, w), {});
+  assert.deepEqual(backgroundStyles([{ type: "IMAGE", imageRef: "rel" }], { "image:rel": "/a.png" }, w), {});
+  assert.deepEqual(w, { approximatedGradients: 0, missingAssets: 2 });
+});
+
+test("backgroundStyles guards degenerate gradients", () => {
+  const w = warnings();
+  assert.deepEqual(backgroundStyles([{ type: "GRADIENT_LINEAR", gradientStops: [] }], {}, w), {});
+  assert.deepEqual(backgroundStyles([{ type: "GRADIENT_RADIAL", gradientStops: [] }], {}, w), {});
+  assert.deepEqual(backgroundStyles([{ type: "GRADIENT_LINEAR", gradientStops: [{ position: 0, color: black }] }], {}, w), {
+    backgroundImage: "linear-gradient(#000000, #000000)",
+    backgroundSize: "auto",
+    backgroundRepeat: "no-repeat",
+    backgroundPosition: "center",
+  });
+  assert.deepEqual(w, { approximatedGradients: 0, missingAssets: 0 });
 });

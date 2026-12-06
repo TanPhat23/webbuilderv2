@@ -23,7 +23,34 @@ export function linearAngle(p: FigmaPaint): number {
   return round((deg + 360) % 360);
 }
 
-export const assetUrl = (src: string): string => `url("${src.replace(/["\\\n]/g, encodeURIComponent)}")`;
+const URL_ESCAPES = new Map<string, string>([
+  ["'", "%27"],
+  ["(", "%28"],
+  [")", "%29"],
+  ['"', "%22"],
+  ["\\", "%5C"],
+]);
+
+/**
+ * Returns a CSS url("...") value, or null unless src is an absolute http(s) URL.
+ * Control characters, quotes, backslashes and parentheses are percent-encoded so
+ * the value cannot end the CSS string token or inject declarations.
+ */
+export function assetUrl(src: string): string | null {
+  let protocol: string;
+  try {
+    protocol = new URL(src).protocol;
+  } catch {
+    return null;
+  }
+  if (protocol !== "https:" && protocol !== "http:") return null;
+  const safe = Array.from(src, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return encodeURIComponent(ch);
+    return URL_ESCAPES.get(ch) ?? ch;
+  }).join("");
+  return `url("${safe}")`;
+}
 
 const stops = (p: FigmaPaint) =>
   (p.gradientStops ?? []).map((s) => `${cssColor(s.color, p.opacity ?? 1)} ${round(s.position * 100)}%`).join(", ");
@@ -38,9 +65,13 @@ function paintLayer(p: FigmaPaint, assets: Assets, w: PaintWarnings): Layer | nu
     case "SOLID":
       return p.color ? plain(flat(cssColor(p.color, p.opacity ?? 1))) : null;
     case "GRADIENT_LINEAR":
-      return plain(`linear-gradient(${linearAngle(p)}deg, ${stops(p)})`);
-    case "GRADIENT_RADIAL":
-      return plain(`radial-gradient(${stops(p)})`);
+    case "GRADIENT_RADIAL": {
+      // CSS needs at least two colour stops; one stop degrades to a flat colour, none to no layer.
+      const [first, second] = p.gradientStops ?? [];
+      if (!first) return null;
+      if (!second) return plain(flat(cssColor(first.color, p.opacity ?? 1)));
+      return plain(p.type === "GRADIENT_LINEAR" ? `linear-gradient(${linearAngle(p)}deg, ${stops(p)})` : `radial-gradient(${stops(p)})`);
+    }
     case "GRADIENT_ANGULAR":
     case "GRADIENT_DIAMOND": {
       w.approximatedGradients++;
@@ -49,12 +80,13 @@ function paintLayer(p: FigmaPaint, assets: Assets, w: PaintWarnings): Layer | nu
     }
     case "IMAGE": {
       const src = p.imageRef ? assets[`image:${p.imageRef}`] : undefined;
-      if (!src) {
+      const image = src ? assetUrl(src) : null;
+      if (!image) {
         w.missingAssets++;
         return null;
       }
       const mode = p.scaleMode ?? "FILL";
-      return { image: assetUrl(src), size: BG_SIZE[mode] ?? "cover", repeat: mode === "TILE" ? "repeat" : "no-repeat" };
+      return { image, size: BG_SIZE[mode] ?? "cover", repeat: mode === "TILE" ? "repeat" : "no-repeat" };
     }
     default:
       return null;
