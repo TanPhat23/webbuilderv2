@@ -1,7 +1,12 @@
 import type { SiteApiPage } from "../types/site";
 import type { Project } from "../projects/project.interface";
 import type { EditorElement } from "../types/global.type";
-import type { SiteAuthUser } from "../lib/site-auth";
+import {
+  readElementAuthRoles,
+  readElementAuthVisibility,
+  shouldRenderForAuthVisibility,
+  type SiteAuthUser,
+} from "../lib/site-auth";
 import { resolveElements } from "../projects/resolve-elements";
 import { ApiError, isApiError } from "../lib/api-error";
 import { resolveRoutePage } from "../lib/site-routing";
@@ -96,7 +101,6 @@ async function readProjectWithDraftFallback(
         if (!isApiError(draftError) || ![401, 403, 404].includes(draftError.status)) {
           throw draftError;
         }
-        // Fall through to public read if preview session expired or was revoked.
       }
     }
     return { project: await reads.project(id) };
@@ -137,6 +141,33 @@ function collectComponentIds(
   return componentIds;
 }
 
+function filterElementsByAuthVisibility(
+  elements: readonly EditorElement[],
+  user: SiteAuthUser | null,
+): EditorElement[] {
+  const out: EditorElement[] = [];
+  for (const element of elements) {
+    if (
+      !shouldRenderForAuthVisibility(
+        readElementAuthVisibility(element.settings),
+        user,
+        readElementAuthRoles(element.settings),
+      )
+    ) {
+      continue;
+    }
+    if ("elements" in element && Array.isArray(element.elements)) {
+      out.push({
+        ...element,
+        elements: filterElementsByAuthVisibility(element.elements, user),
+      });
+    } else {
+      out.push(element);
+    }
+  }
+  return out;
+}
+
 function resolvePageTree(
   project: Project,
   allPages: SiteApiPage[],
@@ -155,12 +186,16 @@ function resolvePageTree(
   const pageElements = projectElements.filter((element) => element.pageId === page.id);
   const routeIds = new Set(pages.map(({ id: routeId }) => routeId));
   const componentIds = collectComponentIds(allPages, projectElements, hasToken);
-  const elements = resolveElements({
+  const resolved = resolveElements({
     page: pageElements,
     project: projectElements,
     pageIds: routeIds,
     componentIds,
   });
+  const elements =
+    !hasToken && user !== undefined
+      ? filterElementsByAuthVisibility(resolved, user)
+      : resolved;
   return {
     project,
     page,
@@ -175,20 +210,41 @@ function resolvePageTree(
   };
 }
 
-export async function fetchPreviewSite(
-  id: string,
-  reads: PreviewReads,
-  pageTarget?: string,
-): Promise<LoadedSitePageData> {
-  const { project, token } = await readProjectWithDraftFallback(id, reads);
-  const allPages = await reads.pages(id, token);
+async function resolveMatchedSitePage(params: {
+  readonly project: Project;
+  readonly allPages: SiteApiPage[];
+  readonly hasToken: boolean;
+  readonly target?: string;
+  readonly resolveAuth?: (
+    project: Project,
+    page: SiteApiPage,
+    matchedPath: string,
+  ) => Promise<ResolvedSiteAuthResult>;
+  readonly loadCmsItem?: (
+    contentTypeId: string,
+    itemSlug: string,
+    user: SiteAuthUser | null | undefined,
+  ) => Promise<Record<string, unknown> | null>;
+  readonly loadElements: () => Promise<EditorElement[]>;
+  readonly compileCss?: (elements: readonly EditorElement[]) => Promise<string>;
+}): Promise<LoadedSitePageData> {
+  const {
+    project,
+    allPages,
+    hasToken,
+    target,
+    resolveAuth,
+    loadCmsItem,
+    loadElements,
+    compileCss,
+  } = params;
   const pages = allPages.filter((page) => !page.deletedAt && page.type !== "cp");
-  const matched = resolveRoutePage(pages, pageTarget);
+  const matched = resolveRoutePage(pages, target);
   if (!matched) throw new ApiError("Page not found", 404, "not_found");
 
   let user: SiteAuthUser | null | undefined;
-  if (reads.resolveAuth) {
-    const authOutcome = await reads.resolveAuth(
+  if (resolveAuth) {
+    const authOutcome = await resolveAuth(
       project,
       matched.page,
       matched.matchedPath,
@@ -207,32 +263,54 @@ export async function fetchPreviewSite(
     matched.page.type === "dp" &&
     matched.page.contentTypeId &&
     matched.itemSlug &&
-    reads.cmsItem
+    loadCmsItem
   ) {
-    const loaded = await reads.cmsItem(
+    const loaded = await loadCmsItem(
       matched.page.contentTypeId,
       matched.itemSlug,
-      token,
       user,
     );
     if (!loaded) throw new ApiError("Content item not found", 404, "not_found");
     cmsItem = loaded;
   }
 
-  const projectElements = await reads.elements(id, token);
+  const projectElements = await loadElements();
   const resolved = resolvePageTree(
     project,
     allPages,
     projectElements,
-    Boolean(token),
-    pageTarget,
+    hasToken,
+    target,
     cmsItem,
     user,
   );
-  if (!reads.compileCss) return resolved;
+  if (!compileCss) return resolved;
 
-  const generatedCss = await reads.compileCss(resolved.elements);
+  const generatedCss = await compileCss(resolved.elements);
   return { ...resolved, generatedCss };
+}
+
+export async function fetchPreviewSite(
+  id: string,
+  reads: PreviewReads,
+  pageTarget?: string,
+): Promise<LoadedSitePageData> {
+  const { project, token } = await readProjectWithDraftFallback(id, reads);
+  const allPages = await reads.pages(id, token);
+  const loadCms = reads.cmsItem;
+  return resolveMatchedSitePage({
+    project,
+    allPages,
+    hasToken: Boolean(token),
+    target: pageTarget,
+    resolveAuth: reads.resolveAuth,
+    loadCmsItem: loadCms
+      ? (contentTypeId, itemSlug, user) =>
+          loadCms(contentTypeId, itemSlug, token, user)
+      : undefined,
+    loadElements: () => reads.elements(id, token),
+    compileCss: reads.compileCss,
+  });
 }
 
 export async function fetchSubdomainSite(
@@ -245,54 +323,14 @@ export async function fetchSubdomainSite(
   if (!projectId) throw new ApiError("Project not found", 404, "not_found");
 
   const allPages = await reads.pages(projectId);
-  const pages = allPages.filter((page) => !page.deletedAt && page.type !== "cp");
-  const matched = resolveRoutePage(pages, pathname);
-  if (!matched) throw new ApiError("Page not found", 404, "not_found");
-
-  let user: SiteAuthUser | null | undefined;
-  if (reads.resolveAuth) {
-    const authOutcome = await reads.resolveAuth(
-      project,
-      matched.page,
-      matched.matchedPath,
-    );
-    if (authOutcome.redirectTo) {
-      throw new AuthRedirectError(authOutcome.redirectTo);
-    }
-    if (authOutcome.forbidden) {
-      throw new AuthForbiddenError();
-    }
-    user = authOutcome.user;
-  }
-
-  let cmsItem: Record<string, unknown> | undefined;
-  if (
-    matched.page.type === "dp" &&
-    matched.page.contentTypeId &&
-    matched.itemSlug &&
-    reads.cmsItem
-  ) {
-    const loaded = await reads.cmsItem(
-      matched.page.contentTypeId,
-      matched.itemSlug,
-      user,
-    );
-    if (!loaded) throw new ApiError("Content item not found", 404, "not_found");
-    cmsItem = loaded;
-  }
-
-  const projectElements = await reads.elements(projectId);
-  const resolved = resolvePageTree(
+  return resolveMatchedSitePage({
     project,
     allPages,
-    projectElements,
-    false,
-    pathname,
-    cmsItem,
-    user,
-  );
-  if (!reads.compileCss) return resolved;
-
-  const generatedCss = await reads.compileCss(resolved.elements);
-  return { ...resolved, generatedCss };
+    hasToken: false,
+    target: pathname,
+    resolveAuth: reads.resolveAuth,
+    loadCmsItem: reads.cmsItem,
+    loadElements: () => reads.elements(projectId),
+    compileCss: reads.compileCss,
+  });
 }

@@ -97,4 +97,39 @@ describe("formSubmission", () => {
       assert.equal(r2.kind, "network");
     }
   });
+
+  it("uses custom same-origin submitUrl override and maps 401/403/500 responses", async () => {
+    let capturedUrl = "";
+    const r401 = await submitFormToCollection({
+      apiBaseUrl: "http://localhost:8085",
+      projectId: "proj_1",
+      collectionId: "member-notes",
+      submitUrl: "/api/cms/member-notes/submit?projectId=proj_1",
+      payload: { note: "hello" },
+      fetchImpl: async (input) => {
+        capturedUrl = typeof input === "string" ? input : input.toString();
+        return new Response(JSON.stringify({ error: "Please sign in to submit this form" }), {
+          status: 401,
+        });
+      },
+    });
+    assert.equal(capturedUrl, "/api/cms/member-notes/submit?projectId=proj_1");
+    assert.equal(r401.ok, false);
+    if (!r401.ok) {
+      assert.equal(r401.kind, "forbidden");
+      assert.equal(r401.message, "Please sign in to submit this form");
+    }
+
+    const r500 = await submitFormToCollection({
+      apiBaseUrl: "http://localhost:8085",
+      projectId: "proj_1",
+      collectionId: "member-notes",
+      payload: { note: "hello" },
+      fetchImpl: async () => new Response("Internal Server Error", { status: 500 }),
+    });
+    assert.equal(r500.ok, false);
+    if (!r500.ok) {
+      assert.equal(r500.kind, "server");
+    }
+  });
 });

@@ -24,8 +24,10 @@ import {
 import {
   buildLoginRedirectHref,
   hasAnyRequiredRole,
+  isPageAuthProtected,
   normalizeAllowedRoles,
   parseProjectAuthConfig,
+  resolveMissingAuthConfigOutcome,
 } from "@webbuilder/site-runtime/auth";
 import { resolveSiteSessionFromCookie } from "@webbuilder/site-runtime/supabase-auth";
 import { compileProjectTailwindCss } from "@webbuilder/site-runtime/tailwind-ssr";
@@ -50,10 +52,16 @@ async function resolveSiteAuthForRequest(
   page: SiteApiPage,
   matchedPath: string,
   mode: SiteRoutingMode,
-): Promise<ResolvedSiteAuthResult> {
+): Promise<{ readonly auth: ResolvedSiteAuthResult; readonly accessToken?: string }> {
+  const requiredRoles = normalizeAllowedRoles(page.allowedRoles);
+  const requiresAuth = isPageAuthProtected(page);
   const cfg = parseProjectAuthConfig(project.authConfig);
   if (!cfg || !project.id) {
-    return { user: null };
+    const fallback = resolveMissingAuthConfigOutcome(page);
+    if (fallback.forbidden) {
+      setResponseHeader("Cache-Control", "private, no-store");
+    }
+    return { auth: fallback };
   }
 
   setResponseHeader("Cache-Control", "private, no-store");
@@ -76,14 +84,11 @@ async function resolveSiteAuthForRequest(
     appendResponseHeader("Set-Cookie", session.setCookieHeader);
   }
 
-  const requiredRoles = normalizeAllowedRoles(page.allowedRoles);
-  const requiresAuth = Boolean(page.requireAuth) || requiredRoles.length > 0;
-
   if (requiresAuth && !session.user) {
     const loginHref = buildLoginRedirectHref(mode, cfg.loginPath, matchedPath);
     const currentHref = buildSiteHref(mode, matchedPath);
     if (loginHref !== currentHref) {
-      return { user: null, redirectTo: loginHref };
+      return { auth: { user: null, redirectTo: loginHref } };
     }
   }
 
@@ -91,10 +96,16 @@ async function resolveSiteAuthForRequest(
     requiredRoles.length > 0 &&
     !hasAnyRequiredRole(session.user, requiredRoles)
   ) {
-    return { user: session.user, forbidden: true };
+    return {
+      auth: { user: session.user, forbidden: true },
+      ...(session.accessToken ? { accessToken: session.accessToken } : {}),
+    };
   }
 
-  return { user: session.user };
+  return {
+    auth: { user: session.user },
+    ...(session.accessToken ? { accessToken: session.accessToken } : {}),
+  };
 }
 
 const isId = (value: unknown): value is string =>
@@ -122,6 +133,7 @@ export const getPreviewSite = createServerFn({
     setResponseHeader("Cache-Control", "private, no-store");
     const cookieHeader = getRequestHeader("cookie");
     const previewToken = readPreviewTokenFromCookieHeader(cookieHeader, id);
+    let resolvedAccessToken: string | undefined;
 
     try {
       return await fetchPreviewSite(
@@ -152,7 +164,12 @@ export const getPreviewSite = createServerFn({
             }
             try {
               const visitorHeaders = siteUser
-                ? await buildVisitorAuthHeaders(id, siteUser, cookieHeader)
+                ? await buildVisitorAuthHeaders(
+                    id,
+                    siteUser,
+                    cookieHeader,
+                    resolvedAccessToken,
+                  )
                 : {};
               return await fetchProjectCmsItem(
                 id,
@@ -165,11 +182,14 @@ export const getPreviewSite = createServerFn({
               throw error;
             }
           },
-          resolveAuth: (project, page, matchedPath) =>
-            resolveSiteAuthForRequest(project, page, matchedPath, {
+          resolveAuth: async (project, page, matchedPath) => {
+            const outcome = await resolveSiteAuthForRequest(project, page, matchedPath, {
               kind: "preview",
               projectId: id,
-            }),
+            });
+            resolvedAccessToken = outcome.accessToken;
+            return outcome.auth;
+          },
           compileCss: (elements) => compileProjectTailwindCss(elements),
         },
         pageTarget ?? pageId,
@@ -207,6 +227,7 @@ export const getSubdomainSite = createServerFn({
       "public, max-age=30, stale-while-revalidate=60",
     );
     let resolvedProjectId = "";
+    let resolvedAccessToken: string | undefined;
     try {
       return await fetchSubdomainSite(
         subdomain,
@@ -227,6 +248,7 @@ export const getSubdomainSite = createServerFn({
                       resolvedProjectId,
                       siteUser,
                       cookieHeader,
+                      resolvedAccessToken,
                     )
                   : {};
                 return await fetchProjectCmsItem(
@@ -242,11 +264,14 @@ export const getSubdomainSite = createServerFn({
               throw error;
             }
           },
-          resolveAuth: (project, page, matchedPath) =>
-            resolveSiteAuthForRequest(project, page, matchedPath, {
+          resolveAuth: async (project, page, matchedPath) => {
+            const outcome = await resolveSiteAuthForRequest(project, page, matchedPath, {
               kind: "domain",
               subdomain,
-            }),
+            });
+            resolvedAccessToken = outcome.accessToken;
+            return outcome.auth;
+          },
           compileCss: (elements) => compileProjectTailwindCss(elements),
         },
         pathname,

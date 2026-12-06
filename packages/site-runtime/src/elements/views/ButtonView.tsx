@@ -1,6 +1,6 @@
 import React from "react";
 import type { ButtonElement } from "../../types/elements";
-import { sanitizeRedirectPath } from "../../lib/site-auth";
+import { resolveClientNextPath } from "../../lib/site-auth";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
 import { buildSiteHref } from "../../lib/site-routing";
 import { previewLinkProps } from "../lib/link-props";
@@ -27,23 +27,27 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
   }
 
   const buttonType = element.settings?.buttonType ?? "button";
+  const rawHref = element.href?.trim();
+  const configuredTarget = rawHref
+    ? siteNav
+      ? buildSiteHref(siteNav.mode, rawHref)
+      : rawHref
+    : undefined;
+  const defaultHome = siteNav ? buildSiteHref(siteNav.mode, "/") : "/";
+
   const handleAuthActionClick = isLogoutButton
     ? async (): Promise<void> => {
         const projectId = siteNav?.projectId;
         if (!projectId) return;
-        await fetch("/api/site-auth/logout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId }),
-        });
-        const targetHref = element.href?.trim()
-          ? siteNav
-            ? buildSiteHref(siteNav.mode, element.href.trim())
-            : element.href.trim()
-          : siteNav
-            ? buildSiteHref(siteNav.mode, "/")
-            : "/";
-        window.location.assign(targetHref);
+        try {
+          await fetch("/api/site-auth/logout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ projectId }),
+          });
+        } finally {
+          window.location.assign(configuredTarget || defaultHome);
+        }
       }
     : isOAuthButton && oauthProvider
       ? (): void => {
@@ -53,11 +57,6 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
             typeof window !== "undefined"
               ? new URLSearchParams(window.location.search).get("next")
               : null;
-          const configuredTarget = element.href?.trim()
-            ? siteNav
-              ? buildSiteHref(siteNav.mode, element.href.trim())
-              : element.href.trim()
-            : undefined;
           const params = new URLSearchParams({
             projectId,
             provider: oauthProvider,
@@ -65,7 +64,11 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
           if (queryNext || configuredTarget) {
             params.set(
               "next",
-              sanitizeRedirectPath(queryNext || configuredTarget, "/"),
+              resolveClientNextPath({
+                queryNext,
+                configuredRedirect: configuredTarget,
+                defaultHome,
+              }),
             );
           }
           if (siteNav?.mode.kind === "preview") {

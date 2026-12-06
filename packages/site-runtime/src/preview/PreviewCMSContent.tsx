@@ -7,9 +7,9 @@ import { useSiteNavigationOptional } from "../elements/context/SiteNavigationCon
 import { usePublicCMSQuery, useCMSItemList } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
 
-const parseItem = (body: unknown): Record<string, unknown> | undefined =>
+const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
-    ? (body as Record<string, unknown>)
+    ? Object.fromEntries(Object.entries(body))
     : undefined;
 
 type RenderElements = (
@@ -57,10 +57,7 @@ export function PreviewCMSCollection({
   return (
     <View element={element} rootProps={rootProps} mode="preview">
       {items.map((item, index) => {
-        const record =
-          typeof item === "object" && item !== null
-            ? (item as Record<string, unknown>)
-            : {};
+        const record = toRecord(item) ?? {};
         const key =
           typeof record.id === "string" || typeof record.id === "number"
             ? record.id
@@ -103,7 +100,7 @@ export function PreviewCMSItem({
     effectiveContentTypeId && effectiveSlug
       ? `/api/cms/${encodeURIComponent(effectiveContentTypeId)}/item/${encodeSlugPath(effectiveSlug)}${projectQuery}`
       : null,
-    parseItem,
+    toRecord,
     undefined,
   );
 

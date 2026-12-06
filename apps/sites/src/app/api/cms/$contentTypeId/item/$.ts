@@ -2,15 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { isApiError } from "@webbuilder/site-runtime/api-error";
 import { verifySameOriginRequest } from "@webbuilder/site-runtime/supabase-auth";
 import {
+  buildCmsResponseHeaders,
   deleteProjectCmsItem,
   fetchPreviewCmsItem,
   fetchProjectCmsItem,
   fetchPublicCmsItem,
-  readPreviewTokenFromCookieHeader,
   resolveVisitorHeadersForRequest,
+  SAFE_CMS_PROJECT_ID,
+  serveCmsReadRequest,
 } from "@/server/go-api";
-
-const SAFE_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function decodeSlugSplat(raw: string | undefined): string {
   if (!raw) return "";
@@ -44,64 +44,16 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/item/$")({
         const url = new URL(request.url);
         const projectId = url.searchParams.get("projectId")?.trim() ?? "";
 
-        try {
-          if (projectId && SAFE_PROJECT_ID.test(projectId)) {
-            const previewToken = readPreviewTokenFromCookieHeader(
-              request.headers.get("cookie"),
-              projectId,
-            );
-            if (previewToken) {
-              const draftItem = await fetchPreviewCmsItem(
-                projectId,
-                contentTypeId,
-                slug,
-                previewToken,
-              );
-              return Response.json(draftItem, {
-                headers: { "Cache-Control": "private, no-store" },
-              });
-            }
-
-            const visitorAuth = await resolveVisitorHeadersForRequest(
-              projectId,
-              request,
-            );
-            const scopedItem = await fetchProjectCmsItem(
-              projectId,
-              contentTypeId,
-              slug,
-              visitorAuth.headers,
-            );
-            const headers = new Headers({
-              "Cache-Control": visitorAuth.authenticated
-                ? "private, no-store"
-                : "public, max-age=15, stale-while-revalidate=60",
-            });
-            if (visitorAuth.setCookieHeader) {
-              headers.append("Set-Cookie", visitorAuth.setCookieHeader);
-            }
-            return Response.json(scopedItem, { headers });
-          }
-
-          const item = await fetchPublicCmsItem(contentTypeId, slug);
-          return Response.json(item, {
-            headers: {
-              "Cache-Control": "public, max-age=15, stale-while-revalidate=60",
-            },
-          });
-        } catch (error: unknown) {
-          if (isApiError(error)) {
-            return Response.json(
-              { error: error.message },
-              { status: error.status },
-            );
-          }
-          console.error("Error fetching CMS content item:", error);
-          return Response.json(
-            { error: "Failed to fetch CMS item" },
-            { status: 500 },
-          );
-        }
+        return serveCmsReadRequest({
+          request,
+          projectId,
+          errorLabel: "fetch CMS item",
+          fetchDraft: (previewToken) =>
+            fetchPreviewCmsItem(projectId, contentTypeId, slug, previewToken),
+          fetchScoped: (headers) =>
+            fetchProjectCmsItem(projectId, contentTypeId, slug, headers),
+          fetchPublic: () => fetchPublicCmsItem(contentTypeId, slug),
+        });
       },
       DELETE: async ({ params, request }) => {
         if (!verifySameOriginRequest(request)) {
@@ -114,7 +66,7 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/item/$")({
         const itemId = decodeSlugSplat(params._splat);
         const url = new URL(request.url);
         const projectId = url.searchParams.get("projectId")?.trim() ?? "";
-        if (!contentTypeId || !itemId || !SAFE_PROJECT_ID.test(projectId)) {
+        if (!contentTypeId || !itemId || !SAFE_CMS_PROJECT_ID.test(projectId)) {
           return Response.json(
             { error: "Content type ID, item ID, and valid projectId are required" },
             { status: 400 },
@@ -127,7 +79,13 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/item/$")({
         if (!visitorAuth.authenticated) {
           return Response.json(
             { error: "Please sign in to delete this item." },
-            { status: 401, headers: { "Cache-Control": "private, no-store" } },
+            {
+              status: 401,
+              headers: buildCmsResponseHeaders({
+                isPrivate: true,
+                setCookieHeader: visitorAuth.setCookieHeader,
+              }),
+            },
           );
         }
         try {
@@ -137,22 +95,28 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/item/$")({
             itemId,
             visitorAuth.headers,
           );
-          const headers = new Headers({ "Cache-Control": "private, no-store" });
-          if (visitorAuth.setCookieHeader) {
-            headers.append("Set-Cookie", visitorAuth.setCookieHeader);
-          }
-          return new Response(null, { status: 204, headers });
+          return new Response(null, {
+            status: 204,
+            headers: buildCmsResponseHeaders({
+              isPrivate: true,
+              setCookieHeader: visitorAuth.setCookieHeader,
+            }),
+          });
         } catch (error: unknown) {
+          const headers = buildCmsResponseHeaders({
+            isPrivate: true,
+            setCookieHeader: visitorAuth.setCookieHeader,
+          });
           if (isApiError(error)) {
             return Response.json(
               { error: error.message },
-              { status: error.status, headers: { "Cache-Control": "private, no-store" } },
+              { status: error.status, headers },
             );
           }
           console.error("Error deleting CMS item:", error);
           return Response.json(
             { error: "Failed to delete CMS item" },
-            { status: 500, headers: { "Cache-Control": "private, no-store" } },
+            { status: 500, headers },
           );
         }
       },

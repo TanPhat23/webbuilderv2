@@ -20,6 +20,13 @@ const AUTH_VISIBILITY_OPTIONS: ReadonlyArray<{
   { value: "guest", label: "Guests only" },
 ];
 
+function cloneSettingsRecord(settings: unknown): Record<string, unknown> {
+  if (settings === null || typeof settings !== "object" || Array.isArray(settings)) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(settings));
+}
+
 export default function AuthVisibilityConfiguration(): React.JSX.Element | null {
   const selectedElement = useSelectedElement();
   const updateElement = useUpdateElement();
@@ -31,9 +38,7 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
   const currentRoles = readElementAuthRoles(selectedElement.settings);
 
   const handleChange = (value: string): void => {
-    const nextSettings: Record<string, unknown> = {
-      ...((selectedElement.settings as Record<string, unknown> | null) ?? {}),
-    };
+    const nextSettings = cloneSettingsRecord(selectedElement.settings);
     if (
       value === "authenticated" ||
       value === "guest" ||
@@ -51,9 +56,7 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
   };
 
   const handleRolesChange = (rawValue: string): void => {
-    const nextSettings: Record<string, unknown> = {
-      ...((selectedElement.settings as Record<string, unknown> | null) ?? {}),
-    };
+    const nextSettings = cloneSettingsRecord(selectedElement.settings);
     const parsed = normalizeAllowedRoles(rawValue);
     if (parsed.length > 0) {
       nextSettings.authRoles = parsed;

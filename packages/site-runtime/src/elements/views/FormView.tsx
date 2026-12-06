@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import type { FormElement } from "../../types/elements";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
-import { sanitizeRedirectPath, type FormAuthAction } from "../../lib/site-auth";
+import { isSafeRedirectHref, resolveClientNextPath, sanitizeRedirectPath, type FormAuthAction } from "../../lib/site-auth";
 import { buildSiteHref } from "../../lib/site-routing";
 import type { ViewProps } from "../view-props";
 import {
@@ -223,6 +223,67 @@ function buildClientAuthRequest(opts: {
   }
 }
 
+function resolveAuthSuccessOutcome(opts: {
+  readonly authAction: FormAuthAction;
+  readonly body: unknown;
+  readonly configuredRedirect?: string;
+  readonly customMessage?: string;
+  readonly defaultHome: string;
+  readonly nextPath: string;
+}):
+  | { readonly kind: "redirect"; readonly location: string }
+  | { readonly kind: "message"; readonly message: string; readonly resetForm: boolean } {
+  const { authAction, body, configuredRedirect, customMessage, defaultHome, nextPath } = opts;
+
+  if (authAction === "logout") {
+    return { kind: "redirect", location: configuredRedirect || defaultHome };
+  }
+  if (authAction === "magic-link" || authAction === "forgot-password") {
+    const defaultMsg =
+      authAction === "magic-link"
+        ? "Check your email for a sign-in link."
+        : "If an account exists for that email, a password reset link has been sent.";
+    return { kind: "message", message: customMessage || defaultMsg, resetForm: true };
+  }
+  if (
+    authAction === "reset-password" ||
+    authAction === "update-profile" ||
+    authAction === "change-password"
+  ) {
+    if (configuredRedirect) {
+      return { kind: "redirect", location: configuredRedirect };
+    }
+    const emailChangePending =
+      authAction === "update-profile" &&
+      readRecordBool(body, "emailChangePending");
+    const defaultMessage =
+      authAction === "reset-password"
+        ? "Your password has been updated."
+        : authAction === "change-password"
+          ? "Your password has been changed."
+          : emailChangePending
+            ? "Profile updated. Check your new email inbox to confirm your email change."
+            : "Your profile has been updated.";
+    return {
+      kind: "message",
+      message: customMessage || defaultMessage,
+      resetForm: authAction !== "update-profile",
+    };
+  }
+  if (readRecordBool(body, "confirmationRequired")) {
+    return {
+      kind: "message",
+      message: customMessage || "Check your email to confirm your account.",
+      resetForm: true,
+    };
+  }
+  const bodyRedirect = readRecordString(body, "redirectTo");
+  const redirectTo = bodyRedirect
+    ? sanitizeRedirectPath(bodyRedirect, defaultHome)
+    : nextPath;
+  return { kind: "redirect", location: redirectTo };
+}
+
 export default function FormView({
   element,
   rootProps,
@@ -276,10 +337,11 @@ export default function FormView({
         : settings.redirectUrl.trim()
       : undefined;
     const defaultHome = siteNav ? buildSiteHref(siteNav.mode, "/") : "/";
-    const nextPath = sanitizeRedirectPath(
-      queryNext || configuredRedirect,
+    const nextPath = resolveClientNextPath({
+      queryNext,
+      configuredRedirect,
       defaultHome,
-    );
+    });
 
     try {
       const prepared = buildClientAuthRequest({
@@ -314,71 +376,22 @@ export default function FormView({
         return;
       }
 
-      if (authAction === "logout") {
-        window.location.assign(configuredRedirect || defaultHome);
+      const outcome = resolveAuthSuccessOutcome({
+        authAction,
+        body,
+        configuredRedirect,
+        customMessage: settings.successMessage?.trim(),
+        defaultHome,
+        nextPath,
+      });
+      if (outcome.kind === "redirect") {
+        window.location.assign(outcome.location);
         return;
       }
-
-      if (authAction === "magic-link" || authAction === "forgot-password") {
+      if (outcome.resetForm) {
         formEl.reset();
-        const defaultMsg =
-          authAction === "magic-link"
-            ? "Check your email for a sign-in link."
-            : "If an account exists for that email, a password reset link has been sent.";
-        setSubmitState({
-          status: "success",
-          message: settings.successMessage?.trim() || defaultMsg,
-        });
-        return;
       }
-
-      if (
-        authAction === "reset-password" ||
-        authAction === "update-profile" ||
-        authAction === "change-password"
-      ) {
-        if (configuredRedirect) {
-          window.location.assign(configuredRedirect);
-          return;
-        }
-        if (authAction !== "update-profile") {
-          formEl.reset();
-        }
-        const emailChangePending =
-          authAction === "update-profile" &&
-          readRecordBool(body, "emailChangePending");
-        const defaultMessage =
-          authAction === "reset-password"
-            ? "Your password has been updated."
-            : authAction === "change-password"
-              ? "Your password has been changed."
-              : emailChangePending
-                ? "Profile updated. Check your new email inbox to confirm your email change."
-                : "Your profile has been updated.";
-        setSubmitState({
-          status: "success",
-          message: settings.successMessage?.trim() || defaultMessage,
-        });
-        return;
-      }
-
-      if (readRecordBool(body, "confirmationRequired")) {
-        formEl.reset();
-        setSubmitState({
-          status: "success",
-          message:
-            settings.successMessage?.trim() ||
-            "Check your email to confirm your account.",
-        });
-        return;
-      }
-
-      const bodyRedirect = readRecordString(body, "redirectTo");
-      const redirectTo = bodyRedirect
-        ? sanitizeRedirectPath(bodyRedirect, defaultHome)
-        : nextPath;
-
-      window.location.assign(redirectTo);
+      setSubmitState({ status: "success", message: outcome.message });
     } catch {
       setSubmitState({
         status: "error",
@@ -419,8 +432,9 @@ export default function FormView({
         settings.successMessage?.trim() ||
         "Thanks! Your submission was received.";
       setSubmitState({ status: "success", message });
-      if (settings.redirectUrl && settings.redirectUrl.trim().length > 0) {
-        window.location.assign(settings.redirectUrl.trim());
+      const safeRedirect = settings.redirectUrl?.trim();
+      if (safeRedirect && isSafeRedirectHref(safeRedirect)) {
+        window.location.assign(safeRedirect);
       }
       return;
     }

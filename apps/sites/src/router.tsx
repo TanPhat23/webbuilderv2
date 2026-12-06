@@ -38,6 +38,9 @@ function rewriteSubdomainOutput(url: URL): URL {
 export function getRouter() {
   return createRouter({
     routeTree,
+    defaultStaleTime: 0,
+    defaultGcTime: 0,
+    defaultPreloadStaleTime: 0,
     scrollRestoration: true,
     rewrite: {
       input: ({ url }) => rewriteSubdomainInput(url),

@@ -7,20 +7,30 @@ import {
 } from "../lib/site-auth";
 import { buildSiteHref } from "../lib/site-routing";
 import {
+  buildCallbackCsrfSetCookie,
+  buildClearCallbackCsrfCookie,
   buildClearPkceCookie,
+  buildClearSessionCookie,
   buildMagicLinkCallbackUrl,
   buildPkceSetCookie,
   buildSessionSetCookie,
   buildSupabaseOAuthAuthorizeUrl,
   checkAuthRateLimit,
+  extractAccessTokenFromCookieHeader,
+  generateCallbackCsrfNonce,
   generatePkcePair,
   isSecureRequest,
   readCookieFromHeader,
   resolveAuthenticatedSession,
+  safeCallbackCsrfCookieName,
   safePkceCookieName,
   supabaseExchangeCodeForSession,
+  supabaseGetUser,
+  supabaseSendMagicLink,
   supabaseSendPasswordReset,
   supabaseSignInWithPassword,
+  supabaseSignOut,
+  supabaseSignUp,
   supabaseUpdateUser,
   supabaseVerifyOtp,
   verifySameOriginRequest,
@@ -31,6 +41,42 @@ export type ProjectAuthConfigLoader = (
   projectId: string,
   request: Request,
 ) => Promise<ProjectAuthConfig | null>;
+
+const LoginSchema = z.object({
+  projectId: z.string().min(1).max(255),
+  email: z.string().trim().email("Please enter a valid email address").max(320),
+  password: z.string().min(1, "Password is required").max(512),
+  next: z.string().max(512).optional(),
+});
+
+const SignupSchema = z.object({
+  projectId: z.string().min(1).max(255),
+  email: z.string().trim().email("Please enter a valid email address").max(320),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters")
+    .max(512),
+  name: z.string().trim().max(160).optional(),
+  next: z.string().max(512).optional(),
+});
+
+const MagicLinkSchema = z.object({
+  projectId: z.string().min(1).max(255),
+  email: z.string().trim().email("Please enter a valid email address").max(320),
+  next: z.string().max(512).optional(),
+});
+
+const LogoutSchema = z.object({
+  projectId: z.string().min(1).max(255),
+});
+
+const SessionHandoffSchema = z.object({
+  projectId: z.string().min(1).max(255),
+  accessToken: z.string().min(10).max(4096),
+  refreshToken: z.string().max(4096).optional(),
+  expiresIn: z.number().int().positive().max(86400 * 30).optional(),
+  next: z.string().max(512).optional(),
+});
 
 const ForgotPasswordSchema = z.object({
   projectId: z.string().min(1).max(255),
@@ -90,25 +136,35 @@ function jsonError(
   );
 }
 
-type PreparedAuthRequest<T extends { readonly projectId: string }> =
-  | { readonly ok: true; readonly data: T; readonly cfg: ProjectAuthConfig }
+function textError(
+  message: string,
+  status: number,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(message, {
+    status,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      ...noStoreHeaders(extraHeaders),
+    },
+  });
+}
+
+type ParsedJsonBody<T> =
+  | { readonly ok: true; readonly data: T }
   | { readonly ok: false; readonly response: Response };
 
-async function prepareAuthRequest<T extends { readonly projectId: string }>(
+async function parseJsonRequest<T>(
   request: Request,
-  action: string,
   schema: z.ZodType<T>,
-  loadConfig: ProjectAuthConfigLoader,
   invalidMessage: string,
-): Promise<PreparedAuthRequest<T>> {
+): Promise<ParsedJsonBody<T>> {
   if (!verifySameOriginRequest(request)) {
     return {
       ok: false,
       response: jsonError("Cross-site requests are not allowed", 403),
     };
   }
-
-  let parsedBody: T;
   try {
     const raw: unknown = await request.json();
     const checked = schema.safeParse(raw);
@@ -121,25 +177,38 @@ async function prepareAuthRequest<T extends { readonly projectId: string }>(
         ),
       };
     }
-    parsedBody = checked.data;
+    return { ok: true, data: checked.data };
   } catch {
     return {
       ok: false,
       response: jsonError("Invalid JSON payload", 400),
     };
   }
+}
 
-  if (!checkAuthRateLimit(request, parsedBody.projectId, action)) {
+type PreparedAuthRequest<T extends { readonly projectId: string }> =
+  | { readonly ok: true; readonly data: T; readonly cfg: ProjectAuthConfig }
+  | { readonly ok: false; readonly response: Response };
+
+async function prepareAuthRequest<T extends { readonly projectId: string }>(
+  request: Request,
+  action: string,
+  schema: z.ZodType<T>,
+  loadConfig: ProjectAuthConfigLoader,
+  invalidMessage: string,
+  rateLimitMessage = "Too many requests. Please try again shortly.",
+): Promise<PreparedAuthRequest<T>> {
+  const parsed = await parseJsonRequest(request, schema, invalidMessage);
+  if (!parsed.ok) return parsed;
+
+  if (!checkAuthRateLimit(request, parsed.data.projectId, action)) {
     return {
       ok: false,
-      response: jsonError(
-        "Too many requests. Please try again shortly.",
-        429,
-      ),
+      response: jsonError(rateLimitMessage, 429),
     };
   }
 
-  const cfg = await loadConfig(parsedBody.projectId, request);
+  const cfg = await loadConfig(parsed.data.projectId, request);
   if (!cfg) {
     return {
       ok: false,
@@ -150,7 +219,7 @@ async function prepareAuthRequest<T extends { readonly projectId: string }>(
     };
   }
 
-  return { ok: true, data: parsedBody, cfg };
+  return { ok: true, data: parsed.data, cfg };
 }
 
 type AuthenticatedAuthRequest<T extends { readonly projectId: string }> =
@@ -200,6 +269,185 @@ async function prepareAuthenticatedAuthRequest<
   }
 
   return { ok: true, data: prepared.data, cfg: prepared.cfg, session };
+}
+
+export async function handleLogin(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  const prepared = await prepareAuthRequest(
+    request,
+    "login",
+    LoginSchema,
+    loadConfig,
+    "Invalid login request",
+    "Too many login attempts. Please try again shortly.",
+  );
+  if (!prepared.ok) return prepared.response;
+
+  const { data, cfg } = prepared;
+  const result = await supabaseSignInWithPassword(cfg, data.email, data.password);
+  if (!result.ok) {
+    return jsonError(result.message, result.status);
+  }
+
+  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const cookie = buildSessionSetCookie(
+    data.projectId,
+    result.session,
+    isSecureRequest(request),
+  );
+  return Response.json(
+    { ok: true, user: result.session.user, redirectTo },
+    { status: 200, headers: noStoreHeaders({ "Set-Cookie": cookie }) },
+  );
+}
+
+export async function handleSignup(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  const prepared = await prepareAuthRequest(
+    request,
+    "signup",
+    SignupSchema,
+    loadConfig,
+    "Invalid signup request",
+    "Too many sign-up attempts. Please try again shortly.",
+  );
+  if (!prepared.ok) return prepared.response;
+
+  const { data, cfg } = prepared;
+  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const callbackUrl = buildMagicLinkCallbackUrl(
+    request,
+    data.projectId,
+    redirectTo,
+  );
+  const result = await supabaseSignUp(
+    cfg,
+    data.email,
+    data.password,
+    data.name,
+    callbackUrl,
+  );
+  if (!result.ok) {
+    return jsonError(result.message, result.status);
+  }
+
+  const cookieHeader = result.session
+    ? {
+        "Set-Cookie": buildSessionSetCookie(
+          data.projectId,
+          result.session,
+          isSecureRequest(request),
+        ),
+      }
+    : undefined;
+  return Response.json(
+    {
+      ok: true,
+      confirmationRequired: result.confirmationRequired,
+      user: result.session?.user ?? null,
+      redirectTo,
+    },
+    { status: 200, headers: noStoreHeaders(cookieHeader) },
+  );
+}
+
+export async function handleMagicLink(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  const prepared = await prepareAuthRequest(
+    request,
+    "magic-link",
+    MagicLinkSchema,
+    loadConfig,
+    "Invalid email address",
+    "Too many requests. Please wait before requesting another link.",
+  );
+  if (!prepared.ok) return prepared.response;
+
+  const { data, cfg } = prepared;
+  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const callbackUrl = buildMagicLinkCallbackUrl(
+    request,
+    data.projectId,
+    redirectTo,
+  );
+  const result = await supabaseSendMagicLink(cfg, data.email, callbackUrl);
+  if (!result.ok) {
+    return jsonError(result.message, result.status);
+  }
+  return Response.json({ ok: true }, { status: 200, headers: noStoreHeaders() });
+}
+
+export async function handleLogout(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  const parsed = await parseJsonRequest(
+    request,
+    LogoutSchema,
+    "projectId is required",
+  );
+  if (!parsed.ok) return parsed.response;
+
+  const { projectId } = parsed.data;
+  const cfg = await loadConfig(projectId, request);
+  const accessToken = extractAccessTokenFromCookieHeader(
+    request.headers.get("cookie"),
+    projectId,
+  );
+  if (cfg && accessToken) {
+    await supabaseSignOut(cfg, accessToken);
+  }
+
+  return Response.json(
+    { ok: true },
+    {
+      status: 200,
+      headers: noStoreHeaders({
+        "Set-Cookie": buildClearSessionCookie(projectId, isSecureRequest(request)),
+      }),
+    },
+  );
+}
+
+export async function handleSessionHandoff(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  const prepared = await prepareAuthRequest(
+    request,
+    "session",
+    SessionHandoffSchema,
+    loadConfig,
+    "Invalid session payload",
+  );
+  if (!prepared.ok) return prepared.response;
+
+  const { data, cfg } = prepared;
+  const verifiedUser = await supabaseGetUser(cfg, data.accessToken);
+  if (!verifiedUser) {
+    return jsonError("Invalid or expired session token", 401);
+  }
+
+  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const cookie = buildSessionSetCookie(
+    data.projectId,
+    {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      expiresIn: data.expiresIn,
+    },
+    isSecureRequest(request),
+  );
+  return Response.json(
+    { ok: true, user: verifiedUser, redirectTo },
+    { status: 200, headers: noStoreHeaders({ "Set-Cookie": cookie }) },
+  );
 }
 
 export async function handleForgotPassword(
@@ -494,38 +742,167 @@ function renderHashHandoffHtml(projectId: string, nextPath: string): string {
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signing in…</title></head>
 <body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;color:#52525b;font-size:14px">
-<div id="status">Completing sign-in…</div>
+<div style="text-align:center;max-width:340px">
+  <p id="status" style="margin:0 0 12px">Click below to finish signing in.</p>
+  <button id="continue-btn" type="button" style="padding:8px 16px;border-radius:6px;border:1px solid #d4d4d8;background:#18181b;color:#fff;cursor:pointer;font-size:14px">Continue sign-in</button>
+</div>
 <script>
-(async function () {
+(function () {
   var cfg = ${payload};
   var hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   var accessToken = hash.get("access_token");
   var refreshToken = hash.get("refresh_token") || undefined;
   var expiresInRaw = Number(hash.get("expires_in"));
   var expiresIn = Number.isFinite(expiresInRaw) && expiresInRaw > 0 ? Math.floor(expiresInRaw) : undefined;
+  var statusEl = document.getElementById("status");
+  var btn = document.getElementById("continue-btn");
   if (!accessToken) {
-    document.getElementById("status").textContent = "Sign-in link is missing or expired.";
+    statusEl.textContent = "Sign-in link is missing or expired.";
+    if (btn) btn.style.display = "none";
     return;
   }
-  try {
-    var res = await fetch("/api/site-auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId: cfg.projectId, accessToken: accessToken, refreshToken: refreshToken, expiresIn: expiresIn, next: cfg.next })
-    });
-    var data = await res.json();
-    if (!res.ok) {
-      document.getElementById("status").textContent = data.error || "Sign-in failed.";
-      return;
+  btn.addEventListener("click", async function () {
+    btn.disabled = true;
+    statusEl.textContent = "Completing sign-in…";
+    try {
+      var res = await fetch("/api/site-auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: cfg.projectId, accessToken: accessToken, refreshToken: refreshToken, expiresIn: expiresIn, next: cfg.next })
+      });
+      var data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = data.error || "Sign-in failed.";
+        btn.disabled = false;
+        return;
+      }
+      window.location.replace(data.redirectTo || cfg.next || "/");
+    } catch (e) {
+      statusEl.textContent = "Sign-in failed. Please try again.";
+      btn.disabled = false;
     }
-    window.location.replace(data.redirectTo || cfg.next || "/");
-  } catch (e) {
-    document.getElementById("status").textContent = "Sign-in failed. Please try again.";
-  }
+  });
 })();
 </script>
 </body>
 </html>`;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function renderOtpConfirmHtml(params: {
+  readonly projectId: string;
+  readonly tokenHash: string;
+  readonly type: string;
+  readonly nextPath: string;
+  readonly csrf: string;
+}): string {
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm sign-in</title></head>
+<body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;color:#18181b;font-size:14px">
+<form method="POST" action="/api/site-auth/callback" style="text-align:center;max-width:340px">
+  <input type="hidden" name="projectId" value="${escapeHtmlAttr(params.projectId)}">
+  <input type="hidden" name="token_hash" value="${escapeHtmlAttr(params.tokenHash)}">
+  <input type="hidden" name="type" value="${escapeHtmlAttr(params.type)}">
+  <input type="hidden" name="next" value="${escapeHtmlAttr(params.nextPath)}">
+  <input type="hidden" name="csrf" value="${escapeHtmlAttr(params.csrf)}">
+  <p style="margin:0 0 12px;color:#52525b">Confirm your sign-in link to continue.</p>
+  <button type="submit" style="padding:8px 16px;border-radius:6px;border:1px solid #d4d4d8;background:#18181b;color:#fff;cursor:pointer;font-size:14px">Continue sign-in</button>
+</form>
+</body>
+</html>`;
+}
+
+function constantTimeStringEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function handleOtpCallbackPost(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  if (!verifySameOriginRequest(request)) {
+    return textError("Cross-site requests are not allowed", 403);
+  }
+  let projectId = "";
+  let tokenHash = "";
+  let type = "";
+  let nextRaw = "/";
+  let csrf = "";
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  try {
+    if (contentType.includes("application/json")) {
+      const body: unknown = await request.json();
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        const rec: Record<string, unknown> = Object.fromEntries(Object.entries(body));
+        projectId = typeof rec.projectId === "string" ? rec.projectId.trim() : "";
+        tokenHash = typeof rec.tokenHash === "string" ? rec.tokenHash.trim() : typeof rec.token_hash === "string" ? rec.token_hash.trim() : "";
+        type = typeof rec.type === "string" ? rec.type.trim().toLowerCase() : "";
+        nextRaw = typeof rec.next === "string" ? rec.next : "/";
+        csrf = typeof rec.csrf === "string" ? rec.csrf.trim() : "";
+      }
+    } else {
+      const form = await request.formData();
+      projectId = String(form.get("projectId") ?? "").trim();
+      tokenHash = String(form.get("token_hash") ?? "").trim();
+      type = String(form.get("type") ?? "").trim().toLowerCase();
+      nextRaw = String(form.get("next") ?? "/");
+      csrf = String(form.get("csrf") ?? "").trim();
+    }
+  } catch {
+    return textError("Invalid callback payload", 400);
+  }
+
+  const secure = isSecureRequest(request);
+  if (!projectId || !tokenHash || !ALLOWED_OTP_TYPES.has(type)) {
+    return textError("Missing or invalid verification parameters", 400);
+  }
+  const rawCsrfCookie = readCookieFromHeader(
+    request.headers.get("cookie"),
+    safeCallbackCsrfCookieName(projectId),
+  );
+  const csrfCookie = rawCsrfCookie ? decodeURIComponent(rawCsrfCookie) : "";
+  if (!constantTimeStringEqual(csrf, csrfCookie)) {
+    return textError("Missing or invalid callback verification token", 403, {
+      "Set-Cookie": buildClearCallbackCsrfCookie(projectId, secure),
+    });
+  }
+
+  const cfg = await loadConfig(projectId, request);
+  if (!cfg) {
+    return textError("Supabase Auth is not configured", 400);
+  }
+  const verified = await supabaseVerifyOtp(cfg, tokenHash, type);
+  if (!verified.ok) {
+    return textError(verified.message, 401, {
+      "Set-Cookie": buildClearCallbackCsrfCookie(projectId, secure),
+    });
+  }
+
+  const redirectTo = sanitizeRedirectPath(nextRaw, cfg.afterLoginPath ?? "/");
+  const headers = new Headers({
+    Location: redirectTo,
+    "Cache-Control": "private, no-store",
+  });
+  headers.append(
+    "Set-Cookie",
+    buildSessionSetCookie(projectId, verified.session, secure),
+  );
+  headers.append("Set-Cookie", buildClearCallbackCsrfCookie(projectId, secure));
+  return new Response(null, { status: 303, headers });
 }
 
 export async function handleOAuthStart(
@@ -536,28 +913,22 @@ export async function handleOAuthStart(
   const projectId = url.searchParams.get("projectId")?.trim() ?? "";
   const rawProvider = url.searchParams.get("provider")?.trim().toLowerCase() ?? "";
   if (!projectId || !isOAuthProvider(rawProvider)) {
-    return new Response("Invalid OAuth provider or projectId", { status: 400 });
+    return textError("Invalid OAuth provider or projectId", 400);
   }
   if (!checkAuthRateLimit(request, projectId, `oauth:${rawProvider}`)) {
-    return new Response("Too many sign-in attempts. Please try again shortly.", {
-      status: 429,
-    });
+    return textError("Too many sign-in attempts. Please try again shortly.", 429);
   }
 
   const cfg = await loadConfig(projectId, request);
   if (!cfg) {
-    return new Response("Supabase Auth is not configured for this site.", {
-      status: 400,
-    });
+    return textError("Supabase Auth is not configured for this site.", 400);
   }
   if (
     cfg.oauthProviders &&
     cfg.oauthProviders.length > 0 &&
     !cfg.oauthProviders.includes(rawProvider)
   ) {
-    return new Response("This social login provider is not enabled for this site.", {
-      status: 403,
-    });
+    return textError("This social login provider is not enabled for this site.", 403);
   }
 
   const isPreview = url.searchParams.get("isPreview") === "1";
@@ -596,21 +967,21 @@ export async function handleAuthCallback(
   request: Request,
   loadConfig: ProjectAuthConfigLoader,
 ): Promise<Response> {
+  if (request.method === "POST") {
+    return handleOtpCallbackPost(request, loadConfig);
+  }
   const url = new URL(request.url);
   const projectId = url.searchParams.get("projectId")?.trim() ?? "";
   const nextParam = sanitizeRedirectPath(url.searchParams.get("next"), "/");
   if (!projectId) {
-    return new Response("Missing projectId", { status: 400 });
+    return textError("Missing projectId", 400);
   }
 
   const oauthError =
     url.searchParams.get("error_description")?.trim() ||
     url.searchParams.get("error")?.trim();
   if (oauthError) {
-    return new Response(oauthError, {
-      status: 400,
-      headers: { "Cache-Control": "private, no-store" },
-    });
+    return textError(oauthError, 400);
   }
 
   const secure = isSecureRequest(request);
@@ -622,17 +993,13 @@ export async function handleAuthCallback(
     );
     const codeVerifier = rawVerifier ? decodeURIComponent(rawVerifier) : "";
     if (!codeVerifier) {
-      return new Response("Missing or expired sign-in verification state.", {
-        status: 400,
-        headers: {
-          "Set-Cookie": buildClearPkceCookie(projectId, secure),
-          "Cache-Control": "private, no-store",
-        },
+      return textError("Missing or expired sign-in verification state.", 400, {
+        "Set-Cookie": buildClearPkceCookie(projectId, secure),
       });
     }
     const cfg = await loadConfig(projectId, request);
     if (!cfg) {
-      return new Response("Supabase Auth is not configured", { status: 400 });
+      return textError("Supabase Auth is not configured", 400);
     }
     const exchanged = await supabaseExchangeCodeForSession(
       cfg,
@@ -640,12 +1007,8 @@ export async function handleAuthCallback(
       codeVerifier,
     );
     if (!exchanged.ok) {
-      return new Response(exchanged.message, {
-        status: 401,
-        headers: {
-          "Set-Cookie": buildClearPkceCookie(projectId, secure),
-          "Cache-Control": "private, no-store",
-        },
+      return textError(exchanged.message, 401, {
+        "Set-Cookie": buildClearPkceCookie(projectId, secure),
       });
     }
     const redirectTo = sanitizeRedirectPath(
@@ -667,26 +1030,24 @@ export async function handleAuthCallback(
   const tokenHash = url.searchParams.get("token_hash")?.trim();
   const type = url.searchParams.get("type")?.trim().toLowerCase();
   if (tokenHash && type && ALLOWED_OTP_TYPES.has(type)) {
-    const cfg = await loadConfig(projectId, request);
-    if (!cfg) {
-      return new Response("Supabase Auth is not configured", { status: 400 });
-    }
-    const verified = await supabaseVerifyOtp(cfg, tokenHash, type);
-    if (!verified.ok) {
-      return new Response(verified.message, { status: 401 });
-    }
-    const redirectTo = sanitizeRedirectPath(
-      nextParam,
-      cfg.afterLoginPath ?? "/",
-    );
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: redirectTo,
-        "Set-Cookie": buildSessionSetCookie(projectId, verified.session, secure),
-        "Cache-Control": "private, no-store",
+    const csrf = generateCallbackCsrfNonce();
+    return new Response(
+      renderOtpConfirmHtml({
+        projectId,
+        tokenHash,
+        type,
+        nextPath: nextParam,
+        csrf,
+      }),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          "Set-Cookie": buildCallbackCsrfSetCookie(projectId, csrf, secure),
+        },
       },
-    });
+    );
   }
 
   return new Response(renderHashHandoffHtml(projectId, nextParam), {

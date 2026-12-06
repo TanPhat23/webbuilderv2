@@ -5,6 +5,7 @@ import type {
   SiteAuthUser,
 } from "@webbuilder/site-runtime";
 import {
+  isApiError,
   networkError,
   parseErrorResponse,
 } from "@webbuilder/site-runtime/api-error";
@@ -85,14 +86,16 @@ function isPreviewExchangeResult(value: unknown): value is PreviewExchangeResult
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
-  const obj = value as Record<string, unknown>;
   return (
-    typeof obj.token === "string" &&
-    obj.token.length > 0 &&
-    typeof obj.projectId === "string" &&
-    obj.projectId.length > 0 &&
-    typeof obj.expiresIn === "number" &&
-    obj.expiresIn > 0
+    "token" in value &&
+    typeof value.token === "string" &&
+    value.token.length > 0 &&
+    "projectId" in value &&
+    typeof value.projectId === "string" &&
+    value.projectId.length > 0 &&
+    "expiresIn" in value &&
+    typeof value.expiresIn === "number" &&
+    value.expiresIn > 0
   );
 }
 
@@ -136,13 +139,23 @@ export function fetchPublicProjectBySubdomain(
   );
 }
 
+function internalSiteSecretHeaders(): Record<string, string> {
+  const secret =
+    process.env.SITE_AUTH_INTERNAL_SECRET?.trim() ||
+    process.env.PREVIEW_INTERNAL_SECRET?.trim() ||
+    "";
+  return secret ? { "X-Site-Internal-Secret": secret } : {};
+}
+
 export function fetchPublicPages(
   projectId: string,
   previewCache = false,
 ): Promise<SiteApiPage[]> {
   const query = previewCache ? "?previewCache=1" : "";
+  const headers = internalSiteSecretHeaders();
   return fetchGoJson<SiteApiPage[]>(
     `/api/v1/pages/public/${encodeURIComponent(projectId)}${query}`,
+    Object.keys(headers).length > 0 ? { headers } : {},
   );
 }
 
@@ -151,8 +164,10 @@ export function fetchPublicElements(
   previewCache = false,
 ): Promise<EditorElement[]> {
   const query = previewCache ? "?previewCache=1" : "";
+  const headers = internalSiteSecretHeaders();
   return fetchGoJson<EditorElement[]>(
     `/api/v1/elements/public/${encodeURIComponent(projectId)}${query}`,
+    Object.keys(headers).length > 0 ? { headers } : {},
   );
 }
 
@@ -325,6 +340,7 @@ export async function buildVisitorAuthHeaders(
   projectId: string,
   user: SiteAuthUser,
   cookieHeader: string | null | undefined,
+  accessTokenOverride?: string,
 ): Promise<Record<string, string>> {
   const secret =
     process.env.SITE_AUTH_INTERNAL_SECRET?.trim() ||
@@ -336,7 +352,8 @@ export async function buildVisitorAuthHeaders(
       return { "X-Site-User-Assertion": assertion };
     }
   }
-  const accessToken = extractAccessTokenFromCookieHeader(cookieHeader, projectId);
+  const accessToken =
+    accessTokenOverride || extractAccessTokenFromCookieHeader(cookieHeader, projectId);
   if (accessToken) {
     return { "X-Site-Auth-Token": accessToken };
   }
@@ -373,15 +390,91 @@ export async function resolveVisitorHeadersForRequest(
     projectId,
     session.user,
     cookieHeader,
+    session.accessToken,
   );
-  if (!headers["X-Site-User-Assertion"] && session.accessToken) {
-    headers["X-Site-Auth-Token"] = session.accessToken;
-  }
   return {
     authenticated: true,
     headers,
     ...(session.setCookieHeader ? { setCookieHeader: session.setCookieHeader } : {}),
   };
+}
+
+export const SAFE_CMS_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+export function buildCmsResponseHeaders(opts: {
+  readonly isPrivate: boolean;
+  readonly setCookieHeader?: string;
+}): Headers {
+  const headers = new Headers({
+    "Cache-Control": opts.isPrivate
+      ? "private, no-store"
+      : "public, max-age=15, stale-while-revalidate=60",
+    Vary: "Cookie",
+  });
+  if (opts.setCookieHeader) {
+    headers.append("Set-Cookie", opts.setCookieHeader);
+  }
+  return headers;
+}
+
+export async function serveCmsReadRequest<T>(params: {
+  readonly request: Request;
+  readonly projectId: string;
+  readonly fetchDraft: (previewToken: string) => Promise<T>;
+  readonly fetchScoped: (visitorHeaders: Readonly<Record<string, string>>) => Promise<T>;
+  readonly fetchPublic: () => Promise<T>;
+  readonly errorLabel: string;
+}): Promise<Response> {
+  const { request, projectId, fetchDraft, fetchScoped, fetchPublic, errorLabel } = params;
+  let setCookieHeader: string | undefined;
+
+  try {
+    if (projectId && SAFE_CMS_PROJECT_ID.test(projectId)) {
+      const previewToken = readPreviewTokenFromCookieHeader(
+        request.headers.get("cookie"),
+        projectId,
+      );
+      if (previewToken) {
+        const draftData = await fetchDraft(previewToken);
+        return Response.json(draftData, {
+          headers: buildCmsResponseHeaders({ isPrivate: true }),
+        });
+      }
+
+      const visitorAuth = await resolveVisitorHeadersForRequest(projectId, request);
+      setCookieHeader = visitorAuth.setCookieHeader;
+      const scopedData = await fetchScoped(visitorAuth.headers);
+      return Response.json(scopedData, {
+        headers: buildCmsResponseHeaders({
+          isPrivate: visitorAuth.authenticated,
+          setCookieHeader,
+        }),
+      });
+    }
+
+    const publicData = await fetchPublic();
+    return Response.json(publicData, {
+      headers: buildCmsResponseHeaders({ isPrivate: false }),
+    });
+  } catch (error: unknown) {
+    if (isApiError(error)) {
+      return Response.json(
+        { error: error.message },
+        {
+          status: error.status,
+          headers: buildCmsResponseHeaders({ isPrivate: true, setCookieHeader }),
+        },
+      );
+    }
+    console.error(`${errorLabel}:`, error);
+    return Response.json(
+      { error: `Failed to ${errorLabel}` },
+      {
+        status: 500,
+        headers: buildCmsResponseHeaders({ isPrivate: true, setCookieHeader }),
+      },
+    );
+  }
 }
 
 export async function loadProjectAuthConfigForRequest(

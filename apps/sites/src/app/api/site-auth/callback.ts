@@ -7,6 +7,8 @@ export const Route = createFileRoute("/api/site-auth/callback")({
     handlers: {
       GET: ({ request }) =>
         handleAuthCallback(request, loadProjectAuthConfigForRequest),
+      POST: ({ request }) =>
+        handleAuthCallback(request, loadProjectAuthConfigForRequest),
     },
   },
 });

@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifySameOriginRequest } from "@webbuilder/site-runtime/supabase-auth";
 import {
+  buildCmsResponseHeaders,
   resolveVisitorHeadersForRequest,
+  SAFE_CMS_PROJECT_ID,
   submitProjectCmsItem,
 } from "@/server/go-api";
-
-const SAFE_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const Route = createFileRoute("/api/cms/$contentTypeId/submit")({
   server: {
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/submit")({
         const contentTypeId = params.contentTypeId?.trim();
         const url = new URL(request.url);
         const projectId = url.searchParams.get("projectId")?.trim() ?? "";
-        if (!contentTypeId || !SAFE_PROJECT_ID.test(projectId)) {
+        if (!contentTypeId || !SAFE_CMS_PROJECT_ID.test(projectId)) {
           return Response.json(
             { error: "Content type ID and valid projectId are required" },
             { status: 400 },
@@ -49,21 +49,24 @@ export const Route = createFileRoute("/api/cms/$contentTypeId/submit")({
             payload,
             visitorAuth.headers,
           );
-          const headers = new Headers({
-            "Cache-Control": "private, no-store",
-          });
-          if (visitorAuth.setCookieHeader) {
-            headers.append("Set-Cookie", visitorAuth.setCookieHeader);
-          }
           return Response.json(upstream.body ?? { error: "Submission failed" }, {
             status: upstream.status,
-            headers,
+            headers: buildCmsResponseHeaders({
+              isPrivate: true,
+              setCookieHeader: visitorAuth.setCookieHeader,
+            }),
           });
         } catch (error: unknown) {
           console.error("Error submitting CMS item:", error);
           return Response.json(
             { error: "Failed to submit form" },
-            { status: 500, headers: { "Cache-Control": "private, no-store" } },
+            {
+              status: 500,
+              headers: buildCmsResponseHeaders({
+                isPrivate: true,
+                setCookieHeader: visitorAuth.setCookieHeader,
+              }),
+            },
           );
         }
       },

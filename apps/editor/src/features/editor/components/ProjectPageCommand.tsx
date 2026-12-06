@@ -33,7 +33,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useFormContext, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
@@ -59,6 +59,62 @@ import { extractUpdateErrorMessage } from "@/features/projectsettings/utils/proj
 import { showSuccessToast } from "@/utils/errors/errorToast";
 
 const NONE_COLLECTION = "__none__";
+
+function PageAuthFields({
+  watchedRequireAuth,
+}: {
+  readonly watchedRequireAuth: boolean | undefined;
+}): React.JSX.Element {
+  const { control } = useFormContext<{
+    requireAuth?: boolean;
+    allowedRoles?: string;
+  }>();
+  return (
+    <>
+      <FormField
+        control={control}
+        name="requireAuth"
+        render={({ field }) => (
+          <FormItem className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+            <div className="space-y-0.5">
+              <FormLabel className="text-xs">Require Login</FormLabel>
+              <p className="text-[11px] text-muted-foreground">
+                Redirect unauthenticated visitors to your Supabase login page.
+              </p>
+            </div>
+            <FormControl>
+              <Switch
+                checked={Boolean(field.value)}
+                onCheckedChange={field.onChange}
+              />
+            </FormControl>
+          </FormItem>
+        )}
+      />
+      {watchedRequireAuth && (
+        <FormField
+          control={control}
+          name="allowedRoles"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-xs">Allowed Roles (optional)</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="admin, vip"
+                  className="font-mono text-xs"
+                  {...field}
+                />
+              </FormControl>
+              <p className="text-[11px] text-muted-foreground">
+                Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.
+              </p>
+            </FormItem>
+          )}
+        />
+      )}
+    </>
+  );
+}
 
 const createPageSchema = z.object({
   name: z.string().min(1, "Page name is required"),
@@ -267,47 +323,7 @@ export function CreatePageDialog({ trigger }: { trigger?: React.ReactNode } = {}
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="requireAuth"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-xs">Require Login</FormLabel>
-                    <p className="text-[11px] text-muted-foreground">
-                      Redirect unauthenticated visitors to your Supabase login page.
-                    </p>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={Boolean(field.value)}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            {watchedRequireAuth && (
-              <FormField
-                control={form.control}
-                name="allowedRoles"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Allowed Roles (optional)</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="admin, vip"
-                        className="font-mono text-xs"
-                        {...field}
-                      />
-                    </FormControl>
-                    <p className="text-[11px] text-muted-foreground">
-                      Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.
-                    </p>
-                  </FormItem>
-                )}
-              />
-            )}
+            <PageAuthFields watchedRequireAuth={watchedRequireAuth} />
             <DialogFooter>
               <Button
                 type="button"
@@ -337,7 +353,6 @@ type DeletePageDialogProps = {
   onClose?: () => void;
 };
 
-// DeletePageDialog component
 export function DeletePageDialog({ page, onDelete, trigger, usage, initiallyOpen = false, onClose }: DeletePageDialogProps) {
   const [open, setOpen] = useState(initiallyOpen);
   const changeOpen = (next: boolean) => {
@@ -623,47 +638,7 @@ export function EditPageDialog({
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="requireAuth"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-xs">Require Login</FormLabel>
-                    <p className="text-[11px] text-muted-foreground">
-                      Redirect unauthenticated visitors to your Supabase login page.
-                    </p>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={Boolean(field.value)}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            {watchedEditRequireAuth && (
-              <FormField
-                control={form.control}
-                name="allowedRoles"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs">Allowed Roles (optional)</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="admin, vip"
-                        className="font-mono text-xs"
-                        {...field}
-                      />
-                    </FormControl>
-                    <p className="text-[11px] text-muted-foreground">
-                      Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.
-                    </p>
-                  </FormItem>
-                )}
-              />
-            )}
+            <PageAuthFields watchedRequireAuth={watchedEditRequireAuth} />
             <DialogFooter>
               <Button
                 type="button"
@@ -681,7 +656,6 @@ export function EditPageDialog({
   );
 }
 
-// Main component using the dialogs
 export function ProjectPageCommand() {
   const { id } = useParams({ strict: false });
   const { data: pages = [] } = useProjectRoutePages(id ?? null);

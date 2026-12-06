@@ -9,6 +9,21 @@ import { exchangePreviewTicket } from "@/server/go-api";
 
 const SAFE_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
+function previewTextResponse(
+  message: string,
+  status: number,
+): Response {
+  return new Response(message, {
+    status,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
 export const Route = createFileRoute("/api/preview/enter")({
   server: {
     handlers: {
@@ -20,25 +35,13 @@ export const Route = createFileRoute("/api/preview/enter")({
         const safeNext = sanitizeRedirectPath(rawNext, "/");
 
         if (!ticket || ticket.length > 256 || !SAFE_PROJECT_ID.test(projectId)) {
-          return new Response("Invalid preview launch parameters", {
-            status: 400,
-            headers: {
-              "Cache-Control": "private, no-store",
-              "Referrer-Policy": "no-referrer",
-            },
-          });
+          return previewTextResponse("Invalid preview launch parameters", 400);
         }
 
         try {
           const exchanged = await exchangePreviewTicket(ticket);
           if (exchanged.projectId !== projectId) {
-            return new Response("Preview ticket does not match project", {
-              status: 403,
-              headers: {
-                "Cache-Control": "private, no-store",
-                "Referrer-Policy": "no-referrer",
-              },
-            });
+            return previewTextResponse("Preview ticket does not match project", 403);
           }
 
           const cookie = buildPreviewSessionCookie(
@@ -66,13 +69,10 @@ export const Route = createFileRoute("/api/preview/enter")({
             status === 401
               ? "Preview link expired or already used. Return to the editor and click Preview again."
               : "Unable to open preview right now.";
-          return new Response(message, {
-            status: status >= 400 && status < 600 ? status : 502,
-            headers: {
-              "Cache-Control": "private, no-store",
-              "Referrer-Policy": "no-referrer",
-            },
-          });
+          return previewTextResponse(
+            message,
+            status >= 400 && status < 600 ? status : 502,
+          );
         }
       },
     },

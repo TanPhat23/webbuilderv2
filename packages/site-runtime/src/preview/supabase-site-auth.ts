@@ -6,7 +6,7 @@ import {
   type ProjectAuthConfig,
   type SiteAuthUser,
 } from "../lib/site-auth";
-import { isApiError } from "../lib/api-error";
+import { configuredAppHosts } from "../lib/site-routing";
 
 interface StoredSupabaseSession {
   readonly a: string;
@@ -23,6 +23,7 @@ export interface SupabaseAuthTokens {
 
 const COOKIE_PREFIX = "wb_sb_";
 const PKCE_COOKIE_PREFIX = "wb_sb_pkce_";
+const CB_CSRF_COOKIE_PREFIX = "wb_sb_cb_";
 const PREVIEW_COOKIE_PREFIX = "wb_preview_";
 const MAX_COOKIE_AGE_SEC = 60 * 60 * 24 * 30;
 const PKCE_COOKIE_AGE_SEC = 600;
@@ -35,6 +36,7 @@ interface RateBucket {
 
 const RATE_WINDOW_MS = 5 * 60 * 1000;
 const RATE_LIMIT_MAX = 25;
+const MAX_RATE_BUCKETS = 2000;
 const rateBuckets = new Map<string, RateBucket>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,13 +53,20 @@ export function safePkceCookieName(projectId: string): string {
   return `${PKCE_COOKIE_PREFIX}${clean}`;
 }
 
+export function safeCallbackCsrfCookieName(projectId: string): string {
+  const clean = projectId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+  return `${CB_CSRF_COOKIE_PREFIX}${clean}`;
+}
+
 export function safePreviewCookieName(projectId: string): string {
   const clean = projectId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
   return `${PREVIEW_COOKIE_PREFIX}${clean}`;
 }
 
 export function isSecureRequest(request: Request): boolean {
-  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const forwardedProto = isTrustedProxyEnvironment()
+    ? request.headers.get("x-forwarded-proto")
+    : null;
   if (forwardedProto) {
     return forwardedProto.split(",")[0]?.trim().toLowerCase() === "https";
   }
@@ -69,16 +78,57 @@ export function isSecureRequest(request: Request): boolean {
   }
 }
 
+const SAFE_HOST_HEADER = /^[A-Za-z0-9.-]+(?::\d{1,5})?$/;
+
+function isTrustedProxyEnvironment(): boolean {
+  if (typeof process === "undefined") return false;
+  const flag = process.env.TRUST_PROXY?.trim().toLowerCase();
+  return flag === "1" || flag === "true";
+}
+
+function isKnownAppHost(hostWithPort: string): boolean {
+  const colonIdx = hostWithPort.lastIndexOf(":");
+  const hostname = (
+    colonIdx > 0 && /^\d+$/.test(hostWithPort.slice(colonIdx + 1))
+      ? hostWithPort.slice(0, colonIdx)
+      : hostWithPort
+  ).toLowerCase();
+  if (!hostname) return false;
+  if (hostname === "localhost" || hostname.endsWith(".localhost")) {
+    return true;
+  }
+  for (const root of configuredAppHosts()) {
+    if (root === "localhost" || root === "127.0.0.1") continue;
+    if (hostname === root || hostname.endsWith(`.${root}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function requestOriginOf(request: Request): string {
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
-  const forwardedHost = request.headers
+  const trustProxy = isTrustedProxyEnvironment();
+  const forwardedProtoRaw = trustProxy
+    ? request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
+    : undefined;
+  const forwardedProto =
+    forwardedProtoRaw === "http" || forwardedProtoRaw === "https"
+      ? forwardedProtoRaw
+      : undefined;
+  const forwardedHostRaw = request.headers
     .get("x-forwarded-host")
     ?.split(",")[0]
     ?.trim();
-  const host = forwardedHost || request.headers.get("host");
+  const forwardedHost =
+    forwardedHostRaw &&
+    SAFE_HOST_HEADER.test(forwardedHostRaw) &&
+    (trustProxy || isKnownAppHost(forwardedHostRaw))
+      ? forwardedHostRaw
+      : undefined;
+  const headerHost = request.headers.get("host")?.trim();
+  const host =
+    forwardedHost ||
+    (headerHost && SAFE_HOST_HEADER.test(headerHost) ? headerHost : undefined);
   if (host) {
     const proto = forwardedProto || (isSecureRequest(request) ? "https" : "http");
     return `${proto}://${host}`;
@@ -92,18 +142,45 @@ export function requestOriginOf(request: Request): string {
 
 export function verifySameOriginRequest(request: Request): boolean {
   const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
-  if (fetchSite === "cross-site") return false;
+  if (fetchSite === "cross-site" || fetchSite === "same-site") return false;
 
-  const originHeader = request.headers.get("origin");
-  if (!originHeader) return true;
+  const sourceHeader =
+    request.headers.get("origin") || request.headers.get("referer");
+  if (!sourceHeader) {
+    return (
+      fetchSite === "same-origin" ||
+      (!fetchSite && !request.headers.has("cookie"))
+    );
+  }
 
   try {
-    const originUrl = new URL(originHeader);
+    const sourceUrl = new URL(sourceHeader);
     const expectedOrigin = new URL(requestOriginOf(request));
-    return originUrl.host.toLowerCase() === expectedOrigin.host.toLowerCase();
+    return (
+      sourceUrl.origin.toLowerCase() === expectedOrigin.origin.toLowerCase()
+    );
   } catch {
     return false;
   }
+}
+
+function resolveRateLimitClientIp(request: Request): string {
+  const directHeader =
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-real-ip")?.trim();
+  if (directHeader) return directHeader;
+
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const parts = forwardedFor
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0 && entry.length <= 64);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost;
+  }
+
+  return "unknown";
 }
 
 export function checkAuthRateLimit(
@@ -112,16 +189,17 @@ export function checkAuthRateLimit(
   action: string,
 ): boolean {
   const now = Date.now();
-  if (rateBuckets.size > 2000) {
+  if (rateBuckets.size >= MAX_RATE_BUCKETS) {
     for (const [key, bucket] of rateBuckets.entries()) {
       if (now >= bucket.resetAt) rateBuckets.delete(key);
     }
+    while (rateBuckets.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateBuckets.delete(oldestKey);
+    }
   }
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const ip =
-    forwardedFor?.split(",")[0]?.trim() ||
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    "unknown";
+  const ip = resolveRateLimitClientIp(request);
   const key = `${action}:${projectId}:${ip}`;
   const current = rateBuckets.get(key);
   if (!current || now >= current.resetAt) {
@@ -279,6 +357,43 @@ export function buildClearPkceCookie(
   return attrs.join("; ");
 }
 
+export function generateCallbackCsrfNonce(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return toBase64Url(bytes);
+}
+
+export function buildCallbackCsrfSetCookie(
+  projectId: string,
+  nonce: string,
+  secure: boolean,
+): string {
+  const attrs = [
+    `${safeCallbackCsrfCookieName(projectId)}=${encodeURIComponent(nonce)}`,
+    "Path=/api/site-auth",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${PKCE_COOKIE_AGE_SEC}`,
+  ];
+  if (secure) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
+export function buildClearCallbackCsrfCookie(
+  projectId: string,
+  secure: boolean,
+): string {
+  const attrs = [
+    `${safeCallbackCsrfCookieName(projectId)}=`,
+    "Path=/api/site-auth",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=0",
+  ];
+  if (secure) attrs.push("Secure");
+  return attrs.join("; ");
+}
+
 export async function signSiteUserAssertion(
   projectId: string,
   user: SiteAuthUser,
@@ -388,7 +503,12 @@ async function supabaseAuthRequest(
     readonly accessToken?: string;
     readonly body?: Record<string, unknown>;
   },
-): Promise<{ readonly ok: boolean; readonly status: number; readonly data: unknown }> {
+): Promise<{
+  readonly ok: boolean;
+  readonly status: number;
+  readonly data: unknown;
+  readonly unavailable?: boolean;
+}> {
   const headers: Record<string, string> = {
     apikey: cfg.supabaseAnonKey,
     Accept: "application/json",
@@ -400,12 +520,17 @@ async function supabaseAuthRequest(
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(`${cfg.supabaseUrl}${path}`, {
-    method: init.method,
-    headers,
-    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-    signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${cfg.supabaseUrl}${path}`, {
+      method: init.method,
+      headers,
+      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, status: 503, data: null, unavailable: true };
+  }
 
   let data: unknown = null;
   try {
@@ -414,7 +539,12 @@ async function supabaseAuthRequest(
   } catch {
     data = null;
   }
-  return { ok: response.ok, status: response.status, data };
+  return {
+    ok: response.ok,
+    status: response.status,
+    data,
+    ...(response.status >= 500 || response.status === 429 ? { unavailable: true } : {}),
+  };
 }
 
 function parseTokensFromResponse(data: unknown): SupabaseAuthTokens | null {
@@ -548,16 +678,32 @@ export async function supabaseVerifyOtp(
   return { ok: true, session };
 }
 
-export async function supabaseGetUser(
+type SupabaseUserLookup =
+  | { readonly kind: "ok"; readonly user: SiteAuthUser }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "unavailable" };
+
+async function fetchSupabaseUserLookup(
   cfg: ProjectAuthConfig,
   accessToken: string,
-): Promise<SiteAuthUser | null> {
+): Promise<SupabaseUserLookup> {
   const res = await supabaseAuthRequest(cfg, "/auth/v1/user", {
     method: "GET",
     accessToken,
   });
-  if (!res.ok) return null;
-  return parseSupabaseUser(res.data);
+  if (!res.ok) {
+    return res.unavailable ? { kind: "unavailable" } : { kind: "invalid" };
+  }
+  const user = parseSupabaseUser(res.data);
+  return user ? { kind: "ok", user } : { kind: "invalid" };
+}
+
+export async function supabaseGetUser(
+  cfg: ProjectAuthConfig,
+  accessToken: string,
+): Promise<SiteAuthUser | null> {
+  const lookup = await fetchSupabaseUserLookup(cfg, accessToken);
+  return lookup.kind === "ok" ? lookup.user : null;
 }
 
 export function buildSupabaseOAuthAuthorizeUrl(
@@ -688,10 +834,15 @@ export async function supabaseUpdateUser(
   return { ok: true, user: directUser ?? nestedUser };
 }
 
-export async function supabaseRefreshSession(
+type SupabaseRefreshLookup =
+  | { readonly kind: "ok"; readonly session: SupabaseAuthTokens }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "unavailable" };
+
+async function fetchSupabaseRefreshLookup(
   cfg: ProjectAuthConfig,
   refreshToken: string,
-): Promise<SupabaseAuthTokens | null> {
+): Promise<SupabaseRefreshLookup> {
   const res = await supabaseAuthRequest(
     cfg,
     "/auth/v1/token?grant_type=refresh_token",
@@ -700,8 +851,19 @@ export async function supabaseRefreshSession(
       body: { refresh_token: refreshToken },
     },
   );
-  if (!res.ok) return null;
-  return parseTokensFromResponse(res.data);
+  if (!res.ok) {
+    return res.unavailable ? { kind: "unavailable" } : { kind: "invalid" };
+  }
+  const parsed = parseTokensFromResponse(res.data);
+  return parsed ? { kind: "ok", session: parsed } : { kind: "invalid" };
+}
+
+export async function supabaseRefreshSession(
+  cfg: ProjectAuthConfig,
+  refreshToken: string,
+): Promise<SupabaseAuthTokens | null> {
+  const lookup = await fetchSupabaseRefreshLookup(cfg, refreshToken);
+  return lookup.kind === "ok" ? lookup.session : null;
 }
 
 export async function supabaseSignOut(
@@ -714,7 +876,7 @@ export async function supabaseSignOut(
       accessToken,
     });
   } catch {
-    // Clearing the HttpOnly cookie still signs the visitor out locally.
+    return;
   }
 }
 
@@ -770,6 +932,7 @@ export type AuthenticatedCookieSession =
   | {
       readonly ok: false;
       readonly setCookieHeader?: string;
+      readonly transientError?: boolean;
     };
 
 export async function resolveAuthenticatedSession(
@@ -789,23 +952,34 @@ export async function resolveAuthenticatedSession(
     };
   }
 
-  const user = await supabaseGetUser(cfg, stored.a);
-  if (user) {
-    return { ok: true, accessToken: stored.a, user };
+  const userLookup = await fetchSupabaseUserLookup(cfg, stored.a);
+  if (userLookup.kind === "ok") {
+    return { ok: true, accessToken: stored.a, user: userLookup.user };
+  }
+  if (userLookup.kind === "unavailable") {
+    return { ok: false, transientError: true };
   }
 
   if (stored.r) {
-    const refreshed = await supabaseRefreshSession(cfg, stored.r);
-    if (refreshed) {
-      const verifiedUser =
-        refreshed.user ?? (await supabaseGetUser(cfg, refreshed.accessToken));
-      if (verifiedUser) {
+    const refreshedLookup = await fetchSupabaseRefreshLookup(cfg, stored.r);
+    if (refreshedLookup.kind === "unavailable") {
+      return { ok: false, transientError: true };
+    }
+    if (refreshedLookup.kind === "ok") {
+      const refreshed = refreshedLookup.session;
+      const verifiedLookup = refreshed.user
+        ? { kind: "ok" as const, user: refreshed.user }
+        : await fetchSupabaseUserLookup(cfg, refreshed.accessToken);
+      if (verifiedLookup.kind === "ok") {
         return {
           ok: true,
           accessToken: refreshed.accessToken,
-          user: verifiedUser,
+          user: verifiedLookup.user,
           setCookieHeader: buildSessionSetCookie(projectId, refreshed, secure),
         };
+      }
+      if (verifiedLookup.kind === "unavailable") {
+        return { ok: false, transientError: true };
       }
     }
   }
@@ -823,7 +997,9 @@ export async function resolveSiteSessionFromCookie(
   secure: boolean,
 ): Promise<{
   readonly user: SiteAuthUser | null;
+  readonly accessToken?: string;
   readonly setCookieHeader?: string;
+  readonly transientError?: boolean;
 }> {
   const resolved = await resolveAuthenticatedSession(
     cfg,
@@ -834,6 +1010,7 @@ export async function resolveSiteSessionFromCookie(
   if (resolved.ok) {
     return {
       user: resolved.user,
+      accessToken: resolved.accessToken,
       ...(resolved.setCookieHeader
         ? { setCookieHeader: resolved.setCookieHeader }
         : {}),
@@ -844,6 +1021,7 @@ export async function resolveSiteSessionFromCookie(
     ...(resolved.setCookieHeader
       ? { setCookieHeader: resolved.setCookieHeader }
       : {}),
+    ...(resolved.transientError ? { transientError: true } : {}),
   };
 }
 
@@ -867,17 +1045,14 @@ export async function resolveProjectAuthConfig(
         return parseProjectAuthConfig(draft.authConfig);
       }
     } catch {
-      // Fall through to public read if preview session is missing or expired.
+      // ignore unavailable draft session and inspect published config below
     }
   }
 
   try {
     const project = await fetchPublic();
     return parseProjectAuthConfig(project.authConfig);
-  } catch (error) {
-    if (isApiError(error) && error.status === 404) {
-      return null;
-    }
+  } catch {
     return null;
   }
 }

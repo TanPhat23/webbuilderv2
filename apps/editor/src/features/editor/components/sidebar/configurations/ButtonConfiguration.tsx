@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/select";
 import { useUpdateElement } from "@/features/editor";
 import { useSelectedElement } from "@/features/editor";
-import { ButtonElement } from "@/features/editor";
 import {
   OAUTH_PROVIDER_LABELS,
   OAUTH_PROVIDERS,
@@ -46,16 +45,21 @@ export default function ButtonConfiguration() {
     return null;
   }
 
-  const element = selectedElement as ButtonElement;
-  const href = element.href ?? "";
+  const href = selectedElement.href ?? "";
 
   const handleHrefChange = (e: ChangeEvent<HTMLInputElement>) => {
     updateElement(selectedElement.id, { href: e.target.value });
   };
 
-  const updateSetting = (name: string, value: unknown) => {
+  const updateSetting = (name: string, value: unknown): void => {
     updateElement(selectedElement.id, {
       settings: { ...(selectedElement.settings ?? {}), [name]: value },
+    });
+  };
+
+  const updateSettingsPatch = (patch: Record<string, unknown>): void => {
+    updateElement(selectedElement.id, {
+      settings: { ...(selectedElement.settings ?? {}), ...patch },
     });
   };
 
@@ -68,12 +72,13 @@ export default function ButtonConfiguration() {
   const isAnchor = hasHref && href.startsWith("#");
 
   const target =
-    (selectedElement.settings as Record<string, unknown> | null)?.target ??
-    "_self";
+    typeof selectedElement.settings?.target === "string"
+      ? selectedElement.settings.target
+      : "_self";
   const buttonType =
-    element.settings?.buttonType ?? "button";
-  const buttonAuthAction = element.settings?.authAction ?? "__none__";
-  const oauthProvider = element.settings?.oauthProvider ?? "google";
+    selectedElement.settings?.buttonType ?? "button";
+  const buttonAuthAction = selectedElement.settings?.authAction ?? "__none__";
+  const oauthProvider = selectedElement.settings?.oauthProvider ?? "google";
 
   const getLinkTypeLabel = () => {
     if (isMailto) return "Email link";
@@ -191,7 +196,7 @@ export default function ButtonConfiguration() {
                 hint="Where to open the linked URL. 'New tab' opens in a separate browser tab; 'Same tab' navigates in the current tab."
               >
                 <Select
-                  value={target as string}
+                  value={target}
                   onValueChange={(value) => updateSetting("target", value)}
                 >
                   <SelectTrigger
@@ -264,16 +269,20 @@ export default function ButtonConfiguration() {
               value={buttonAuthAction}
               onValueChange={(value) => {
                 if (value === "__none__") {
-                  updateSetting("authAction", undefined);
-                  updateSetting("oauthProvider", undefined);
+                  updateSettingsPatch({
+                    authAction: undefined,
+                    oauthProvider: undefined,
+                  });
                 } else if (value === "oauth") {
-                  updateSetting("authAction", "oauth");
-                  if (!element.settings?.oauthProvider) {
-                    updateSetting("oauthProvider", "google");
-                  }
+                  updateSettingsPatch({
+                    authAction: "oauth",
+                    oauthProvider: selectedElement.settings?.oauthProvider ?? "google",
+                  });
                 } else {
-                  updateSetting("authAction", value);
-                  updateSetting("oauthProvider", undefined);
+                  updateSettingsPatch({
+                    authAction: value,
+                    oauthProvider: undefined,
+                  });
                 }
               }}
             >

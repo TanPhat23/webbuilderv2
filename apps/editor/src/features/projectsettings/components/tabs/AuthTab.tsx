@@ -46,6 +46,21 @@ type TestResult =
   | { readonly status: "ok"; readonly message: string }
   | { readonly status: "error"; readonly message: string };
 
+function readStringField(body: unknown, key: string): string | undefined {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return undefined;
+  }
+  const value = Object.getOwnPropertyDescriptor(body, key)?.value;
+  return typeof value === "string" ? value : undefined;
+}
+
+function readBooleanField(body: unknown, key: string): boolean {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return false;
+  }
+  return Object.getOwnPropertyDescriptor(body, key)?.value === true;
+}
+
 export function AuthTab({
   authEnabled,
   supabaseUrl,
@@ -94,21 +109,13 @@ export function AuthTab({
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const msg =
-          body !== null &&
-          typeof body === "object" &&
-          "error" in body &&
-          typeof (body as Record<string, unknown>).error === "string"
-            ? (body as Record<string, string>).error
-            : "Connection failed";
-        setTestResult({ status: "error", message: msg });
+        setTestResult({
+          status: "error",
+          message: readStringField(body, "error") ?? "Connection failed",
+        });
         return;
       }
-      const signupEnabled =
-        body !== null &&
-        typeof body === "object" &&
-        "signupEnabled" in body &&
-        (body as Record<string, unknown>).signupEnabled === true;
+      const signupEnabled = readBooleanField(body, "signupEnabled");
       setTestResult({
         status: "ok",
         message: signupEnabled

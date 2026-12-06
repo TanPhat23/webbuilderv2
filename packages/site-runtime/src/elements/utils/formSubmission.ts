@@ -122,11 +122,19 @@ export async function submitFormToCollection(
     };
   }
 
-  if (response.status === 403) {
+  if (response.status === 401 || response.status === 403) {
+    const fallback =
+      response.status === 401
+        ? "Please sign in to submit this form."
+        : "This form is not currently accepting submissions.";
+    const message =
+      isRecord(body) && typeof body.error === "string" && body.error.trim()
+        ? body.error.trim()
+        : fallback;
     return {
       ok: false,
       kind: "forbidden",
-      message: "This form is not currently accepting submissions.",
+      message,
     };
   }
 

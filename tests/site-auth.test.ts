@@ -14,9 +14,13 @@ import {
   buildLoginRedirectHref,
   getUserRoles,
   hasAnyRequiredRole,
+  isPageAuthProtected,
+  isSafeRedirectHref,
   normalizeAllowedRoles,
   parseProjectAuthConfig,
+  resolveClientNextPath,
   resolveInputDefaultValue,
+  resolveMissingAuthConfigOutcome,
   sanitizeRedirectPath,
   shouldRenderForAuthVisibility,
   validateAvatarUrl,
@@ -26,16 +30,41 @@ import {
 } from "@webbuilder/site-runtime/auth";
 import {
   buildSessionSetCookie,
+  checkAuthRateLimit,
+  requestOriginOf,
+  resolveAuthenticatedSession,
+  resolveSiteSessionFromCookie,
   signSiteUserAssertion,
+  verifySameOriginRequest,
 } from "@webbuilder/site-runtime/supabase-auth";
 import {
   handleAuthCallback,
   handleChangePassword,
   handleForgotPassword,
+  handleLogin,
+  handleLogout,
+  handleMagicLink,
   handleOAuthStart,
   handleResetPassword,
+  handleSessionHandoff,
+  handleSignup,
   handleUpdateProfile,
 } from "@webbuilder/site-runtime/preview/supabase-site-auth-handlers";
+import {
+  buildVisitorAuthHeaders,
+  fetchPublicElements,
+  fetchPublicPages,
+  resolveVisitorHeadersForRequest,
+  serveCmsReadRequest,
+} from "../apps/sites/src/server/go-api";
+import { sanitizeTextContent } from "@webbuilder/site-runtime/elements/views/TextView";
+import { sanitizeRichTextHtml } from "../apps/editor/src/features/cms/components/richTextUtils";
+import {
+  areProjectSettingsEqual,
+  buildProjectUpdatePayload,
+  extractProjectSettings,
+} from "../apps/editor/src/features/projectsettings/utils/projectSettingsState";
+import { ApiError } from "@webbuilder/site-runtime/api-error";
 import type { ApiPage } from "../apps/editor/src/features/projects/services/project.service";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
@@ -455,6 +484,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1", "expired-tok", "ref-1"),
           "x-forwarded-for": "10.0.0.3",
         },
@@ -473,6 +503,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1", "expired-tok", "ref-1"),
           "x-forwarded-for": "10.0.0.4",
         },
@@ -487,12 +518,12 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
     assert.equal(okReset.status, 200);
     assert.ok(okReset.headers.get("set-cookie")?.includes("wb_sb_proj-1="));
 
-    // 4. Update-profile rejects unsafe avatarUrl and empty payload, updates name/avatar/email
     const badAvatarRes = await handleUpdateProfile(
       new Request("http://localhost:3001/api/site-auth/update-profile", {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1"),
           "x-forwarded-for": "10.0.0.5",
         },
@@ -507,6 +538,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1"),
           "x-forwarded-for": "10.0.0.6",
         },
@@ -529,12 +561,12 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
       true,
     );
 
-    // 5. Change-password rejects wrong current password & same password, succeeds when valid
     const wrongCurrentRes = await handleChangePassword(
       new Request("http://localhost:3001/api/site-auth/change-password", {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1"),
           "x-forwarded-for": "10.0.0.7",
         },
@@ -553,6 +585,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost:3001",
           cookie: makeAuthCookie("proj-1"),
           "x-forwarded-for": "10.0.0.8",
         },
@@ -748,4 +781,693 @@ test("RBAC role helpers, element role gating, AuthForbiddenError, and OAuth butt
 
   const assertion = await signSiteUserAssertion("proj-1", member, "shared-secret", 60);
   assert.ok(assertion && assertion.split(".").length === 2);
+});
+
+test("core login, signup, magic-link, session handoff, logout, OTP callback, and rate limiting", async () => {
+  const originalFetch = globalThis.fetch;
+  let signOutCalled = false;
+
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const bodyText = typeof init?.body === "string" ? init.body : "";
+    const parsedBody: unknown = bodyText ? JSON.parse(bodyText) : null;
+
+    if (url.includes("/auth/v1/token?grant_type=password")) {
+      return new Response(
+        JSON.stringify({
+          access_token: "login-tok",
+          refresh_token: "login-ref",
+          expires_in: 3600,
+          user: {
+            id: "u-login",
+            email: "ada@example.com",
+            app_metadata: { roles: ["member"] },
+            user_metadata: { role: "admin", full_name: "Ada" },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.includes("/auth/v1/signup")) {
+      const email =
+        parsedBody !== null && typeof parsedBody === "object" && "email" in parsedBody
+          ? parsedBody.email
+          : "";
+      if (email === "confirm@example.com") {
+        return new Response(JSON.stringify({ user: { id: "pending" } }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          access_token: "signup-tok",
+          refresh_token: "signup-ref",
+          expires_in: 3600,
+          user: { id: "u-signup", email: String(email) },
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.includes("/auth/v1/otp")) {
+      return new Response(JSON.stringify({}), { status: 200 });
+    }
+    if (url.includes("/auth/v1/verify")) {
+      return new Response(
+        JSON.stringify({
+          access_token: "otp-tok",
+          refresh_token: "otp-ref",
+          expires_in: 3600,
+          user: { id: "u-otp", email: "ada@example.com" },
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.endsWith("/auth/v1/user")) {
+      const auth = new Headers(init?.headers).get("Authorization");
+      if (auth === "Bearer invalid-handoff-tok") {
+        return new Response(JSON.stringify({ error: "invalid_jwt" }), { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "u-handoff",
+          email: "ada@example.com",
+          app_metadata: { roles: ["vip"] },
+          user_metadata: { role: "superadmin", roles: ["admin"] },
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.includes("/auth/v1/logout")) {
+      signOutCalled = true;
+      return new Response(null, { status: 204 });
+    }
+    return new Response("Not found", { status: 404 });
+  };
+  globalThis.fetch = mockFetch;
+
+  try {
+    const loadCfg = async () => TEST_CFG;
+
+    const loginRes = await handleLogin(
+      new Request("http://localhost:3001/api/site-auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.0.2.1" },
+        body: JSON.stringify({
+          projectId: "proj-1",
+          email: "ada@example.com",
+          password: "correct-horse-battery",
+          next: "//evil.example.com/phish",
+        }),
+      }),
+      loadCfg,
+    );
+    assert.equal(loginRes.status, 200);
+    assert.match(loginRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
+    const loginData: unknown = await loginRes.json();
+    assert.ok(loginData !== null && typeof loginData === "object" && "redirectTo" in loginData && loginData.redirectTo === "/dashboard");
+    assert.ok("user" in loginData && loginData.user !== null && typeof loginData.user === "object" && "roles" in loginData.user);
+    assert.deepEqual(loginData.user.roles, ["member"]);
+
+    const confirmSignupRes = await handleSignup(
+      new Request("http://localhost:3001/api/site-auth/signup", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.0.2.2" },
+        body: JSON.stringify({
+          projectId: "proj-1",
+          email: "confirm@example.com",
+          password: "password123",
+        }),
+      }),
+      loadCfg,
+    );
+    assert.equal(confirmSignupRes.status, 200);
+    assert.equal(confirmSignupRes.headers.get("set-cookie"), null);
+    const confirmBody: unknown = await confirmSignupRes.json();
+    assert.ok(confirmBody !== null && typeof confirmBody === "object" && "confirmationRequired" in confirmBody && confirmBody.confirmationRequired === true);
+
+    const magicRes = await handleMagicLink(
+      new Request("http://localhost:3001/api/site-auth/magic-link", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.0.2.3" },
+        body: JSON.stringify({ projectId: "proj-1", email: "ada@example.com" }),
+      }),
+      loadCfg,
+    );
+    assert.equal(magicRes.status, 200);
+
+    const badHandoffRes = await handleSessionHandoff(
+      new Request("http://localhost:3001/api/site-auth/session", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.0.2.4" },
+        body: JSON.stringify({ projectId: "proj-1", accessToken: "invalid-handoff-tok" }),
+      }),
+      loadCfg,
+    );
+    assert.equal(badHandoffRes.status, 401);
+
+    const okHandoffRes = await handleSessionHandoff(
+      new Request("http://localhost:3001/api/site-auth/session", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "10.0.2.5" },
+        body: JSON.stringify({ projectId: "proj-1", accessToken: "valid-handoff-tok", next: "/vip" }),
+      }),
+      loadCfg,
+    );
+    assert.equal(okHandoffRes.status, 200);
+    assert.match(okHandoffRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
+
+    const malformedSession = await resolveAuthenticatedSession(TEST_CFG, "proj-1", "wb_sb_proj-1=not_valid_json", false);
+    assert.equal(malformedSession.ok, false);
+    assert.match(malformedSession.setCookieHeader ?? "", /Max-Age=0/);
+
+    const validSession = await resolveAuthenticatedSession(TEST_CFG, "proj-1", makeAuthCookie("proj-1", "valid-tok"), false);
+    assert.equal(validSession.ok, true);
+    if (validSession.ok) {
+      assert.deepEqual(validSession.user.roles, ["vip"]);
+    }
+
+    const logoutRes = await handleLogout(
+      new Request("http://localhost:3001/api/site-auth/logout", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3001",
+          cookie: makeAuthCookie("proj-1", "tok-logout"),
+        },
+        body: JSON.stringify({ projectId: "proj-1" }),
+      }),
+      loadCfg,
+    );
+    assert.equal(logoutRes.status, 200);
+    assert.equal(signOutCalled, true);
+    assert.match(logoutRes.headers.get("set-cookie") ?? "", /Max-Age=0/);
+
+    const otpConfirmRes = await handleAuthCallback(
+      new Request("http://localhost:3001/api/site-auth/callback?projectId=proj-1&token_hash=hash-123&type=recovery&next=/reset-password"),
+      loadCfg,
+    );
+    assert.equal(otpConfirmRes.status, 200);
+    assert.match(otpConfirmRes.headers.get("content-type") ?? "", /^text\/html/);
+    assert.doesNotMatch(otpConfirmRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
+    const csrfCookieHeader = otpConfirmRes.headers.get("set-cookie") ?? "";
+    const csrfMatch = /wb_sb_cb_proj-1=([^;]+)/.exec(csrfCookieHeader);
+    assert.ok(csrfMatch?.[1]);
+
+    const otpPostRes = await handleAuthCallback(
+      new Request("http://localhost:3001/api/site-auth/callback", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3001",
+          cookie: `wb_sb_cb_proj-1=${csrfMatch[1]}`,
+        },
+        body: JSON.stringify({
+          projectId: "proj-1",
+          tokenHash: "hash-123",
+          type: "recovery",
+          next: "/reset-password",
+          csrf: decodeURIComponent(csrfMatch[1]),
+        }),
+      }),
+      loadCfg,
+    );
+    assert.equal(otpPostRes.status, 303);
+    assert.equal(otpPostRes.headers.get("location"), "/reset-password");
+    assert.match(otpPostRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
+
+    const errCbRes = await handleAuthCallback(
+      new Request("http://localhost:3001/api/site-auth/callback?projectId=proj-1&error=access_denied&error_description=%3Cscript%3E"),
+      loadCfg,
+    );
+    assert.equal(errCbRes.status, 400);
+    assert.match(errCbRes.headers.get("content-type") ?? "", /^text\/plain/);
+
+    const hashCbRes = await handleAuthCallback(
+      new Request("http://localhost:3001/api/site-auth/callback?projectId=proj-1&next=/account"),
+      loadCfg,
+    );
+    assert.equal(hashCbRes.status, 200);
+    assert.match(hashCbRes.headers.get("content-type") ?? "", /^text\/html/);
+
+    let rateLimited = false;
+    for (let i = 0; i < 30; i += 1) {
+      const res = await handleLogin(
+        new Request("http://localhost:3001/api/site-auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "10.9.9.9" },
+          body: JSON.stringify({ projectId: "proj-rate", email: "ada@example.com", password: "pw" }),
+        }),
+        loadCfg,
+      );
+      if (res.status === 429) {
+        rateLimited = true;
+        break;
+      }
+    }
+    assert.equal(rateLimited, true, "expected rate limit 429 after burst");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Site runtime blocks dynamic CMS fetch before role check and distinguishes auth vs collection forms", async () => {
+  assert.equal(
+    resolveClientNextPath({
+      queryNext: "https://evil.example.com",
+      configuredRedirect: "/account",
+      defaultHome: "/",
+    }),
+    "/",
+  );
+  assert.equal(
+    resolveClientNextPath({
+      configuredRedirect: "/account",
+      defaultHome: "/",
+    }),
+    "/account",
+  );
+
+  let cmsFetched = false;
+  let elementsFetched = false;
+  await assert.rejects(
+    fetchPreviewSite(
+      "proj-1",
+      {
+        draftToken: async () => undefined,
+        project: async () => ({
+          id: "proj-1",
+          name: "Portal",
+          ownerId: "u1",
+          published: true,
+          authConfig: TEST_CFG,
+          createdAt: "",
+          updatedAt: "",
+          views: 0,
+        }),
+        pages: async () => [
+          {
+            id: "dp-notes",
+            projectId: "proj-1",
+            name: "Note Detail",
+            slug: "notes",
+            type: "dp",
+            contentTypeId: "ct-notes",
+            requireAuth: true,
+            allowedRoles: ["vip"],
+            createdAt: "",
+            updatedAt: "",
+          },
+        ],
+        resolveAuth: async () => ({
+          user: { id: "u1", email: "m@example.com", roles: ["member"] },
+          forbidden: true,
+        }),
+        cmsItem: async () => {
+          cmsFetched = true;
+          return { id: "item-1" };
+        },
+        elements: async () => {
+          elementsFetched = true;
+          return [];
+        },
+      },
+      "/notes/secret-slug",
+    ),
+    (err: unknown) => err instanceof AuthForbiddenError && err.status === 403,
+  );
+  assert.equal(cmsFetched, false);
+  assert.equal(elementsFetched, false);
+
+  const uiHtml = renderToStaticMarkup(
+    createElement(
+      SiteNavigationProvider,
+      {
+        value: {
+          mode: { kind: "domain", subdomain: "acme" },
+          projectId: "proj-1",
+          pages: [],
+          currentPath: "/",
+          user: null,
+          authEnabled: true,
+          navigate: () => {},
+        },
+      },
+      createElement(PreviewElementLoader, {
+        elements: [
+          {
+            id: "auth-form",
+            pageId: "p1",
+            type: "Form",
+            content: "",
+            elements: [],
+            settings: { authAction: "login" },
+          },
+          {
+            id: "cms-form",
+            pageId: "p1",
+            type: "Form",
+            content: "",
+            elements: [],
+            settings: { collectionId: "catering" },
+          },
+          {
+            id: "oauth-btn",
+            pageId: "p1",
+            type: "Button",
+            content: "Google",
+            href: "/dashboard",
+            settings: { authAction: "oauth", oauthProvider: "google" },
+          },
+        ],
+      }),
+    ),
+  );
+  const hpMatches = uiHtml.match(/name="_hp"/g) ?? [];
+  assert.equal(hpMatches.length, 1, "only managed CMS form should render _hp honeypot");
+  assert.doesNotMatch(uiHtml, /<a[^>]*>Google<\/a>/);
+  assert.match(uiHtml, /<button[^>]*>Google<\/button>/);
+});
+
+test("projectSettingsState preserves oauthProviders/resetPasswordPath and sites CMS proxy enforces auth headers and cache-control", async () => {
+  const extracted = extractProjectSettings({
+    name: "Member Portal",
+    authConfig: {
+      provider: "supabase",
+      supabaseUrl: "https://demo.supabase.co",
+      supabaseAnonKey: "sb_publishable_123",
+      loginPath: "/signin",
+      afterLoginPath: "/app",
+      resetPasswordPath: "/update-pw",
+      oauthProviders: ["GitHub", "google", "github"],
+    },
+  });
+  assert.equal(extracted.authEnabled, true);
+  assert.equal(extracted.authResetPasswordPath, "/update-pw");
+  assert.deepEqual(extracted.oauthProviders, ["github", "google"]);
+
+  const modified = {
+    ...extracted,
+    oauthProviders: ["google" as const],
+  };
+  assert.equal(areProjectSettingsEqual(extracted, { ...extracted }), true);
+  assert.equal(areProjectSettingsEqual(extracted, modified), false);
+
+  const payload = buildProjectUpdatePayload({
+    projectId: "proj-1",
+    state: extracted,
+  });
+  assert.deepEqual(payload.authConfig?.oauthProviders, ["github", "google"]);
+  assert.equal(payload.authConfig?.resetPasswordPath, "/update-pw");
+
+  const prevSecret = process.env.SITE_AUTH_INTERNAL_SECRET;
+  const user = { id: "u-1", email: "ada@example.com", roles: ["vip"] };
+  const cookieHeader = makeAuthCookie("proj-1", "tok-abc");
+  try {
+    process.env.SITE_AUTH_INTERNAL_SECRET = "test-internal-secret";
+    const signedHeaders = await buildVisitorAuthHeaders("proj-1", user, cookieHeader);
+    assert.ok(signedHeaders["X-Site-User-Assertion"]);
+    assert.equal(signedHeaders["X-Site-Auth-Token"], undefined);
+
+    delete process.env.SITE_AUTH_INTERNAL_SECRET;
+    const tokenHeaders = await buildVisitorAuthHeaders("proj-1", user, cookieHeader);
+    assert.equal(tokenHeaders["X-Site-Auth-Token"], "tok-abc");
+    const overrideHeaders = await buildVisitorAuthHeaders("proj-1", user, cookieHeader, "refreshed-tok");
+    assert.equal(overrideHeaders["X-Site-Auth-Token"], "refreshed-tok");
+  } finally {
+    if (prevSecret !== undefined) {
+      process.env.SITE_AUTH_INTERNAL_SECRET = prevSecret;
+    } else {
+      delete process.env.SITE_AUTH_INTERNAL_SECRET;
+    }
+  }
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes("/api/v1/projects/public/proj-1")) {
+      return new Response(JSON.stringify({ id: "proj-1", authConfig: TEST_CFG }), { status: 200 });
+    }
+    return new Response("Unauthorized", { status: 401 });
+  };
+  try {
+    let draftTokSeen = "";
+    const draftRes = await serveCmsReadRequest({
+      request: new Request("https://acme.example.com/api/cms/notes?projectId=proj-1", {
+        headers: { cookie: "wb_preview_proj-1=prev-tok-1" },
+      }),
+      projectId: "proj-1",
+      errorLabel: "fetch CMS content",
+      fetchDraft: async (tok) => {
+        draftTokSeen = tok;
+        return [{ id: "draft-1" }];
+      },
+      fetchScoped: async () => [],
+      fetchPublic: async () => [],
+    });
+    assert.equal(draftRes.status, 200);
+    assert.equal(draftTokSeen, "prev-tok-1");
+    assert.equal(draftRes.headers.get("cache-control"), "private, no-store");
+    assert.equal(draftRes.headers.get("vary"), "Cookie");
+
+    const scopedErrRes = await serveCmsReadRequest({
+      request: new Request("https://acme.example.com/api/cms/notes?projectId=proj-1", {
+        headers: { cookie: "wb_sb_proj-1=corrupted" },
+      }),
+      projectId: "proj-1",
+      errorLabel: "fetch CMS content",
+      fetchDraft: async () => [],
+      fetchScoped: async () => {
+        throw new ApiError("Authentication required", 401, "unauthorized");
+      },
+      fetchPublic: async () => [],
+    });
+    assert.equal(scopedErrRes.status, 401);
+    assert.equal(scopedErrRes.headers.get("cache-control"), "private, no-store");
+    assert.match(scopedErrRes.headers.get("set-cookie") ?? "", /Max-Age=0/);
+
+    const pubRes = await serveCmsReadRequest({
+      request: new Request("https://acme.example.com/api/cms/blog"),
+      projectId: "",
+      errorLabel: "fetch CMS content",
+      fetchDraft: async () => [],
+      fetchScoped: async () => [],
+      fetchPublic: async () => [{ id: "pub-1" }],
+    });
+    assert.equal(pubRes.status, 200);
+    assert.match(pubRes.headers.get("cache-control") ?? "", /public/);
+    assert.equal(pubRes.headers.get("vary"), "Cookie");
+
+    const anonAuth = await resolveVisitorHeadersForRequest("proj-1", new Request("https://acme.example.com/api/cms/notes"));
+    assert.equal(anonAuth.authenticated, false);
+    assert.deepEqual(anonAuth.headers, {});
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(isPageAuthProtected({ requireAuth: true }), true);
+  assert.equal(isPageAuthProtected({ allowedRoles: ["vip"] }), true);
+  assert.equal(isPageAuthProtected({ requireAuth: false, allowedRoles: [] }), false);
+  assert.deepEqual(resolveMissingAuthConfigOutcome({ requireAuth: true }), {
+    user: null,
+    forbidden: true,
+  });
+  assert.deepEqual(resolveMissingAuthConfigOutcome({ allowedRoles: ["admin"] }), {
+    user: null,
+    forbidden: true,
+  });
+  assert.deepEqual(resolveMissingAuthConfigOutcome({ requireAuth: false }), {
+    user: null,
+  });
+
+  assert.equal(
+    verifySameOriginRequest(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        method: "POST",
+        headers: {
+          host: "acme.example.com",
+          referer: "https://evil.example.com/phish",
+        },
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    verifySameOriginRequest(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        method: "POST",
+        headers: {
+          host: "acme.example.com",
+          origin: "http://acme.example.com",
+        },
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    verifySameOriginRequest(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        method: "POST",
+        headers: {
+          host: "acme.example.com",
+          "sec-fetch-site": "same-site",
+          origin: "https://acme.example.com",
+        },
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    verifySameOriginRequest(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        method: "POST",
+        headers: {
+          host: "acme.example.com",
+          cookie: "wb_sb_proj-1=abc",
+        },
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    verifySameOriginRequest(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        method: "POST",
+        headers: {
+          host: "acme.example.com",
+          referer: "https://acme.example.com/login",
+          "x-forwarded-host": "evil.example.com/badpath",
+        },
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    requestOriginOf(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        headers: {
+          host: "acme.example.com",
+          "x-forwarded-host": "evil.example.com",
+        },
+      }),
+    ),
+    "https://acme.example.com",
+  );
+
+  for (let i = 0; i < 25; i += 1) {
+    const req = new Request("https://acme.example.com/api/site-auth/login", {
+      headers: { "x-forwarded-for": `198.51.100.${i}, 203.0.113.5` },
+    });
+    assert.equal(checkAuthRateLimit(req, "proj-xff", "login"), true);
+  }
+  assert.equal(
+    checkAuthRateLimit(
+      new Request("https://acme.example.com/api/site-auth/login", {
+        headers: { "x-forwarded-for": "198.51.100.250, 203.0.113.5" },
+      }),
+      "proj-xff",
+      "login",
+    ),
+    false,
+  );
+
+  const prevSiteSecret = process.env.SITE_AUTH_INTERNAL_SECRET;
+  let seenElementSecret: string | null = null;
+  let seenPageSecret: string | null = null;
+  const origFetch2 = globalThis.fetch;
+  process.env.SITE_AUTH_INTERNAL_SECRET = "ssr-secret-123";
+  globalThis.fetch = async (input, init) => {
+    const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (u.includes("/elements/public/")) {
+      seenElementSecret = new Headers(init?.headers).get("X-Site-Internal-Secret");
+    }
+    if (u.includes("/pages/public/")) {
+      seenPageSecret = new Headers(init?.headers).get("X-Site-Internal-Secret");
+    }
+    return new Response(JSON.stringify([]), { status: 200 });
+  };
+  try {
+    await fetchPublicElements("proj-1", true);
+    await fetchPublicPages("proj-1", true);
+    assert.equal(seenElementSecret, "ssr-secret-123");
+    assert.equal(seenPageSecret, "ssr-secret-123");
+  } finally {
+    globalThis.fetch = origFetch2;
+    if (prevSiteSecret !== undefined) {
+      process.env.SITE_AUTH_INTERNAL_SECRET = prevSiteSecret;
+    } else {
+      delete process.env.SITE_AUTH_INTERNAL_SECRET;
+    }
+  }
+
+  const origFetch3 = globalThis.fetch;
+  globalThis.fetch = async () => new Response("Service Unavailable", { status: 503 });
+  try {
+    const outageSession = await resolveSiteSessionFromCookie(
+      TEST_CFG,
+      "proj-1",
+      makeAuthCookie("proj-1", "valid-tok", "ref-1"),
+      true,
+    );
+    assert.equal(outageSession.user, null);
+    assert.equal(outageSession.transientError, true);
+    assert.equal(outageSession.setCookieHeader, undefined);
+  } finally {
+    globalThis.fetch = origFetch3;
+  }
+
+  const ssrFiltered = await fetchPreviewSite(
+    "proj-1",
+    {
+      draftToken: async () => undefined,
+      project: async () => ({
+        id: "proj-1",
+        name: "Site",
+        ownerId: "u1",
+        published: true,
+        createdAt: "",
+        updatedAt: "",
+        views: 0,
+      }),
+      pages: async () => [
+        {
+          id: "pg-1",
+          projectId: "proj-1",
+          name: "Home",
+          slug: "",
+          type: "page",
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+      elements: async () => [
+        { id: "pub-el", pageId: "pg-1", type: "Text", content: "Public" },
+        {
+          id: "secret-el",
+          pageId: "pg-1",
+          type: "Text",
+          content: "Members Only Secret",
+          settings: { authVisibility: "authenticated" },
+        },
+      ],
+      resolveAuth: async () => ({ user: null }),
+    },
+    "/",
+  );
+  assert.deepEqual(ssrFiltered.elements.map((e) => e.id), ["pub-el"]);
+
+  const cleanHtml = sanitizeRichTextHtml(
+    '<p>Hello<script>alert(1)</script> <a href="https://example.com" target="_blank" rel=nofollow>Read more</a> <a href="https://example.com" target="_blank" rel="opener">Link 2</a></p>',
+  );
+  assert.doesNotMatch(cleanHtml, /<script|\bopener\b/);
+  assert.match(cleanHtml, /rel="nofollow noopener noreferrer"/);
+
+  const cleanText = sanitizeTextContent(
+    '<b>Hi</b><style>body{display:none}</style><form><input type="password"></form>',
+  );
+  assert.match(cleanText, /<b>Hi<\/b>/);
+  assert.doesNotMatch(cleanText, /<style|<form|<input/i);
+
+  assert.equal(isSafeRedirectHref("/dashboard"), true);
+  assert.equal(isSafeRedirectHref("https://example.com/done"), true);
+  assert.equal(isSafeRedirectHref("//evil.example.com"), false);
+  assert.equal(isSafeRedirectHref("javascript:alert(1)"), false);
+  assert.equal(isSafeRedirectHref("data:text/html,hi"), false);
 });

@@ -312,9 +312,21 @@ export function resolveInputDefaultValue(
     ? { ...dataRecord, user }
     : dataRecord;
   const replaced = replacePlaceholders(raw, mergedData);
-  // Clear unresolved {{user.*}} placeholders so profile inputs start empty
-  // rather than showing literal template syntax when a user field is unset.
   return replaced.replace(/\{\{\s*user\.[^}]+\}\}/g, "");
+}
+
+export function isSafeRedirectHref(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || /^[\x00-\x20]/.test(trimmed)) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 export function buildLoginRedirectHref(
@@ -331,6 +343,17 @@ export function buildLoginRedirectHref(
     return targetLoginHref;
   }
   return `${targetLoginHref}?next=${encodeURIComponent(nextHref)}`;
+}
+
+export function resolveClientNextPath(opts: {
+  readonly queryNext?: string | null;
+  readonly configuredRedirect?: string;
+  readonly defaultHome: string;
+}): string {
+  return sanitizeRedirectPath(
+    opts.queryNext || opts.configuredRedirect,
+    opts.defaultHome,
+  );
 }
 
 export function getUserRoles(
@@ -361,6 +384,29 @@ export function hasAnyRequiredRole(
   }
   const userRoles = new Set(getUserRoles(user));
   return required.some((role) => userRoles.has(role));
+}
+
+export function isPageAuthProtected(page: {
+  readonly requireAuth?: boolean | null;
+  readonly allowedRoles?: readonly string[] | null;
+}): boolean {
+  return (
+    Boolean(page.requireAuth) || normalizeAllowedRoles(page.allowedRoles).length > 0
+  );
+}
+
+/**
+ * Resolves page auth when the project lacks a valid Supabase Auth config.
+ * Protected pages fail closed rather than exposing gated content.
+ */
+export function resolveMissingAuthConfigOutcome(page: {
+  readonly requireAuth?: boolean | null;
+  readonly allowedRoles?: readonly string[] | null;
+}): { readonly user: null; readonly forbidden?: true } {
+  if (isPageAuthProtected(page)) {
+    return { user: null, forbidden: true };
+  }
+  return { user: null };
 }
 
 export function shouldRenderForAuthVisibility(

@@ -49,10 +49,13 @@ export function CMSAccessView({
   onOpenMcp,
 }: CMSAccessViewProps): React.ReactElement | null {
   const { selectedType, contentFields, updateTypeMutation } = useCMSContext();
-  const [copiedUrl, setCopiedUrl] = useState(false);
-  const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"url" | "snippet" | "mcp" | null>(
+    null,
+  );
   const [mcpMode, setMcpMode] = useState<McpPayloadMode>("list_items");
-  const [copiedMcpPayload, setCopiedMcpPayload] = useState(false);
+  const copiedUrl = copiedKey === "url";
+  const copiedSnippet = copiedKey === "snippet";
+  const copiedMcpPayload = copiedKey === "mcp";
 
   if (!selectedType) {
     return null;
@@ -130,8 +133,12 @@ export function CMSAccessView({
       | "ownerScoped",
     value: boolean,
   ): void => {
+    const patch: Record<string, boolean> = { [field]: value };
+    if ((field === "ownerScoped" || field === "authRead") && value && publicRead) {
+      patch.publicRead = false;
+    }
     updateTypeMutation.mutate(
-      { id: selectedType.id, data: { [field]: value } },
+      { id: selectedType.id, data: patch },
       {
         onSuccess: () => toast.success("Collection access policy updated"),
         onError: () => toast.error("Failed to update access policy"),
@@ -152,37 +159,23 @@ export function CMSAccessView({
     );
   };
 
-  const handleCopyUrl = async (): Promise<void> => {
-    if (!endpointUrl) {
-      return;
-    }
-    await navigator.clipboard.writeText(endpointUrl);
-    setCopiedUrl(true);
-    toast.success("Public API URL copied");
-    window.setTimeout(() => setCopiedUrl(false), 2000);
-  };
-
-  const handleCopySnippet = async (): Promise<void> => {
-    if (!snippet) {
-      return;
-    }
-    await navigator.clipboard.writeText(snippet);
-    setCopiedSnippet(true);
-    toast.success("Fetch snippet copied");
-    window.setTimeout(() => setCopiedSnippet(false), 2000);
-  };
-
-  const handleCopyMcpPayload = async (): Promise<void> => {
-    if (!mcpPayload) {
-      return;
-    }
+  const copyToClipboard = async (
+    key: "url" | "snippet" | "mcp",
+    text: string,
+    successMsg: string,
+    errorMsg: string,
+  ): Promise<void> => {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(mcpPayload);
-      setCopiedMcpPayload(true);
-      toast.success("MCP payload copied");
-      window.setTimeout(() => setCopiedMcpPayload(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      toast.success(successMsg);
+      window.setTimeout(
+        () => setCopiedKey((current) => (current === key ? null : current)),
+        2000,
+      );
     } catch {
-      toast.error("Could not copy MCP payload");
+      toast.error(errorMsg);
     }
   };
 
@@ -403,12 +396,27 @@ export function CMSAccessView({
                       GET
                     </Badge>
                   )}
+                  {authRead && (
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      AUTH GET
+                    </Badge>
+                  )}
                   {publicCreate && (
                     <Badge variant="secondary" className="font-mono text-[10px]">
                       POST
                     </Badge>
                   )}
-                  {!publicRead && !publicCreate && (
+                  {authCreate && (
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      AUTH POST
+                    </Badge>
+                  )}
+                  {ownerScoped && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      OWNER SCOPED
+                    </Badge>
+                  )}
+                  {!publicRead && !publicCreate && !authRead && !authCreate && (
                     <Badge variant="outline" className="text-[10px]">
                       Private
                     </Badge>
@@ -424,7 +432,14 @@ export function CMSAccessView({
                     size="sm"
                     variant="outline"
                     className="shrink-0 gap-1.5"
-                    onClick={() => void handleCopyUrl()}
+                    onClick={() =>
+                      void copyToClipboard(
+                        "url",
+                        endpointUrl,
+                        "Public API URL copied",
+                        "Could not copy API URL",
+                      )
+                    }
                   >
                     {copiedUrl ? (
                       <Check className="size-3.5" />
@@ -445,7 +460,14 @@ export function CMSAccessView({
                       size="xs"
                       variant="ghost"
                       className="gap-1 text-muted-foreground hover:text-foreground"
-                      onClick={() => void handleCopySnippet()}
+                      onClick={() =>
+                        void copyToClipboard(
+                          "snippet",
+                          snippet,
+                          "Fetch snippet copied",
+                          "Could not copy snippet",
+                        )
+                      }
                     >
                       {copiedSnippet ? (
                         <Check className="size-3" />
@@ -523,7 +545,14 @@ export function CMSAccessView({
                   size="xs"
                   variant="ghost"
                   className="gap-1 text-muted-foreground hover:text-foreground"
-                  onClick={() => void handleCopyMcpPayload()}
+                  onClick={() =>
+                    void copyToClipboard(
+                      "mcp",
+                      mcpPayload,
+                      "MCP payload copied",
+                      "Could not copy MCP payload",
+                    )
+                  }
                 >
                   {copiedMcpPayload ? (
                     <Check className="size-3" />

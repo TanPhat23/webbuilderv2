@@ -1,4 +1,5 @@
 import { useContext, type ReactNode } from "react";
+import type { FormAuthAction } from "@webbuilder/site-runtime/auth";
 import { Accordion } from "@/components/ui/accordion";
 import {
   Select,
@@ -13,7 +14,7 @@ import { useCMSContentTypes } from "@/features/cms/hooks/useCMSContent";
 import { ConfigSelectInput, ConfigSwitch, ConfigTextInput } from "./_shared/ConfigInputs";
 import { useUpdateElement } from "@/features/editor";
 import { useSelectedElement } from "@/features/editor";
-import { FormElement, FormSettings } from "@/features/editor";
+import { FormSettings } from "@/features/editor";
 import {
   AccordionSection,
   ConfigField,
@@ -71,6 +72,44 @@ const ENCODING_OPTIONS = [
   { value: "text/plain", label: "Plain Text" },
 ];
 
+const AUTH_ACTION_EXPECTED_INPUTS: Readonly<Record<FormAuthAction, string>> = {
+  login: "Inputs named email and password + a Submit button.",
+  signup: "Inputs named email, password, optional name + a Submit button.",
+  "magic-link": "Input named email + a Submit button.",
+  "forgot-password": "Input named email + a Submit button.",
+  "reset-password": "Input named password and optional confirmPassword + a Submit button.",
+  "update-profile": "Inputs named name, avatarUrl, and/or email + a Submit button.",
+  "change-password": "Inputs named currentPassword, newPassword, optional confirmPassword + a Submit button.",
+  logout: "Just a Submit button — clears the visitor's session cookie.",
+};
+
+const AUTH_ACTION_DEFAULT_PLACEHOLDERS: Readonly<Record<FormAuthAction, string>> = {
+  login: "",
+  logout: "",
+  signup: "Check your email to confirm your account.",
+  "magic-link": "Check your email for a sign-in link.",
+  "forgot-password": "If an account exists for that email, a password reset link has been sent.",
+  "reset-password": "Your password has been updated.",
+  "update-profile": "Your profile has been updated.",
+  "change-password": "Your password has been changed.",
+};
+
+function parseFormAuthAction(value: string): FormAuthAction | undefined {
+  switch (value) {
+    case "login":
+    case "signup":
+    case "magic-link":
+    case "logout":
+    case "forgot-password":
+    case "reset-password":
+    case "update-profile":
+    case "change-password":
+      return value;
+    default:
+      return undefined;
+  }
+}
+
 export const FormConfigurationAccordion = () => {
   const editorContext = useContext(EditorContext);
   const projectId = editorContext?.projectId ?? undefined;
@@ -83,7 +122,7 @@ export const FormConfigurationAccordion = () => {
   }
 
   const settings: Partial<FormSettings> =
-    (selectedElement as FormElement).settings || {};
+    selectedElement.settings ?? {};
 
   const updateSetting = looseSettingUpdater(
     updateElement,
@@ -124,14 +163,14 @@ export const FormConfigurationAccordion = () => {
             htmlFor="form-authAction"
             hint="Wire this form directly to Supabase Auth (configure your Supabase URL and Anon Key in Project Settings → Auth)."
           >
-            <Select
+              <Select
               value={settings.authAction || "__none__"}
               onValueChange={(value) => {
-                const nextAction = value === "__none__" ? undefined : value;
+                const nextAction = parseFormAuthAction(value);
                 updateElement(selectedElement.id, {
                   settings: {
                     ...settings,
-                    authAction: nextAction as FormSettings["authAction"],
+                    authAction: nextAction,
                     ...(nextAction ? { collectionId: "" } : {}),
                     ...(nextAction && projectId ? { projectId } : {}),
                   },
@@ -163,52 +202,7 @@ export const FormConfigurationAccordion = () => {
           {settings.authAction && (
             <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2 text-[10px] text-muted-foreground space-y-1">
               <p className="font-medium text-foreground">Expected input names:</p>
-              {settings.authAction === "login" && (
-                <p>
-                  <code className="font-mono">email</code> and{" "}
-                  <code className="font-mono">password</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "signup" && (
-                <p>
-                  <code className="font-mono">email</code>,{" "}
-                  <code className="font-mono">password</code>, optional{" "}
-                  <code className="font-mono">name</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "magic-link" && (
-                <p>
-                  <code className="font-mono">email</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "forgot-password" && (
-                <p>
-                  <code className="font-mono">email</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "reset-password" && (
-                <p>
-                  <code className="font-mono">password</code> and optional{" "}
-                  <code className="font-mono">confirmPassword</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "update-profile" && (
-                <p>
-                  Any of <code className="font-mono">name</code>,{" "}
-                  <code className="font-mono">avatarUrl</code>,{" "}
-                  <code className="font-mono">email</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "change-password" && (
-                <p>
-                  <code className="font-mono">currentPassword</code>,{" "}
-                  <code className="font-mono">newPassword</code>, optional{" "}
-                  <code className="font-mono">confirmPassword</code> + a Submit button.
-                </p>
-              )}
-              {settings.authAction === "logout" && (
-                <p>Just a Submit button — clears the visitor&apos;s session cookie.</p>
-              )}
+              <p>{AUTH_ACTION_EXPECTED_INPUTS[settings.authAction]}</p>
             </div>
           )}
 
@@ -221,19 +215,7 @@ export const FormConfigurationAccordion = () => {
               name="successMessage"
               value={settings.successMessage || ""}
               onValueChange={(value) => updateSetting("successMessage", value)}
-              placeholder={
-                settings.authAction === "magic-link"
-                  ? "Check your email for a sign-in link."
-                  : settings.authAction === "forgot-password"
-                    ? "If an account exists for that email, a password reset link has been sent."
-                    : settings.authAction === "reset-password"
-                      ? "Your password has been updated."
-                      : settings.authAction === "update-profile"
-                        ? "Your profile has been updated."
-                        : settings.authAction === "change-password"
-                          ? "Your password has been changed."
-                          : "Check your email to confirm your account."
-              }
+              placeholder={AUTH_ACTION_DEFAULT_PLACEHOLDERS[settings.authAction]}
               className="h-7 w-full px-2 text-[11px] rounded-md"
             />
           )}
