@@ -33,7 +33,7 @@ can keep editing with the existing controls. Pixel-perfect reproduction is a non
 ```
 Editor                            api.go                              Figma
 ------                            ------                              -----
-Settings > Integrations
+Import dialog (connect)
   PUT token  ───────────────────▶ validate (GET /v1/me) ────────────▶
                                   encrypt + store user_integrations
 Import dialog
@@ -43,7 +43,7 @@ Import dialog
                                   walk tree: collect imageRefs,
                                     vector node ids
                                   GET /v1/files/:key/images ────────▶ (image fills)
-                                  GET /v1/images/:key?format=svg ───▶ (vectors)
+                                  GET /v1/images/:key?format=png ───▶ (vectors, 2x)
                                   download + persist via ImageService
   ◀──────────────────────────────  { document, assets }
 figmaToTemplate(document, assets)
@@ -93,28 +93,33 @@ server starts normally. The token is never logged and never returned to the clie
 | `GET` | `/integrations/figma` | `{ connected: bool, accountHandle?: string }` |
 | `PUT` | `/integrations/figma` | body `{ token }`. Calls Figma `GET /v1/me` with `X-Figma-Token`; 400 `figma_token_invalid` on 401/403. On success encrypt + upsert |
 | `DELETE` | `/integrations/figma` | delete row |
-| `POST` | `/projects/:projectid/figma/import` | body `{ fileKey, nodeId }`. Requires edit access to the project (existing authz). Returns `{ document, assets }` |
+| `POST` | `/projects/:projectid/figma/import` | body `{ fileKey, nodeId }`. Guarded by `RequireProjectPermission("projectid", authz.PermElementCreate)`. Returns `{ document, assets, warnings }` |
 
 ### Import service (`figma.service.go`)
 
 1. Load + decrypt token; 409 `figma_not_connected` if none.
 2. `GET https://api.figma.com/v1/files/{fileKey}/nodes?ids={nodeId}` → `nodes[nodeId].document`.
-   404 → `figma_node_not_found`; 403 → `figma_no_access`; 429 → `figma_rate_limited` (pass
-   `Retry-After`).
+   404 or a null node → `figma_node_not_found`; 429 → `figma_rate_limited`. Figma answers 403
+   both for a bad token and for a file the account can't open, so on 403 the service calls
+   `GET /v1/me`: if that also fails the error is `figma_token_invalid`, otherwise
+   `figma_no_access`.
 3. Walk the subtree (skip `visible: false`):
    - count nodes; over **2,000** → 413 `figma_too_large`.
    - collect `imageRef` from `IMAGE` paints in `fills`.
-   - collect ids of "vector-like" nodes (definition shared with the TS side, see Mapping):
-     `VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `LINE`, `ELLIPSE`/`REGULAR_POLYGON` with
-     non-solid content, and any `GROUP`/`FRAME` whose descendants are all vector-like.
-     Only the outermost vector-like node of a run is collected.
+   - collect ids of "vector-like" nodes (definition shared with the TS side): `VECTOR`,
+     `BOOLEAN_OPERATION`, `STAR`, `REGULAR_POLYGON`, and any non-root `GROUP`/`FRAME`/
+     `COMPONENT`/`INSTANCE` without auto-layout whose visible children are all vector-like
+     (at least one). The root is never vector-like. Only the outermost vector-like node is
+     collected, and the walker doesn't descend into it (its image fills are part of the render).
    - total assets over **60** → 413 `figma_too_many_assets`.
 4. Fetch URLs: `GET /v1/files/{fileKey}/images` (imageRef → url) and
-   `GET /v1/images/{fileKey}?ids=...&format=svg&svg_outline_text=false` (in batches of 50).
+   `GET /v1/images/{fileKey}?ids=...&format=png&scale=2` (in batches of 50). PNG, not SVG:
+   the image pipeline only accepts raster types (`allowedImageContentTypes` in
+   `storage.service.go`), and re-hosting SVG on our origin would open a script-injection path.
 5. Download each asset with bounded concurrency (4), 10 MB per asset (existing limit),
    15 s per request, 60 s overall context. Only `https://*.figma.com` / `*.amazonaws.com`
    hosts from Figma responses are fetched (no user-controlled URLs → no SSRF surface).
-   Content type must be `image/png|jpeg|gif|webp|svg+xml`.
+   Content type is checked by the existing `DetectImageContentType` (magic bytes).
 6. Persist through a new `ImageService.UploadBytes(ctx, userID, name, data, contentType)`
    that wraps the existing `persistUploadedObject`. Images appear in the user's image
    library. Names: `figma-<node name>`.
@@ -125,7 +130,7 @@ server starts normally. The token is never logged and never returned to the clie
   "document": { /* raw Figma node subtree, unchanged */ },
   "assets": {
     "image:<imageRef>": "https://.../public/images/<id>",
-    "svg:<nodeId>":     "https://.../public/images/<id>"
+    "vector:<nodeId>":  "https://.../public/images/<id>"
   },
   "warnings": ["2 images failed to download"]
 }
@@ -134,29 +139,32 @@ server starts normally. The token is never logged and never returned to the clie
 Individual asset failures don't fail the import: the asset is omitted and a warning added.
 The client renders a placeholder.
 
-SVGs are served as files and rendered via `<img src>`, never inlined, so a script inside the
-SVG can't run in the page.
 
 ## Editor
 
-### Settings UI
+### Connection UI
 
-A "Figma" card in the existing settings/profile area: shows connection status
-(`accountHandle`), a token input with a link to Figma's token page, plus Save and
-Disconnect buttons. The token field is write-only.
+The editor has no user-settings page (agent tokens are managed in `ConnectCliPanel`, shown
+inside the AI tab and project cards), so the Figma connection lives in the import dialog
+itself. When not connected, the dialog shows a write-only token field with a link to
+Figma's token page and a Connect button. When connected, it shows "Connected as <handle>"
+with a Disconnect link.
 
 ### Import dialog
 
-Entry points: the add-section menu/sections library ("Import from Figma") and the command
-palette. Dialog:
+Entry point: an "Import from Figma" button at the top of the Insert rail panel
+(`InsertPanel` in `railItems.tsx`), shown in both Design and Wireframe modes. Dialog:
 
 - URL input. `parseFigmaUrl(url) → { fileKey, nodeId } | error` accepts
   `figma.com/file/:key/...`, `figma.com/design/:key/...`, with `node-id=12-34` or `12:34`.
   Missing `node-id` → inline error: "Select a frame in Figma, then use Copy link to selection."
-- When not connected: inline prompt linking to Settings instead of the URL field.
-- Submit → loading state ("Fetching from Figma…") → call import → convert → insert at the
-  current selection's section index (after the selected section) or at the end of the page →
-  select the inserted element → toast with warnings if any.
+- When not connected: the token form (above) replaces the URL field.
+- Submit → loading state ("Fetching from Figma…") → call import → convert → insert with
+  `useSectionActions(pageId).insertTemplateAt`: after the selected element if it is a
+  top-level section, otherwise at the end of the page → the inserted element is selected →
+  toast with warnings if any.
+- The import request uses a 75 s client timeout. `apiClient` gets an optional `timeoutMs`
+  request option, since its default is 15 s.
 - Errors map from codes to messages (see Error handling).
 
 ### Module layout
@@ -170,6 +178,7 @@ apps/editor/src/features/editor/lib/figma/
   mapPaint.ts             fills, strokes, effects, corner radius → CSS
   mapText.ts              TEXT node → Text/Heading + typography CSS
   isVectorLike.ts         shared definition mirrored by the Go walker
+  figmaErrors.ts          ApiError → user message
 apps/editor/src/features/editor/services/figma.service.ts   API calls
 apps/editor/src/features/editor/components/figma/FigmaImportDialog.tsx
 ```
@@ -191,7 +200,7 @@ values are px and stay px, except where noted.
 | `RECTANGLE` with an IMAGE fill | `Image` (`src` = `assets["image:<ref>"]`, `objectFit` from `scaleMode`: FILL→cover, FIT→contain, CROP/TILE→cover) |
 | `RECTANGLE`/`ELLIPSE` with solid/gradient fills only | `Frame` (empty box; ellipse → `border-radius: 50%`) |
 | `TEXT` | `Heading` or `Text` (see Text) |
-| Vector-like run (see backend step 3) | `Image` with `src` = `assets["svg:<id>"]`, sized to the node bounds |
+| Vector-like node (see backend step 3) | `Image` with `src` = `assets["vector:<id>"]`, `objectFit: contain`, sized to the node bounds |
 | `LINE` alone, axis-aligned | `Separator` with border from stroke |
 | Anything else / unknown | skipped, counted in a client warning |
 | `visible: false` | skipped |
@@ -236,8 +245,8 @@ Non-auto-layout frames (`layoutMode: NONE`) and groups:
 Root frame without auto-layout: same absolute rules. Root width becomes `width: 100%; max-width`
 and `min-height: <h>px` instead of a fixed height.
 
-Rotation: non-zero `rotation` → `transform: rotate(<-deg>deg)`. Children positioned from
-`absoluteBoundingBox` of the unrotated `size` where available.
+Rotation: not mapped in v1. Rotated nodes are placed by their bounding box and counted in the
+warnings.
 
 ### Paint, border, effects
 
@@ -258,16 +267,15 @@ Rotation: non-zero `rotation` → `transform: rotate(<-deg>deg)`. Children posit
 
 ### Text
 
-- Element type: `Heading` when `style.fontSize >= 28` **and** the layer name doesn't suggest body
-  text, or when the layer name matches `/^h[1-6]\b/i` (level taken from the name). Levels
-  without a name hint: largest text in the import → `h1` only if ≥ 40px, else by size bands
-  (≥40 h1, ≥32 h2, ≥28 h3). Everything else → `Text`.
+- Element type: a layer name matching `/^h([1-6])\b/i` → `Heading` at that level. Otherwise by
+  font size: ≥40px → h1, ≥32px → h2, ≥28px → h3. Everything else → `Text`.
 - `content` = `characters`, newlines → `<br>`, HTML-escaped. Mixed styles
-  (`characterStyleOverrides` + `styleOverrideTable`) are kept: each run of characters whose
-  override differs from the node's base style becomes a `<span style="...">`. Only
-  `font-weight`, `font-style`, `font-size`, `font-family`, color, `text-decoration` and
-  `letter-spacing` are emitted per span. Span HTML is built from escaped text and a fixed
-  set of CSS properties, never from Figma strings directly.
+  (`characterStyleOverrides` + `styleOverrideTable`) are kept as semantic inline tags: a run
+  that is bolder than the base (weight ≥ 600 over a base < 600) → `<strong>`, italic over
+  non-italic → `<em>`, underline → `<u>`, strikethrough → `<s>`. Text content is sanitized
+  with `style` forbidden (`sanitizeTextContent` in `TextView.tsx`), so per-run color, size and
+  font changes can't be shown. Those runs take the base style and are counted in the warnings.
+  The HTML is built from escaped text and these four tags only.
 - Typography: `font-family` (with `sans-serif` fallback), `font-size`, `font-weight`,
   `font-style: italic`, `line-height` (`lineHeightPx` when unit is PIXELS. Percent → unitless
   ratio), `letter-spacing`, `text-align` (LEFT/CENTER/RIGHT/JUSTIFIED), `text-transform` from
@@ -282,23 +290,28 @@ Rotation: non-zero `rotation` → `transform: rotate(<-deg>deg)`. Children posit
 
 ### Ordering and ids
 
-Children keep Figma order (last child = top in Figma; for flex, document order is visual
-order, so no reversal is needed. For absolute children, later siblings get higher `z-index`
-only when they overlap). Ids and `orderKey`s come from the existing
+Children keep Figma order. In Figma the last child is drawn on top. In the DOM later
+siblings also paint above earlier ones, so absolute children overlap correctly without
+`z-index`. Ids and `orderKey`s come from the existing
 `ElementFactory.createElementFromTemplate`, so the converter doesn't generate them.
 
 ## Error handling
 
 | Code | HTTP | Message shown |
 | --- | --- | --- |
-| `figma_not_connected` | 409 | Connect Figma in Settings first (with link) |
-| `figma_token_invalid` | 400 / 401 on import | Your Figma token is invalid or expired. Update it in Settings |
+| `figma_not_connected` | 409 | Connect Figma first (the dialog shows the token form) |
+| `figma_token_invalid` | 400 (never 401: `apiClient` treats 401 as an expired session and retries) | Your Figma token is invalid or expired. Reconnect Figma |
+| `figma_bad_request` | 400 | That doesn't look like a Figma frame link |
 | `figma_no_access` | 403 | This Figma file isn't shared with your Figma account |
 | `figma_node_not_found` | 404 | Couldn't find that frame. Copy the link again from Figma |
-| `figma_rate_limited` | 429 | Figma is rate-limiting requests. Try again in N seconds |
+| `figma_rate_limited` | 429 | Figma is rate-limiting requests. Try again in a minute |
 | `figma_too_large` / `figma_too_many_assets` | 413 | This frame is too large to import. Select a smaller frame |
 | `integration_unavailable` | 503 | Figma import isn't configured on this server |
-| network/timeout | 504 | Figma took too long to respond. Try again |
+| `figma_timeout` / client timeout | 504 | Figma took too long to respond. Try again |
+
+4xx responses are sent with `utils.SendError(c, status, code, nil)`, so `ApiError.message` is
+the code itself. 5xx bodies are hidden by `parseErrorResponse`, so the client maps 503 and 504
+by status.
 
 Partial asset failures → success + warning toast. Client-side mapping warnings (skipped
 node types, approximated gradients) are folded into the same toast as counts, not one per node.
@@ -306,7 +319,7 @@ node types, approximated gradients) are folded into the same toast as counts, no
 ## Testing
 
 - **Converter unit tests** (`tests/figma-*.test.ts`, node:test like the existing suites):
-  - Fixtures: 4–6 captured Figma JSON subtrees committed under `tests/fixtures/figma/`
+  - Fixtures: hand-written Figma JSON subtrees that follow the REST schema, under `tests/fixtures/figma/`. Replace them with captured ones once a token is available
     (auto-layout card, nested rows/columns with FILL/HUG, absolute hero with constraints,
     text styles + mixed spans, image fill + vector icon, hidden nodes).
   - Assertions on the produced `ElementTemplate` (types, nesting, key styles), plus targeted
@@ -316,7 +329,9 @@ node types, approximated gradients) are folded into the same toast as counts, no
   - Figma client against `httptest.Server` covering the error-status mapping, node/asset
     limits, the asset host allowlist, partial download failure, and `isVectorLike` parity
     using the same fixture JSON as the TS tests.
-  - Handler test checking that import requires project edit access.
+  - Handler tests with a stub manager (as in `agenttoken_handler_test.go`) for status codes,
+    and confirming the token never appears in responses. The permission guard is the existing
+    `RequireProjectPermission` middleware, and `TestNoRouteIsShadowed` covers the new routes.
 - **E2E** (Playwright, optional for v1): mock the import endpoint with a fixture response,
   open the dialog, paste a URL, and assert a section appears with expected children.
 
