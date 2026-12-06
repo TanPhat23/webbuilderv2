@@ -7,6 +7,6 @@ html,
 body {
   height: auto;
   overflow-y: auto;
-  background-color: #ffffff;
-  color: #18181b;
+  background-color: var(--background, #ffffff);
+  color: var(--foreground, #18181b);
 }

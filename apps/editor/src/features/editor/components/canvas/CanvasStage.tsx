@@ -206,6 +206,7 @@ export default function CanvasStage(): ReactElement {
       iframeRef={iframeRef}
       elements={page.resolved}
       projectCss={project?.header?.cssStyles}
+      projectTheme={project?.styles}
       siteHandlers={{ ...siteHandlers, onContextMenuCapture: onSiteContextMenuCapture }}
       onReady={setFrame}
     >

@@ -15,6 +15,7 @@ import {
   type ElementStyleEntry,
 } from "@webbuilder/site-runtime/elements/lib/compileElementStylesCss";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
+import { compileProjectThemeCss } from "@webbuilder/site-runtime/projects/theme-css";
 import { useCollaborationOptional } from "@/features/collaboration/context/CollaborationContext";
 import { useProjectTailwindCss } from "@/features/projects/hooks/useProjectTailwindCss";
 import {
@@ -29,6 +30,7 @@ import type { CanvasSiteHandlers } from "./useCanvasController";
 export const SITE_ROOT_ID = "wb-site-root";
 export const TAILWIND_STYLE_ID = "wb-tailwind-css";
 export const ELEMENT_STYLES_STYLE_ID = "wb-element-styles";
+export const THEME_STYLE_ID = "wb-theme-css";
 export const PROJECT_STYLE_ID = "wb-project-css";
 export const CANVAS_INTERACTION_STYLE_ID = "wb-canvas-interaction-css";
 export const ELEMENT_STYLE_ATTR = "data-element-style-id";
@@ -57,6 +59,7 @@ export const SITE_IFRAME_SRCDOC = [
   "#wb-site-root{min-height:100vh;width:100%;margin:0;padding:0}</style>",
   `<style id="${TAILWIND_STYLE_ID}"></style>`,
   `<style id="${ELEMENT_STYLES_STYLE_ID}"></style>`,
+  `<style id="${THEME_STYLE_ID}"></style>`,
   `<style id="${PROJECT_STYLE_ID}"></style>`,
   `<style id="${CANVAS_INTERACTION_STYLE_ID}">${CANVAS_INTERACTION_CSS}</style>`,
   `</head><body><div id="${SITE_ROOT_ID}"></div></body></html>`,
@@ -160,6 +163,8 @@ export interface SiteFrameProps {
   readonly elements: readonly EditorElement[];
   /** The project's custom CSS (`project.header.cssStyles`). */
   readonly projectCss?: string | null;
+  /** The project's design tokens (`project.styles`). */
+  readonly projectTheme?: unknown;
   /** Controller handlers; React portal events from the site bubble to them. */
   readonly siteHandlers?: CanvasSiteHandlers;
   readonly onReady: (handle: SiteFrameHandle | null) => void;
@@ -247,6 +252,7 @@ export function SiteFrame({
   iframeRef,
   elements,
   projectCss,
+  projectTheme,
   siteHandlers,
   onReady,
   children,
@@ -288,6 +294,10 @@ export function SiteFrame({
     () => compileElementStyleEntries(elements),
     [elements],
   );
+  const projectThemeCss = useMemo(
+    () => compileProjectThemeCss(projectTheme),
+    [projectTheme],
+  );
   const projectStyleCss = useMemo(
     () => sanitizeProjectCss(projectCss),
     [projectCss],
@@ -306,6 +316,11 @@ export function SiteFrame({
       elementStyleEntries,
     );
   }, [mountNode, elementStyleEntries]);
+
+  useLayoutEffect(() => {
+    if (!mountNode) return;
+    writeStyle(mountNode.ownerDocument, THEME_STYLE_ID, projectThemeCss);
+  }, [mountNode, projectThemeCss]);
 
   useLayoutEffect(() => {
     if (!mountNode) return;

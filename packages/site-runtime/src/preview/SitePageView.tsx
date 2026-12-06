@@ -2,6 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { collectReveals, revealCss, REVEAL_NOSCRIPT_CSS } from "./reveal";
 import { useScrollReveal } from "./useScrollReveal";
 import { sanitizeProjectCss } from "../projects/project-css";
+import { compileProjectThemeCss } from "../projects/theme-css";
 import { compileElementStyleEntries } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
 import { CodeBindingsProvider } from "./CodeBindingsContext";
@@ -111,6 +112,10 @@ export function SitePageView({
   const reveals = useMemo(() => collectReveals(elements), [elements]);
   useScrollReveal(reveals, true);
 
+  const projectThemeCss = useMemo(
+    () => compileProjectThemeCss(project.styles),
+    [project.styles],
+  );
   const projectCss = useMemo(
     () => sanitizeProjectCss(project.header?.cssStyles),
     [project.header?.cssStyles],
@@ -236,7 +241,15 @@ export function SitePageView({
 
   return (
     <SiteNavigationProvider value={navValue}>
-      <div className="min-h-screen min-w-screen bg-white">
+      <div
+        className="min-h-screen min-w-screen"
+        style={{
+          backgroundColor: "var(--background, #ffffff)",
+          color: "var(--foreground, #0f172a)",
+          fontFamily: "var(--font-sans, inherit)",
+          letterSpacing: "var(--tracking-normal, normal)",
+        }}
+      >
         {generatedCss ? (
           <style
             id="wb-tailwind-css"
@@ -250,6 +263,10 @@ export function SitePageView({
             dangerouslySetInnerHTML={{ __html: entry.css }}
           />
         ))}
+        <style
+          id="wb-theme-css"
+          dangerouslySetInnerHTML={{ __html: projectThemeCss }}
+        />
         {projectCss ? (
           <style
             id="wb-project-css"
