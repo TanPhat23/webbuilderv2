@@ -22,8 +22,8 @@ test('preview inputs submit, lazy canvas instances reveal and remain draggable, 
     assert.equal(await page.locator('[data-element-id="missing"][draggable=true]').textContent(), 'Missing component');
     for (const preset of ['fadeIn', 'slideIn', 'bounce', 'pulse', 'shake', 'spin']) {
       const animation = await page.evaluate((name) => (window as any).runAnimation(name), preset);
-      assert.notEqual(animation.name, 'none', `${preset} has animation`);
-      assert.equal(animation.duration, '2s', `${preset} honors duration`);
+      assert.equal(animation.count, 1, `${preset} runs one active WAAPI animation`);
+      assert.equal(animation.duration, 2000, `${preset} honors duration`);
     }
   } finally { await browser.close(); await server.close(); }
 });

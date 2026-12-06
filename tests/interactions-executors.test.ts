@@ -6,15 +6,47 @@ import { runInteraction, type RunLogEntry } from "@webbuilder/site-runtime/inter
 import { createVariableStore } from "@webbuilder/site-runtime/interactions/runtime/variables";
 import { evaluate } from "@webbuilder/site-runtime/interactions/runtime/expression";
 
-function node(tagName = "DIV", extra: Partial<NodeLike> = {}): NodeLike & { classes: Set<string>; attrs: Record<string, string> } {
+interface RecordedAnimation {
+  keyframes: Keyframe[] | PropertyIndexedKeyframes | null;
+  options: number | KeyframeAnimationOptions | undefined;
+  cancelled: boolean;
+  finish: () => void;
+}
+
+function node(tagName = "DIV", extra: Partial<NodeLike> = {}): NodeLike & {
+  classes: Set<string>;
+  attrs: Record<string, string>;
+  animations: RecordedAnimation[];
+} {
   const classes = new Set<string>();
   const attrs: Record<string, string> = {};
+  const animations: RecordedAnimation[] = [];
   return {
-    tagName, style: { display: "" }, classes, attrs,
+    tagName, style: { display: "" }, classes, attrs, animations,
     classList: { add: (c) => void classes.add(c), remove: (c) => void classes.delete(c), toggle: (c) => void (classes.has(c) ? classes.delete(c) : classes.add(c)) },
     setAttribute: (k, v) => void (attrs[k] = v),
     scrollIntoView: () => {},
     getBoundingClientRect: () => ({ top: 100 }),
+    animate: (keyframes, options) => {
+      let resolveFinished!: () => void;
+      const finished = new Promise<void>((resolve) => {
+        resolveFinished = resolve;
+      });
+      const rec: RecordedAnimation = {
+        keyframes,
+        options,
+        cancelled: false,
+        finish: () => resolveFinished(),
+      };
+      animations.push(rec);
+      return {
+        cancel: () => {
+          rec.cancelled = true;
+          resolveFinished();
+        },
+        finished,
+      };
+    },
     ...extra,
   };
 }
@@ -72,7 +104,7 @@ test("navigate, toast, copy, download, scroll, class, animate, modal, submit", a
   let submitted = 0;
   form.requestSubmit = () => void submitted++;
   const box = node();
-  const { p, events, timers } = platform({ form, box, self: node() });
+  const { p, events } = platform({ form, box, self: node() });
   await go(p, [
     { navigate: "/pricing", newTab: true },
     { toast: "Saved", kind: "success" },
@@ -90,9 +122,9 @@ test("navigate, toast, copy, download, scroll, class, animate, modal, submit", a
     "scrollTo:140", "scrollTo:300",
   ]);
   assert.ok(box.classes.has("open"));
-  assert.ok(box.classes.has("ix-animate-bounce"));
-  timers.forEach((t) => t());
-  assert.ok(!box.classes.has("ix-animate-bounce"), "animation class removed after the duration");
+  assert.equal(box.animations.length, 1);
+  assert.deepEqual(box.animations[0].options, { duration: 1000, easing: "ease" });
+  assert.equal(box.animations[0].cancelled, false);
   assert.equal(box.style.display, "block");
   assert.equal(box.attrs["aria-hidden"], "false");
   assert.equal(submitted, 1);
@@ -223,23 +255,39 @@ test("browser lookup only exposes allowed page elements inside its host", async 
 });
 
 
-test("overlapping animations restore the original duration only after the latest finishes", async () => {
+test("overlapping WAAPI animations cancel the previous run without touching inline style", async () => {
   const box = node();
   box.style.animationDuration = "3s";
-  const { p, timers } = platform({ box });
+  const { p } = platform({ box });
   const executors = createExecutors(p);
   const api = { value: (v: string) => v, ctx: {} } as any;
   await executors.animate!({ animate: "box", preset: "fadeIn", duration: 100 } as any, api);
-  assert.equal(box.style.animationDuration, "100ms");
-  await createExecutors(p).animate!({ animate: "box", preset: "spin", duration: 200 } as any, api);
-  assert.equal(box.classes.has("ix-animate-fadeIn"), false);
-  assert.equal(box.style.animationDuration, "200ms");
-  timers[0]();
-  assert.equal(box.classes.has("ix-animate-spin"), true);
-  assert.equal(box.style.animationDuration, "200ms");
-  timers[1]();
-  assert.equal(box.classes.has("ix-animate-spin"), false);
+  assert.equal(box.animations.length, 1);
+  assert.deepEqual(box.animations[0].options, { duration: 100, easing: "ease" });
   assert.equal(box.style.animationDuration, "3s");
+
+  await createExecutors(p).animate!({ animate: "box", preset: "spin", duration: 200 } as any, api);
+  assert.equal(box.animations.length, 2);
+  assert.equal(box.animations[0].cancelled, true);
+  assert.equal(box.animations[1].cancelled, false);
+  assert.deepEqual(box.animations[1].options, { duration: 200, easing: "linear" });
+  assert.equal(box.style.animationDuration, "3s");
+});
+
+test("animate respects prefersReducedMotion by cancelling prior motion and skipping new animation", async () => {
+  const box = node();
+  let reduced = false;
+  const { p } = platform({ box }, { prefersReducedMotion: () => reduced });
+  const api = { value: (v: string) => v, ctx: {} } as any;
+
+  await createExecutors(p).animate!({ animate: "box", preset: "pulse", duration: 500 } as any, api);
+  assert.equal(box.animations.length, 1);
+  assert.equal(box.animations[0].cancelled, false);
+
+  reduced = true;
+  await createExecutors(p).animate!({ animate: "box", preset: "shake", duration: 500 } as any, api);
+  assert.equal(box.animations[0].cancelled, true);
+  assert.equal(box.animations.length, 1);
 });
 
 test("call preserves explicit content-type, sends plain string bodies, handles empty payloads and timeouts", async () => {

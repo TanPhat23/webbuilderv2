@@ -5,7 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   PreviewElementLoader,
   SitePageView,
+  compileElementStyleEntries,
   compileElementStylesCss as compileFromIndex,
+  compileSingleElementStylesCss,
   type EditorElement,
   type LoadedSitePageData,
 } from "@webbuilder/site-runtime";
@@ -209,4 +211,117 @@ test("element id selectors escape only quotes, backslashes and control chars, id
 
   const plain = compileElementStylesCss([makeElement("el-1_ok", { default: { color: "red" } })]);
   assert.equal(plain, '[data-element-id="el-1_ok"]{color:red;}');
+});
+
+function makeRawStyleElement(
+  id: string,
+  styles: Record<string, Record<string, unknown>>,
+): EditorElement {
+  return JSON.parse(
+    JSON.stringify({
+      id,
+      type: "Text",
+      content: "Hi",
+      pageId: "p1",
+      styles,
+    }),
+  ) as EditorElement;
+}
+
+test("supports pseudo-states, responsive state variants, CSS custom properties, and ms time units", () => {
+  const el = makeRawStyleElement("btn-anim", {
+    default: {
+      "--btn-bg": "#111827",
+      animationDuration: 350,
+      transitionDuration: 200,
+      transitionDelay: 0,
+    },
+    hover: { opacity: 0.9, transform: "translateY(-2px)" },
+    focusVisible: { outlineOffset: 2 },
+    "md:hover": { transform: "translateY(-4px)" },
+  });
+
+  const single = compileSingleElementStylesCss(el);
+  assert.ok(
+    single.includes(
+      '[data-element-id="btn-anim"]{--btn-bg:#111827;animation-duration:350ms;transition-duration:200ms;transition-delay:0ms;}',
+    ),
+    single,
+  );
+  assert.ok(
+    single.includes('[data-element-id="btn-anim"]:hover{opacity:0.9;transform:translateY(-2px);}'),
+    single,
+  );
+  assert.ok(
+    single.includes('[data-element-id="btn-anim"]:focus-visible{outline-offset:2px;}'),
+    single,
+  );
+  assert.ok(
+    single.includes('@media (min-width: 768px){[data-element-id="btn-anim"]:hover{transform:translateY(-4px);}}'),
+    single,
+  );
+
+  const sharedStyles = { default: { color: "green" } };
+  const a = makeElement("a", sharedStyles);
+  const b = makeElement("b", sharedStyles);
+  assert.equal(compileSingleElementStylesCss(a), '[data-element-id="a"]{color:green;}');
+  assert.equal(compileSingleElementStylesCss(b), '[data-element-id="b"]{color:green;}');
+});
+
+test("SitePageView splits tailwind, per-element, project, and reveal styles into dedicated style tags", () => {
+  const el1: EditorElement = {
+    id: "card-1",
+    type: "Text",
+    content: "Hi",
+    pageId: "p1",
+    styles: { default: { width: 320 }, md: { width: 640 } },
+    settings: { reveal: "fade-up", revealDelay: 100 },
+  };
+  const el2 = makeElement("card-2", { default: { padding: 12 } });
+  const unstyled = makeElement("plain-3", {});
+
+  const entries = compileElementStyleEntries([el1, unstyled, el2]);
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ["card-1", "card-2"],
+  );
+
+  const page = {
+    id: "pg-1",
+    projectId: "proj-1",
+    name: "Home",
+    slug: "",
+    type: "sp" as const,
+    createdAt: "2026-11-26T00:00:00Z",
+    updatedAt: "2026-11-26T00:00:00Z",
+  };
+  const data: LoadedSitePageData = {
+    project: {
+      id: "proj-1",
+      name: "Demo",
+      ownerId: "owner-1",
+      published: true,
+      createdAt: "2026-11-26T00:00:00Z",
+      updatedAt: "2026-11-26T00:00:00Z",
+      views: 0,
+      header: { cssStyles: ".custom-badge { color: teal; }" },
+    },
+    page,
+    pages: [page],
+    elements: [el1, unstyled, el2],
+    generatedCss: ".p-4{padding:1rem}",
+  };
+
+  const pageHtml = renderToStaticMarkup(
+    createElement(SitePageView, {
+      data,
+      mode: { kind: "domain", subdomain: "demo" },
+    }),
+  );
+  assert.match(pageHtml, /<style id="wb-tailwind-css">\.p-4\{padding:1rem\}<\/style>/);
+  assert.match(pageHtml, /<style data-element-style-id="card-1">[\s\S]*width:320px;[\s\S]*<\/style>/);
+  assert.match(pageHtml, /<style data-element-style-id="card-2">\[data-element-id="card-2"\]\{padding:12px;\}<\/style>/);
+  assert.ok(!pageHtml.includes('data-element-style-id="plain-3"'));
+  assert.match(pageHtml, /<style id="wb-project-css">\.custom-badge \{ color: teal; \}<\/style>/);
+  assert.match(pageHtml, /<style id="wb-reveal-css">[\s\S]*\[data-element-id="card-1"\][\s\S]*<\/style>/);
 });

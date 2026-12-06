@@ -64,17 +64,19 @@ test('1. iframe hosts #wb-site-root with portaled elements and its own style ele
     return {
       root: !!doc.getElementById('wb-site-root'),
       portaled: ['section', 'frame', 'text-1', 'text-2'].map((id) => !!doc.getElementById('wb-site-root')!.querySelector(`[data-element-id="${id}"]`)),
-      styleIds: Array.from(head.querySelectorAll('style')).map((s) => s.id),
+      styleIds: Array.from(head.querySelectorAll('style:not([data-element-style-id])')).map((s) => s.id),
+      elementStyleIds: Array.from(head.querySelectorAll('style[data-element-style-id]')).map((s) => s.getAttribute('data-element-style-id')),
       links: head.querySelectorAll('link').length,
       hostMarkedStyles: head.querySelectorAll('style[data-vite-dev-id]').length,
-      elementCss: doc.getElementById('wb-element-styles')!.textContent ?? '',
+      elementCss: Array.from(head.querySelectorAll('style[data-element-style-id]')).map((s) => s.textContent ?? '').join('\n'),
       projectCss: doc.getElementById('wb-project-css')!.textContent ?? '',
     };
   });
   assert.equal(report.root, true);
   assert.deepEqual(report.portaled, [true, true, true, true]);
-  for (const id of ['wb-tailwind-css', 'wb-element-styles', 'wb-project-css']) assert.ok(report.styleIds.includes(id), `#${id} present`);
-  assert.equal(report.styleIds.length, 4, 'only the inline reset plus the three managed style elements');
+  for (const id of ['wb-tailwind-css', 'wb-element-styles', 'wb-project-css', 'wb-canvas-interaction-css']) assert.ok(report.styleIds.includes(id), `#${id} present`);
+  assert.equal(report.styleIds.length, 5, 'only the inline reset plus the four managed base style elements');
+  assert.ok(report.elementStyleIds.length > 0, 'styled elements receive split per-element style tags');
   assert.equal(report.links, 0, 'no <link> stylesheets copied');
   assert.equal(report.hostMarkedStyles, 0, 'no host (vite-injected) styles copied');
   assert.match(report.elementCss, /@media \(min-width: 768px\)/);

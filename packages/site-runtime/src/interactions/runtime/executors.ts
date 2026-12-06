@@ -5,9 +5,15 @@
  *
  */
 import { toast as sonner } from "sonner";
+import { getAnimationPreset } from "./animationPresets";
 import { toText } from "./expression";
 import { skip, type CallResult, type Executors, type StepApi } from "./run";
 import type { CallStep } from "../schema";
+
+export interface AnimationLike {
+  cancel(): void;
+  readonly finished?: Promise<unknown>;
+}
 
 export interface NodeLike {
   tagName: string;
@@ -17,6 +23,10 @@ export interface NodeLike {
   setAttribute(name: string, value: string): void;
   scrollIntoView(opts: { behavior: "smooth" | "auto"; block: "start" }): void;
   getBoundingClientRect(): { top: number };
+  animate?(
+    keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    options?: number | KeyframeAnimationOptions,
+  ): AnimationLike;
   requestSubmit?(): void;
   reset?(): void;
   value?: unknown;
@@ -39,6 +49,7 @@ export interface Platform {
   scrollTo(y: number, smooth: boolean): void;
   scrollY(): number;
   later(fn: () => void, ms: number): void;
+  prefersReducedMotion?(): boolean;
   runCode(code: string, scope: Record<string, unknown>): unknown;
 }
 
@@ -56,8 +67,8 @@ function webUrl(value: unknown): string {
   return url;
 }
 
-// Executor instances are created per event, so animation ownership must be shared.
-const animations = new WeakMap<NodeLike, { cls: string; duration: string }>();
+// Executor instances are created per event, so active WAAPI handles must be shared.
+const animations = new WeakMap<NodeLike, AnimationLike>();
 
 export function createExecutors(p: Platform): Executors {
   const visibility =
@@ -119,22 +130,25 @@ export function createExecutors(p: Platform): Executors {
       const id = toText(value(s.animate));
       const node = p.byId(id);
       if (!node) return missing(id);
-      const cls = `ix-animate-${s.preset}`;
       const previous = animations.get(node);
-      const originalDuration = previous?.duration ?? node.style.animationDuration ?? "";
-      if (previous) node.classList.remove(previous.cls);
-      // Force style resolution so repeating a preset restarts it.
-      node.getBoundingClientRect();
-      const active = { cls, duration: originalDuration };
-      animations.set(node, active);
-      node.style.animationDuration = `${s.duration ?? 1000}ms`;
-      node.classList.add(cls);
-      p.later(() => {
-        if (animations.get(node) !== active) return;
-        node.classList.remove(cls);
-        node.style.animationDuration = originalDuration;
+      if (previous) {
+        previous.cancel();
         animations.delete(node);
-      }, s.duration ?? 1000);
+      }
+      if (p.prefersReducedMotion?.()) return;
+      const preset = getAnimationPreset(s.preset);
+      if (!preset || typeof node.animate !== "function") return;
+      const anim = node.animate([...preset.keyframes], {
+        duration: s.duration ?? 1000,
+        easing: preset.easing,
+      });
+      animations.set(node, anim);
+      const clear = (): void => {
+        if (animations.get(node) === anim) animations.delete(node);
+      };
+      if (anim.finished && typeof anim.finished.then === "function") {
+        void anim.finished.then(clear, clear);
+      }
     },
     class: (s, { value }) => {
       const id = toText(value(s.target));
@@ -287,6 +301,8 @@ export function browserPlatform(
     later: (fn, ms) => {
       win.setTimeout(fn, ms);
     },
+    prefersReducedMotion: () =>
+      Boolean(win.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
     // The `code` step is the explicit escape hatch (spec §1), like the old
     // customCode action.
     // eslint-disable-next-line @typescript-eslint/no-implied-eval

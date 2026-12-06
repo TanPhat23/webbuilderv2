@@ -15,7 +15,14 @@ redirectModules({
 });
 
 const CANVAS_DIR = "../apps/editor/src/features/editor/components/canvas";
-const { SITE_IFRAME_SRCDOC, SiteFrame, computeFrameLayout } = await import(
+const {
+  ELEMENT_STYLE_ATTR,
+  ELEMENT_STYLES_STYLE_ID,
+  SITE_IFRAME_SRCDOC,
+  SiteFrame,
+  computeFrameLayout,
+  syncElementStyleTags,
+} = await import(
   `${CANVAS_DIR}/SiteFrame`
 );
 const { computeClipInset } = await import(`${CANVAS_DIR}/CanvasHud`);
@@ -89,6 +96,53 @@ test("SITE_IFRAME_SRCDOC is a static site-only shell with #wb-site-root and no h
   const source = fs.readFileSync(SITE_FRAME_SRC, "utf8");
   assert.ok(!/document\.head/.test(source), "SiteFrame never queries the host document.head");
   assert.ok(!/key=\{[^}]*currentView/.test(source), "SiteFrame never keys the iframe by the view");
+});
+
+test("syncElementStyleTags splits per-element styles and updates only changed elements", () => {
+  const parser = new win.DOMParser();
+  const doc = parser.parseFromString(SITE_IFRAME_SRCDOC, "text/html");
+
+  syncElementStyleTags(doc, ELEMENT_STYLES_STYLE_ID, [
+    { id: "a", css: '[data-element-id="a"]{width:100px;}' },
+    { id: "b", css: '[data-element-id="b"]{width:200px;}' },
+  ]);
+
+  const initialA = doc.head.querySelector(`style[${ELEMENT_STYLE_ATTR}="a"]`);
+  const initialB = doc.head.querySelector(`style[${ELEMENT_STYLE_ATTR}="b"]`);
+  assert.ok(initialA && initialB);
+  assert.equal(initialA.textContent, '[data-element-id="a"]{width:100px;}');
+  assert.equal(initialB.textContent, '[data-element-id="b"]{width:200px;}');
+  assert.equal(doc.getElementById(ELEMENT_STYLES_STYLE_ID)?.nextElementSibling, initialA);
+  assert.equal(initialA.nextElementSibling, initialB);
+
+  let writesToB = 0;
+  const origDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+  assert.ok(origDesc?.get && origDesc.set);
+  Object.defineProperty(initialB, "textContent", {
+    configurable: true,
+    get() {
+      return origDesc.get!.call(this);
+    },
+    set(val: string) {
+      writesToB += 1;
+      origDesc.set!.call(this, val);
+    },
+  });
+
+  syncElementStyleTags(doc, ELEMENT_STYLES_STYLE_ID, [
+    { id: "a", css: '[data-element-id="a"]{width:140px;}' },
+    { id: "b", css: '[data-element-id="b"]{width:200px;}' },
+  ]);
+
+  assert.equal(writesToB, 0, "unchanged element style node is never rewritten");
+  assert.equal(doc.head.querySelector(`style[${ELEMENT_STYLE_ATTR}="a"]`), initialA);
+  assert.equal(initialA.textContent, '[data-element-id="a"]{width:140px;}');
+
+  syncElementStyleTags(doc, ELEMENT_STYLES_STYLE_ID, [
+    { id: "b", css: '[data-element-id="b"]{width:200px;}' },
+  ]);
+  assert.equal(doc.head.querySelector(`style[${ELEMENT_STYLE_ATTR}="a"]`), null);
+  assert.equal(doc.head.querySelector(`style[${ELEMENT_STYLE_ATTR}="b"]`), initialB);
 });
 
 test("SiteFrame keeps the exact same iframe node when frameWidthPx or preset change", async () => {

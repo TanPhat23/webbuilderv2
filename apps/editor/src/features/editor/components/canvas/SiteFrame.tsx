@@ -10,7 +10,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { compileElementStylesCss } from "@webbuilder/site-runtime/elements/lib/compileElementStylesCss";
+import {
+  compileElementStyleEntries,
+  type ElementStyleEntry,
+} from "@webbuilder/site-runtime/elements/lib/compileElementStylesCss";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
 import { useCollaborationOptional } from "@/features/collaboration/context/CollaborationContext";
 import { useProjectTailwindCss } from "@/features/projects/hooks/useProjectTailwindCss";
@@ -27,6 +30,8 @@ export const SITE_ROOT_ID = "wb-site-root";
 export const TAILWIND_STYLE_ID = "wb-tailwind-css";
 export const ELEMENT_STYLES_STYLE_ID = "wb-element-styles";
 export const PROJECT_STYLE_ID = "wb-project-css";
+export const CANVAS_INTERACTION_STYLE_ID = "wb-canvas-interaction-css";
+export const ELEMENT_STYLE_ATTR = "data-element-style-id";
 
 /**
  * Editor-only rules for the site document: the dragged node ghost, the pick
@@ -40,9 +45,9 @@ export const CANVAS_INTERACTION_CSS = [
 
 /**
  * The static document shell of the preview iframe: no editor stylesheets, no
- * wrapper padding. Everything else (Tailwind, element and project CSS) is
- * written into the three style elements in place, so the srcdoc never changes
- * and the iframe never reloads.
+ * wrapper padding. Tailwind, per-element styles (inserted after the
+ * `#wb-element-styles` anchor), and project CSS are updated in place, so the
+ * srcdoc never changes and the iframe never reloads.
  */
 export const SITE_IFRAME_SRCDOC = [
   "<!doctype html><html><head>",
@@ -53,6 +58,7 @@ export const SITE_IFRAME_SRCDOC = [
   `<style id="${TAILWIND_STYLE_ID}"></style>`,
   `<style id="${ELEMENT_STYLES_STYLE_ID}"></style>`,
   `<style id="${PROJECT_STYLE_ID}"></style>`,
+  `<style id="${CANVAS_INTERACTION_STYLE_ID}">${CANVAS_INTERACTION_CSS}</style>`,
   `</head><body><div id="${SITE_ROOT_ID}"></div></body></html>`,
 ].join("");
 
@@ -142,6 +148,68 @@ export interface SiteFrameProps {
   readonly children?: ReactNode;
 }
 
+const elementStyleNodes = new WeakMap<Document, Map<string, HTMLStyleElement>>();
+
+function isHtmlStyleElement(node: Element): node is HTMLStyleElement {
+  return node.tagName.toUpperCase() === "STYLE";
+}
+
+function getElementStyleMap(doc: Document): Map<string, HTMLStyleElement> {
+  let map = elementStyleNodes.get(doc);
+  if (!map) {
+    map = new Map<string, HTMLStyleElement>();
+    for (const node of doc.head.querySelectorAll(`style[${ELEMENT_STYLE_ATTR}]`)) {
+      if (!isHtmlStyleElement(node)) continue;
+      const id = node.getAttribute(ELEMENT_STYLE_ATTR);
+      if (id) map.set(id, node);
+    }
+    elementStyleNodes.set(doc, map);
+  }
+  return map;
+}
+
+/**
+ * Syncs per-element `<style data-element-style-id="...">` tags right after the
+ * `#wb-element-styles` anchor so only changed elements touch the DOM.
+ */
+export function syncElementStyleTags(
+  doc: Document,
+  anchorId: string,
+  entries: readonly ElementStyleEntry[],
+): void {
+  const map = getElementStyleMap(doc);
+  const anchor = doc.getElementById(anchorId);
+  const parent = anchor?.parentNode ?? doc.head;
+  let cursor: ChildNode | null = anchor;
+  const seen = new Set<string>();
+
+  for (const entry of entries) {
+    seen.add(entry.id);
+    let styleEl = map.get(entry.id);
+    if (!styleEl || !styleEl.isConnected) {
+      styleEl = doc.createElement("style");
+      styleEl.setAttribute(ELEMENT_STYLE_ATTR, entry.id);
+      styleEl.textContent = entry.css;
+      parent.insertBefore(styleEl, cursor ? cursor.nextSibling : null);
+      map.set(entry.id, styleEl);
+    } else {
+      if (styleEl.textContent !== entry.css) {
+        styleEl.textContent = entry.css;
+      }
+      if (cursor && cursor.nextSibling !== styleEl) {
+        parent.insertBefore(styleEl, cursor.nextSibling);
+      }
+    }
+    cursor = styleEl;
+  }
+
+  for (const [id, styleEl] of map) {
+    if (seen.has(id)) continue;
+    styleEl.remove();
+    map.delete(id);
+  }
+}
+
 function writeStyle(doc: Document, id: string, css: string): void {
   let style = doc.getElementById(id);
   if (!style) {
@@ -196,19 +264,33 @@ export function SiteFrame({
   }, [setCanvasElement, mountNode]);
 
   const tailwindCss = useProjectTailwindCss(elements);
-  const elementCss = useMemo(() => compileElementStylesCss(elements), [elements]);
+  const elementStyleEntries = useMemo(
+    () => compileElementStyleEntries(elements),
+    [elements],
+  );
   const projectStyleCss = useMemo(
-    () => [sanitizeProjectCss(projectCss), CANVAS_INTERACTION_CSS].filter(Boolean).join("\n"),
+    () => sanitizeProjectCss(projectCss),
     [projectCss],
   );
 
   useLayoutEffect(() => {
     if (!mountNode) return;
-    const doc = mountNode.ownerDocument;
-    writeStyle(doc, TAILWIND_STYLE_ID, tailwindCss);
-    writeStyle(doc, ELEMENT_STYLES_STYLE_ID, elementCss);
-    writeStyle(doc, PROJECT_STYLE_ID, projectStyleCss);
-  }, [mountNode, tailwindCss, elementCss, projectStyleCss]);
+    writeStyle(mountNode.ownerDocument, TAILWIND_STYLE_ID, tailwindCss);
+  }, [mountNode, tailwindCss]);
+
+  useLayoutEffect(() => {
+    if (!mountNode) return;
+    syncElementStyleTags(
+      mountNode.ownerDocument,
+      ELEMENT_STYLES_STYLE_ID,
+      elementStyleEntries,
+    );
+  }, [mountNode, elementStyleEntries]);
+
+  useLayoutEffect(() => {
+    if (!mountNode) return;
+    writeStyle(mountNode.ownerDocument, PROJECT_STYLE_ID, projectStyleCss);
+  }, [mountNode, projectStyleCss]);
 
   const frameStyle: React.CSSProperties = {
     left: layout.left,

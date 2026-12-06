@@ -7,7 +7,6 @@ import { ComponentInstanceCanvas, ResolvedInstancesContext } from '../../apps/ed
 import { EditorFlagsProvider } from '../../apps/editor/src/features/editor/components/context/EditorFlagsContext';
 import type { EditorElement } from '@webbuilder/site-runtime/types/global.type';
 import { useScrollReveal } from '@webbuilder/site-runtime/preview/useScrollReveal';
-import '../../apps/editor/src/features/interactions/runtime/animations.css';
 
 const input = { id: 'email', type: 'Input', content: '', settings: { name: 'email', type: 'email' }, styles: {}, elements: [] } as any;
 const textarea = { id: 'message', type: 'Textarea', settings: { name: 'message', defaultValue: 'Hello' }, styles: {}, elements: [] } as any;
@@ -43,7 +42,8 @@ function App() {
   const box = document.getElementById('box')!;
   const p = browserPlatform(document, box, (id) => id === 'box');
   createExecutors(p).animate!({ animate: 'box', preset, duration: 2000 } as any, { value: (v: string) => v, ctx: {} } as any);
-  const style = getComputedStyle(box);
-  return { name: style.animationName, duration: style.animationDuration };
+  const running = box.getAnimations();
+  const timing = running[running.length - 1]?.effect?.getComputedTiming();
+  return { count: running.length, duration: timing?.duration ?? 0 };
 };
 createRoot(document.getElementById('root')!).render(<App />);

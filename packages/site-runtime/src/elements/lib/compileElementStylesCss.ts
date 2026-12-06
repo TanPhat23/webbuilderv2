@@ -50,7 +50,34 @@ const UNITLESS_NUMBER_PROPS: ReadonlySet<string> = new Set([
 ]);
 
 const CAMEL_PROP_RE = /^[a-z][a-zA-Z0-9]*$/;
+const CUSTOM_PROP_RE = /^--[a-zA-Z0-9_-]+$/;
 const UNSAFE_VALUE_RE = /[;{}]|\/\*|\*\/|\\$|<|javascript\s*:|expression\s*\(/i;
+
+const TIME_MS_PROPS: ReadonlySet<string> = new Set([
+  "animationDuration",
+  "animationDelay",
+  "transitionDuration",
+  "transitionDelay",
+]);
+
+const STATE_BUCKETS: ReadonlyArray<{
+  readonly keys: ReadonlyArray<string>;
+  readonly pseudo: string;
+}> = [
+  { keys: [], pseudo: "" },
+  { keys: ["hover"], pseudo: ":hover" },
+  { keys: ["focus"], pseudo: ":focus" },
+  { keys: ["focusVisible", "focus-visible"], pseudo: ":focus-visible" },
+  { keys: ["active"], pseudo: ":active" },
+  { keys: ["disabled"], pseudo: ":disabled" },
+];
+
+export interface ElementStyleEntry {
+  readonly id: string;
+  readonly css: string;
+}
+
+const singleElementCssCache = new WeakMap<object, Map<string, string>>();
 
 function hasBalancedQuotes(value: string): boolean {
   let activeQuote: '"' | "'" | null = null;
@@ -89,7 +116,8 @@ export function escapeElementIdSelector(id: string): string {
   );
 }
 
-function toKebabProperty(prop: string): string | null {
+function toCssProperty(prop: string): string | null {
+  if (CUSTOM_PROP_RE.test(prop)) return prop;
   if (!CAMEL_PROP_RE.test(prop)) return null;
   return prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 }
@@ -98,6 +126,7 @@ function formatCssValue(prop: string, raw: unknown): string | null {
   if (raw === undefined || raw === null || raw === "") return null;
   if (typeof raw === "number") {
     if (!Number.isFinite(raw)) return null;
+    if (TIME_MS_PROPS.has(prop)) return `${raw}ms`;
     if (raw === 0 || UNITLESS_NUMBER_PROPS.has(prop)) return String(raw);
     return `${raw}px`;
   }
@@ -109,21 +138,84 @@ function formatCssValue(prop: string, raw: unknown): string | null {
   return trimmed;
 }
 
-function compileDeclarationBlock(styleMap: CSSProperties | undefined): string {
+function forEachCssDeclaration(
+  styleMap: CSSProperties | undefined,
+  emit: (cssProp: string, formatted: string) => void,
+): void {
   if (!styleMap || typeof styleMap !== "object" || Array.isArray(styleMap)) {
-    return "";
+    return;
   }
-  const decls: string[] = [];
   const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(styleMap);
   for (const [key, rawVal] of entries) {
     if (!Object.hasOwn(styleMap, key)) continue;
-    const cssProp = toKebabProperty(key);
+    const cssProp = toCssProperty(key);
     if (!cssProp) continue;
     const formatted = formatCssValue(key, rawVal);
     if (formatted === null) continue;
+    emit(cssProp, formatted);
+  }
+}
+
+function compileDeclarationBlocks(
+  styleMaps: ReadonlyArray<CSSProperties>,
+): string {
+  if (styleMaps.length === 0) return "";
+  if (styleMaps.length === 1) {
+    const decls: string[] = [];
+    forEachCssDeclaration(styleMaps[0], (cssProp, formatted) => {
+      decls.push(`${cssProp}:${formatted};`);
+    });
+    return decls.join("");
+  }
+  const merged = new Map<string, string>();
+  for (const styleMap of styleMaps) {
+    forEachCssDeclaration(styleMap, (cssProp, formatted) => {
+      merged.set(cssProp, formatted);
+    });
+  }
+  const decls: string[] = [];
+  for (const [cssProp, formatted] of merged) {
     decls.push(`${cssProp}:${formatted};`);
   }
   return decls.join("");
+}
+
+function readBucketStyleMaps(
+  styles: EditorElement["styles"],
+  bp: Breakpoint,
+  keys: ReadonlyArray<string>,
+): ReadonlyArray<CSSProperties> {
+  if (!styles || typeof styles !== "object") return [];
+  if (keys.length === 0) {
+    const base = styles[bp];
+    return base ? [base] : [];
+  }
+  const out: CSSProperties[] = [];
+  for (const stateKey of keys) {
+    const candidates =
+      bp === "default" ? [stateKey, `default:${stateKey}`] : [`${bp}:${stateKey}`];
+    for (const candidate of candidates) {
+      if (!Object.hasOwn(styles, candidate)) continue;
+      const value = styles[candidate];
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        out.push(value);
+      }
+    }
+  }
+  return out;
+}
+
+function compileElementBreakpointRules(
+  el: EditorElement,
+  bp: Breakpoint,
+  selector: string,
+  out: string[],
+): void {
+  for (const { keys, pseudo } of STATE_BUCKETS) {
+    const block = compileDeclarationBlocks(readBucketStyleMaps(el.styles, bp, keys));
+    if (!block) continue;
+    out.push(`${selector}${pseudo}{${block}}`);
+  }
 }
 
 function collectElementsPreOrder(
@@ -143,23 +235,15 @@ function collectElementsPreOrder(
   }
 }
 
-/** Compiles element responsive styles into base and mobile-first `@media (min-width: ...)` CSS rules. */
-export function compileElementStylesCss(
-  elements: readonly EditorElement[] | undefined,
+function compileElementsAcrossBreakpoints(
+  elements: ReadonlyArray<EditorElement>,
 ): string {
-  if (!elements || elements.length === 0) return "";
-  const flat: EditorElement[] = [];
-  collectElementsPreOrder(elements, flat, new Set<string>());
-
   const chunks: string[] = [];
   for (const { bp, minWidthPx } of BREAKPOINT_MEDIA) {
     const rules: string[] = [];
-    for (const el of flat) {
-      const styleMap = el.styles?.[bp];
-      const block = compileDeclarationBlock(styleMap);
-      if (!block) continue;
+    for (const el of elements) {
       const selector = `[data-element-id="${escapeElementIdSelector(el.id)}"]`;
-      rules.push(`${selector}{${block}}`);
+      compileElementBreakpointRules(el, bp, selector, rules);
     }
     if (rules.length === 0) continue;
     if (minWidthPx === null) {
@@ -169,4 +253,47 @@ export function compileElementStylesCss(
     }
   }
   return chunks.join("\n");
+}
+
+/** Compiles a single element's responsive and pseudo-state styles into scoped CSS. */
+export function compileSingleElementStylesCss(el: EditorElement): string {
+  const styles = el.styles;
+  if (!styles || typeof styles !== "object") return "";
+
+  let byId = singleElementCssCache.get(styles);
+  const cached = byId?.get(el.id);
+  if (cached !== undefined) return cached;
+
+  const compiled = compileElementsAcrossBreakpoints([el]);
+  if (!byId) {
+    byId = new Map<string, string>();
+    singleElementCssCache.set(styles, byId);
+  }
+  byId.set(el.id, compiled);
+  return compiled;
+}
+
+/** Compiles each styled element into its own `{ id, css }` entry for split `<style>` injection. */
+export function compileElementStyleEntries(
+  elements: readonly EditorElement[] | undefined,
+): ReadonlyArray<ElementStyleEntry> {
+  if (!elements || elements.length === 0) return [];
+  const flat: EditorElement[] = [];
+  collectElementsPreOrder(elements, flat, new Set<string>());
+  const entries: ElementStyleEntry[] = [];
+  for (const el of flat) {
+    const css = compileSingleElementStylesCss(el);
+    if (css) entries.push({ id: el.id, css });
+  }
+  return entries;
+}
+
+/** Compiles element responsive styles into base and mobile-first `@media (min-width: ...)` CSS rules. */
+export function compileElementStylesCss(
+  elements: readonly EditorElement[] | undefined,
+): string {
+  if (!elements || elements.length === 0) return "";
+  const flat: EditorElement[] = [];
+  collectElementsPreOrder(elements, flat, new Set<string>());
+  return compileElementsAcrossBreakpoints(flat);
 }

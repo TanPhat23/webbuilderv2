@@ -14,6 +14,7 @@
  * no-op. Only the helpers a project actually calls are emitted.
  */
 import { compileTemplate, expressionHelpers } from "./expression";
+import { ANIMATION_PRESETS } from "@webbuilder/site-runtime/interactions/runtime/animationPresets";
 import { isPlainObject, ON_EVENTS, TOAST_KINDS, VERB_SCHEMAS, verbOf, type Interaction, type InteractionMap, type Step } from "@webbuilder/site-runtime/interactions/schema";
 import type { VariableDef } from "@webbuilder/site-runtime/interactions/runtime/variables";
 
@@ -70,14 +71,13 @@ const TS_TYPES: Record<VariableDef["type"], string> = {
   list: "unknown[]",
 };
 
-const ANIMATION_KEYFRAMES = `{
-  fadeIn: [{ opacity: 0 }, { opacity: 1 }],
-  slideIn: [{ opacity: 0, transform: "translateY(1rem)" }, { opacity: 1, transform: "translateY(0)" }],
-  bounce: [{ transform: "translateY(0)", offset: 0 }, { transform: "translateY(-1rem)", offset: 0.4 }, { transform: "translateY(-0.4rem)", offset: 0.7 }, { transform: "translateY(0)", offset: 1 }],
-  pulse: [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }],
-  shake: [{ transform: "translateX(0)" }, { transform: "translateX(-0.5rem)" }, { transform: "translateX(0.5rem)" }, { transform: "translateX(-0.5rem)" }, { transform: "translateX(0.5rem)" }, { transform: "translateX(0)" }],
-  spin: [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }],
-}`;
+const ANIMATION_KEYFRAMES = JSON.stringify(
+  Object.fromEntries(
+    Object.entries(ANIMATION_PRESETS).map(([name, spec]) => [name, spec.keyframes]),
+  ),
+  null,
+  2,
+);
 
 interface Helper {
   code: string;

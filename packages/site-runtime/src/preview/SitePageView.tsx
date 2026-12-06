@@ -2,7 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { collectReveals, revealCss, REVEAL_NOSCRIPT_CSS } from "./reveal";
 import { useScrollReveal } from "./useScrollReveal";
 import { sanitizeProjectCss } from "../projects/project-css";
-import { compileElementStylesCss } from "../elements/lib/compileElementStylesCss";
+import { compileElementStyleEntries } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
 import { CodeBindingsProvider } from "./CodeBindingsContext";
 import { readPersistedCodePreamble } from "./codeRuntimeContract";
@@ -103,13 +103,19 @@ export function SitePageView({
     [project.logic, page],
   );
 
-  const elementStylesCss = useMemo(
-    () => compileElementStylesCss(elements),
+  const elementStyleEntries = useMemo(
+    () => compileElementStyleEntries(elements),
     [elements],
   );
 
   const reveals = useMemo(() => collectReveals(elements), [elements]);
   useScrollReveal(reveals, true);
+
+  const projectCss = useMemo(
+    () => sanitizeProjectCss(project.header?.cssStyles),
+    [project.header?.cssStyles],
+  );
+  const revealsCss = useMemo(() => revealCss(reveals), [reveals]);
 
   const currentPath = useMemo(() => {
     if (matchedPath) return matchedPath;
@@ -231,11 +237,31 @@ export function SitePageView({
   return (
     <SiteNavigationProvider value={navValue}>
       <div className="min-h-screen min-w-screen bg-white">
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `${generatedCss}\n${elementStylesCss}\n${sanitizeProjectCss(project.header?.cssStyles)}\n${revealCss(reveals)}`,
-          }}
-        />
+        {generatedCss ? (
+          <style
+            id="wb-tailwind-css"
+            dangerouslySetInnerHTML={{ __html: generatedCss }}
+          />
+        ) : null}
+        {elementStyleEntries.map((entry) => (
+          <style
+            key={entry.id}
+            data-element-style-id={entry.id}
+            dangerouslySetInnerHTML={{ __html: entry.css }}
+          />
+        ))}
+        {projectCss ? (
+          <style
+            id="wb-project-css"
+            dangerouslySetInnerHTML={{ __html: projectCss }}
+          />
+        ) : null}
+        {revealsCss ? (
+          <style
+            id="wb-reveal-css"
+            dangerouslySetInnerHTML={{ __html: revealsCss }}
+          />
+        ) : null}
         {reveals.length > 0 && (
           <noscript>
             <style dangerouslySetInnerHTML={{ __html: REVEAL_NOSCRIPT_CSS }} />

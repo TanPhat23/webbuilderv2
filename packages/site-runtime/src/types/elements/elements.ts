@@ -9,6 +9,7 @@ import type {
   FormAuthAction,
   OAuthProvider,
 } from "../../lib/site-auth";
+import type { RevealEffect } from "../../preview/reveal";
 
 export type CSSStyles = CSSProperties;
 export type Breakpoint = "default" | "sm" | "md" | "lg" | "xl";
@@ -36,6 +37,8 @@ export interface Element<
     component?: ComponentSetting;
     authVisibility?: AuthVisibility;
     authRoles?: string[];
+    reveal?: RevealEffect;
+    revealDelay?: number;
   }) | null;
   order?: number;
   orderKey?: string;
