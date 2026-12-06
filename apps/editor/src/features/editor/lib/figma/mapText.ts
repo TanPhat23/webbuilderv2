@@ -74,19 +74,20 @@ export function richContent(node: FigmaNode): { html: string; flattenedRuns: num
 }
 
 /**
- * Quoted family name for a CSS font-family value, with no generic fallback: the
- * renderer maps any value containing "sans", "serif" or "monospace" to a generic
- * class and drops the name. Characters that could end the CSS string or the
- * declaration are removed; returns null when nothing printable remains.
+ * Bare family name for the renderer's class generator, which turns it into
+ * font-[Name]. Quotes, brackets, separators and control characters are removed,
+ * whitespace is collapsed; returns null when nothing printable remains.
  */
-const cssFontFamily = (family: string): string | null => {
-  const safe = Array.from(family)
+const fontFamilyName = (family: string): string | null => {
+  const name = Array.from(family)
     .filter((ch) => {
       const code = ch.charCodeAt(0);
-      return code >= 0x20 && code !== 0x7f && !'"\\;{}'.includes(ch);
+      return code >= 0x20 && code !== 0x7f && !"\"'\\;{}[],".includes(ch);
     })
-    .join("");
-  return safe ? `"${safe}"` : null;
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+  return name || null;
 };
 const ALIGN = { LEFT: undefined, CENTER: "center", RIGHT: "right", JUSTIFIED: "justify" } as const;
 const CASE = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" } as const;
@@ -94,7 +95,7 @@ const CASE = { UPPER: "uppercase", LOWER: "lowercase", TITLE: "capitalize" } as 
 export function typographyStyles(node: FigmaNode): CSSProperties {
   const s = node.style ?? {};
   const out: CSSProperties = { margin: "0px" };
-  const family = s.fontFamily ? cssFontFamily(s.fontFamily) : null;
+  const family = s.fontFamily ? fontFamilyName(s.fontFamily) : null;
   if (family) out.fontFamily = family;
   if (s.fontSize) out.fontSize = px(s.fontSize);
   if (s.fontWeight) out.fontWeight = String(s.fontWeight);

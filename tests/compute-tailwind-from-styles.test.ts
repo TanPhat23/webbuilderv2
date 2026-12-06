@@ -127,6 +127,11 @@ test("maps typography weights, font families including sans-serif, and position 
   assert.equal(computeTailwindFromStylesSingle({ fontFamily: "JetBrains Mono, monospace" }), "mono");
   assert.equal(computeTailwindFromStylesSingle({ fontFamily: "var(--font-sans)" }), "font-[var(--font-sans)]");
   assert.equal(computeTailwindFromStylesSingle({ fontFamily: "Lora" }), "font-[Lora]");
+  assert.equal(computeTailwindFromStylesSingle({ fontFamily: "Open Sans" }), "font-[Open_Sans]");
+  assert.equal(computeTailwindFromStylesSingle({ fontFamily: "Noto Serif" }), "font-[Noto_Serif]");
+  assert.equal(computeTailwindFromStylesSingle({ fontFamily: '"Inter"' }), "font-[Inter]");
+  assert.equal(computeTailwindFromStylesSingle({ fontFamily: "sans-serif" }), "sans");
+  assert.equal(computeTailwindFromStylesSingle({ fontFamily: "Foo;}bar" }), "font-[Foobar]");
 
   assert.equal(computeTailwindFromStylesSingle({ fontWeight: "normal" }), "font-normal");
   assert.equal(computeTailwindFromStylesSingle({ fontWeight: "700" }), "font-bold");

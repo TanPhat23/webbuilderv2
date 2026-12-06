@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { headingLevel, mapText, richContent, typographyStyles } from "../apps/editor/src/features/editor/lib/figma/mapText";
 import type { FigmaNode } from "../apps/editor/src/features/editor/lib/figma/figmaTypes";
+import { computeTailwindFromStylesSingle } from "@webbuilder/site-runtime/elements/lib/computeTailwindFromStyles";
 
 const text = (extra: Partial<FigmaNode>): FigmaNode => ({
   id: "t", name: "Body", type: "TEXT", characters: "Hello", style: { fontFamily: "Inter", fontSize: 16, fontWeight: 400 }, ...extra,
@@ -56,21 +57,24 @@ test("typographyStyles maps font, size, line height, case and color", () => {
       fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0, a: 1 } }],
     })),
     {
-      margin: "0px", fontFamily: '"JetBrains Mono"', fontSize: "14px", fontWeight: "500", lineHeight: "20px",
+      margin: "0px", fontFamily: "JetBrains Mono", fontSize: "14px", fontWeight: "500", lineHeight: "20px",
       letterSpacing: "0.5px", textAlign: "center", textTransform: "uppercase", textDecoration: "underline", color: "#000000",
     },
   );
   assert.equal(typographyStyles(text({ style: { lineHeightUnit: "FONT_SIZE_%", lineHeightPercentFontSize: 150 } })).lineHeight, "1.5");
 });
 
-test("typographyStyles keeps font names that contain generic family words", () => {
-  assert.equal(typographyStyles(text({ style: { fontFamily: "Source Sans Pro" } })).fontFamily, '"Source Sans Pro"');
-  assert.equal(typographyStyles(text({ style: { fontFamily: "IBM Plex Serif" } })).fontFamily, '"IBM Plex Serif"');
+test("imported font names reach the renderer as font-[Name] classes", () => {
+  const classesFor = (fontFamily: string) => computeTailwindFromStylesSingle(typographyStyles(text({ style: { fontFamily } }))).split(" ");
+  assert.ok(classesFor("Open Sans").includes("font-[Open_Sans]"));
+  assert.ok(classesFor("Inter").includes("font-[Inter]"));
+  assert.ok(!classesFor("Open Sans").includes("sans"));
 });
 
-test("typographyStyles strips characters that could break out of the CSS value", () => {
-  assert.equal(typographyStyles(text({ style: { fontFamily: "Evil\n; } body{x:y}" } })).fontFamily, '"Evil  bodyx:y"');
-  assert.equal(typographyStyles(text({ style: { fontFamily: ';{}"\\' } })).fontFamily, undefined);
+test("typographyStyles sanitizes the bare family name", () => {
+  assert.equal(typographyStyles(text({ style: { fontFamily: "Evil\n; } body{x:y}" } })).fontFamily, "Evil bodyx:y");
+  assert.equal(typographyStyles(text({ style: { fontFamily: '  "Open   Sans" ' } })).fontFamily, "Open Sans");
+  assert.equal(typographyStyles(text({ style: { fontFamily: ';{}"\\[],' } })).fontFamily, undefined);
 });
 
 test("mapText builds a Heading with level and reports fonts", () => {
