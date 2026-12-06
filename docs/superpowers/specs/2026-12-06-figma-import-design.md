@@ -263,15 +263,22 @@ Rotation: non-zero `rotation` → `transform: rotate(<-deg>deg)`. Children posit
   without a name hint: largest text in the import → `h1` only if ≥ 40px, else by size bands
   (≥40 h1, ≥32 h2, ≥28 h3). Everything else → `Text`.
 - `content` = `characters`, newlines → `<br>`, HTML-escaped. Mixed styles
-  (`characterStyleOverrides`) → spans with inline styles in v1. This mostly matters for bold
-  or colored words.
+  (`characterStyleOverrides` + `styleOverrideTable`) are kept: each run of characters whose
+  override differs from the node's base style becomes a `<span style="...">`. Only
+  `font-weight`, `font-style`, `font-size`, `font-family`, color, `text-decoration` and
+  `letter-spacing` are emitted per span. Span HTML is built from escaped text and a fixed
+  set of CSS properties, never from Figma strings directly.
 - Typography: `font-family` (with `sans-serif` fallback), `font-size`, `font-weight`,
   `font-style: italic`, `line-height` (`lineHeightPx` when unit is PIXELS. Percent → unitless
   ratio), `letter-spacing`, `text-align` (LEFT/CENTER/RIGHT/JUSTIFIED), `text-transform` from
   `textCase`, `text-decoration`, color from the text fill.
-- Fonts: emit the family name only. If the project has a font-loading mechanism, imported
-  families are listed in the success toast so the user can add them. Auto-adding Google
-  fonts is out of scope for v1.
+- Fonts: emit `font-family: "<Figma family>", <generic>` (`serif` / `monospace` when the
+  family name suggests it, else `sans-serif`). The project has no font-loading feature: the
+  picker offers a fixed list (`PROJECT_FONTS` in `project.service.ts`: Inter, Lora,
+  JetBrains Mono), and only those are loaded. Families outside that list are listed in the
+  success toast ("Fonts not loaded: X, Y. Add them via an @import in project CSS"), since
+  `sanitizeProjectCss` already allows https `@import`s. Auto-loading fonts is out of scope
+  for v1.
 
 ### Ordering and ids
 
@@ -320,7 +327,8 @@ node types, approximated gradients) are folded into the same toast as counts, no
 3. Editor: settings card, import dialog, insertion.
 4. Configure `INTEGRATION_ENCRYPTION_KEY` in each environment before enabling the UI entry point.
 
-## Open questions
+## Resolved questions
 
-- Should mixed-style text spans be skipped in v1 (plain text only) to reduce scope?
-- Is there an existing project font-loading feature imported font families should hook into?
+- Mixed-style text spans: kept in v1 (decided 2026-12-06).
+- Font loading: no existing feature to hook into. Unloaded families are reported in the
+  toast (see Text).
