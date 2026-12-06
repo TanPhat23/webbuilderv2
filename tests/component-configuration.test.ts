@@ -14,6 +14,15 @@ redirectModules({
 const { useSelectionStore } = await import(
   "../apps/editor/src/features/editor/store/selection-store"
 );
+const { ElementStore } = await import(
+  "../apps/editor/src/features/editor/store/element-store"
+);
+const {
+  clearComponentOverrides,
+  detachComponentInstance,
+} = await import(
+  "../apps/editor/src/features/editor/components/ComponentInstanceMenu"
+);
 const {
   ComponentOverrideCard,
   buildOverrideNodeEntries,
@@ -147,4 +156,78 @@ test("ComponentOverrideCard highlights target canvas node on hover, focus, and L
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0]?.value, "Portfolio");
   assert.equal(inputs[1]?.value, "/work");
+});
+
+test("clearComponentOverrides and detachComponentInstance manage component instances cleanly", () => {
+  const masterRoot: EditorElement = {
+    id: "cp-root",
+    pageId: "cp-1",
+    type: "Section",
+    content: "",
+    name: "Hero Card",
+    elements: [
+      { id: "cp-text", pageId: "cp-1", type: "Text", name: "Title", content: "Original title" },
+    ],
+  } as EditorElement;
+
+  const instance: EditorElement = {
+    id: "inst-1",
+    pageId: "page-1",
+    type: "Section",
+    content: "",
+    name: "Hero Card",
+    elements: [],
+    settings: {
+      component: {
+        pageId: "cp-1",
+        rootId: "cp-root",
+        overrides: {
+          "cp-text": { text: "Custom title" },
+        },
+      },
+    },
+  };
+
+  ElementStore.setState({
+    activePage: { projectId: "proj-1", pageId: "page-1" },
+    elements: [instance],
+    past: [],
+    future: [],
+  });
+  useSelectionStore.setState({ selectedElementId: instance.id });
+
+  clearComponentOverrides(instance, { pageId: "cp-1", rootId: "cp-root" });
+  const updatedInstance = ElementStore.getState().elements[0];
+  assert.deepEqual(
+    (updatedInstance?.settings as { component?: Record<string, unknown> })?.component,
+    { pageId: "cp-1", rootId: "cp-root" },
+  );
+
+  // Re-apply an override and verify detach produces plain detached elements without component setting.
+  ElementStore.getState().updateElement(instance.id, {
+    settings: {
+      component: {
+        pageId: "cp-1",
+        rootId: "cp-root",
+        overrides: { "cp-text": { text: "Detached title" } },
+      },
+    },
+  });
+
+  const detached = detachComponentInstance(instance.id, {
+    pageIds: new Set(["cp-1"]),
+    elements: [masterRoot],
+  });
+  assert.ok(detached);
+  assert.equal(
+    (detached.settings as { component?: unknown } | undefined)?.component,
+    undefined,
+  );
+  const rootAfter = ElementStore.getState().elements[0];
+  assert.equal(rootAfter?.id, detached.id);
+  assert.equal(
+    (rootAfter as EditorElement & { elements?: EditorElement[] }).elements?.[0]?.content,
+    "Detached title",
+  );
+  assert.equal(useSelectionStore.getState().selectedElementId, detached.id);
 });

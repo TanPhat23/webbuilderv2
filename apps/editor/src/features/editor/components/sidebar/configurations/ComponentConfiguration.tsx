@@ -5,13 +5,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   componentSetting,
-  detach,
   resolveComponents,
   validComponentOverrides,
   type ComponentOverride,
   type ComponentOverrides,
 } from "@webbuilder/site-runtime/projects/components";
-import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
+import { detachComponentInstance } from "../../ComponentInstanceMenu";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
@@ -135,12 +134,7 @@ export function ComponentConfiguration({
 
   function detachInstance(): void {
     if (!editable) return;
-    const store = ElementStore.getState();
-    const live = elementUtils.findById(store.elements, element.id);
-    if (!live || !componentSetting(live)) return;
-    const next = detach(live, source.elements, source.pageIds);
-    store.replaceTree(elementUtils.mapUpdateById(store.elements, element.id, () => next));
-    useSelectionStore.setState({ selectedElementId: next.id, highlightedElement: undefined });
+    detachComponentInstance(element.id, source);
   }
 
   const visibleEntries =
