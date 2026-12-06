@@ -49,6 +49,7 @@ export type { ExtractedComponentSpec } from "./normalize/extractComponents";
 export interface ParseCodeOptions {
   readonly catalog?: ComponentCatalog;
   readonly mode?: "preview" | "commit";
+  readonly autoCreateComponents?: boolean;
   readonly isComponentPage?: boolean;
   readonly componentName?: string;
   readonly pageMeta?: {
@@ -426,6 +427,7 @@ export function parseCode(
   const scope = analyzeModuleScope(ast.program, page.fn);
   const catalog = opts?.catalog ?? EMPTY_COMPONENT_CATALOG;
   const mode = opts?.mode ?? "preview";
+  const autoCreateComponents = opts?.autoCreateComponents ?? true;
   const isComponentPage = opts?.isComponentPage ?? opts?.pageMeta?.isComponentPage ?? false;
   const componentName = opts?.componentName ?? opts?.pageMeta?.componentName;
 
@@ -541,6 +543,7 @@ export function parseCode(
       page,
       normalizedPageRoot,
       mode,
+      autoCreateComponents,
       scope,
       activeShadcnTags,
       catalog,

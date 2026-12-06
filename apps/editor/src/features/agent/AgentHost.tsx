@@ -87,7 +87,12 @@ export function AgentHost(): null {
       if (!id) throw new Error("No project is open.");
       const project = await getProjectById({ data: { projectId: id } });
       const styles = { ...((project.styles as Json | null) ?? {}) };
-      const before: ProjectStylePatch = { css: project.header?.cssStyles ?? "" };
+      const before: ProjectStylePatch = {
+        ...(patch.css !== undefined ? { css: project.header?.cssStyles ?? "" } : {}),
+        ...(patch.autoCreateComponents !== undefined
+          ? { autoCreateComponents: project.header?.autoCreateComponents ?? true }
+          : {}),
+      };
       if (patch.theme) {
         before.theme = {};
         for (const [key, value] of Object.entries(patch.theme)) {
@@ -96,11 +101,20 @@ export function AgentHost(): null {
           else styles[key] = value;
         }
       }
+      const hasHeaderPatch = patch.css !== undefined || patch.autoCreateComponents !== undefined;
       const updated = await updateProject({
         data: {
           projectId: id,
           updates: {
-            ...(patch.css !== undefined && { header: { ...project.header, cssStyles: patch.css } }),
+            ...(hasHeaderPatch && {
+              header: {
+                ...project.header,
+                ...(patch.css !== undefined ? { cssStyles: patch.css } : {}),
+                ...(patch.autoCreateComponents !== undefined
+                  ? { autoCreateComponents: patch.autoCreateComponents }
+                  : {}),
+              },
+            }),
             ...(patch.theme && { styles: styles as never }),
           },
         },
@@ -208,6 +222,13 @@ export function AgentHost(): null {
           css: project.header?.cssStyles ?? "",
           theme,
         };
+      },
+      getAutoCreateComponents: async (): Promise<boolean> => {
+        const id = live.current.projectId;
+        if (!id) return true;
+        const project = await getProjectById({ data: { projectId: id } });
+        queryClient.setQueryData(projectKeys.detail(id), project);
+        return project.header?.autoCreateComponents ?? true;
       },
       getInteractionsCode: async (): Promise<string | null> => {
         const { variables, flows } = live.current.logic;

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_THEME_TOKENS,
@@ -27,6 +28,7 @@ interface TokensMcpTabProps {
   readonly disabled?: boolean;
   readonly mcpConnectPanel?: ReactNode;
   readonly onApplyThemeTokens: (tokens: ThemeTokens) => void;
+  readonly onAutoCreateComponentsChange?: (enabled: boolean) => void;
 }
 
 function buildThemeJsonObject(state: Readonly<ProjectSettingsState>): Record<string, unknown> {
@@ -56,6 +58,7 @@ export function TokensMcpTab({
   disabled = false,
   mcpConnectPanel,
   onApplyThemeTokens,
+  onAutoCreateComponentsChange,
 }: TokensMcpTabProps): ReactElement {
   const [importText, setImportText] = useState("");
   const [copiedKey, setCopiedKey] = useState<"json" | "css" | "mcp" | null>(null);
@@ -234,6 +237,33 @@ export function TokensMcpTab({
           {mcpConnectPanel && (
             <>
               {mcpConnectPanel}
+              <Separator />
+            </>
+          )}
+
+          {onAutoCreateComponentsChange && (
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="auto-create-components">
+                    Auto-create reusable components from code
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    When enabled, local React helper components in TSX code (MCP{" "}
+                    <code className="font-mono">set_code</code> /{" "}
+                    <code className="font-mono">write_file</code> and the Code editor) are
+                    automatically turned into project components. Turn off to keep helpers inline
+                    while still reusing <code className="font-mono">@/components/...</code>{" "}
+                    imports.
+                  </p>
+                </div>
+                <Switch
+                  id="auto-create-components"
+                  checked={state.autoCreateComponents ?? true}
+                  disabled={disabled}
+                  onCheckedChange={onAutoCreateComponentsChange}
+                />
+              </div>
               <Separator />
             </>
           )}

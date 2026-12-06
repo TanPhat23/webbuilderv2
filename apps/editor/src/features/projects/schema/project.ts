@@ -17,6 +17,7 @@ const jsonRecordSchema = z.record(z.string(), jsonValueSchema);
 
 const headerShape = {
   cssStyles: z.string().optional(),
+  autoCreateComponents: z.boolean().optional(),
 } satisfies z.ZodRawShape;
 
 const headerSchema = z.object(headerShape);

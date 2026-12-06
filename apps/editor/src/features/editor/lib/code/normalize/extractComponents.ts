@@ -700,6 +700,7 @@ export function processLocalComponents(input: {
   readonly page: LocatedPage;
   readonly normalizedPageRoot: t.JSXElement | t.JSXFragment;
   readonly mode: "preview" | "commit";
+  readonly autoCreateComponents?: boolean;
   readonly scope: ModuleScope;
   readonly activeShadcnTags: ReadonlyMap<string, string>;
   readonly catalog: ComponentCatalog;
@@ -782,7 +783,8 @@ export function processLocalComponents(input: {
       input.projectImportAliases,
     );
 
-    const existingEntry = input.catalog.byPascalName.get(decl.name);
+    const autoCreate = input.autoCreateComponents ?? true;
+    const existingEntry = autoCreate ? input.catalog.byPascalName.get(decl.name) : undefined;
     let matchesExistingCatalog = false;
     if (existingEntry) {
       if (!areComponentTreesStructurallyEqual(hydratedSpec.root, existingEntry.root)) {
@@ -806,7 +808,9 @@ export function processLocalComponents(input: {
   const { direct: directReachableNames, all: allReachableNames } =
     collectReachableHelperNames(input.normalizedPageRoot, normalizedByName);
 
-  if (input.mode === "preview") {
+  const autoCreate = input.autoCreateComponents ?? true;
+
+  if (input.mode === "preview" || !autoCreate) {
     const pendingNames: string[] = [];
     const seenPending = new Set<string>();
 
@@ -822,16 +826,18 @@ export function processLocalComponents(input: {
       },
     );
 
+    const reachableStatements = new Set(
+      orderedDecls.filter((decl) => allReachableNames.has(decl.name)).map((decl) => decl.statement),
+    );
+
     return {
       root: nextRoot,
-      pendingComponentNames: pendingNames,
+      pendingComponentNames: input.mode === "preview" && autoCreate ? pendingNames : [],
       extractedComponents: [],
       extraCatalogEntries: [],
       pendingCatalogNames: new Set(),
-      omittedHelperStatements: new Set(),
-      inlinedHelperStatements: new Set(
-        orderedDecls.filter((decl) => allReachableNames.has(decl.name)).map((decl) => decl.statement),
-      ),
+      omittedHelperStatements: input.mode === "commit" ? reachableStatements : new Set(),
+      inlinedHelperStatements: input.mode === "preview" ? reachableStatements : new Set(),
     };
   }
 

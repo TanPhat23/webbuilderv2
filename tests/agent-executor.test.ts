@@ -852,3 +852,67 @@ test("set_code links ported instances to the master's own node ids when the host
   assert.ok(Object.keys(overrides).length > 0, "the instance overrides its label");
   for (const key of Object.keys(overrides)) assert.ok(masterIds.has(key), `override keyed by ${key}, not a master node`);
 });
+
+test("autoCreateComponents toggle is respected across set_project_style, set_code, and write_file", async () => {
+  let autoCreate = true;
+  let createdCount = 0;
+  const { h, calls } = host({
+    getAutoCreateComponents: async () => autoCreate,
+    setProjectStyle: async (patch) => {
+      const prev = { autoCreateComponents: autoCreate };
+      if (patch.autoCreateComponents !== undefined) autoCreate = patch.autoCreateComponents;
+      calls.styles.push(patch);
+      return prev;
+    },
+    createComponentFromTree: async (name, root) => {
+      createdCount += 1;
+      return { id: `cp_${createdCount}`, name, rootId: root.id };
+    },
+  });
+  const run = createExecutor(h);
+
+  const invalidToggle = await run(req("set_project_style", { autoCreateComponents: "no" }));
+  assert.equal(invalidToggle.ok, false);
+  if (!invalidToggle.ok) assert.equal(invalidToggle.error.code, "invalid_edit");
+
+  const disableRes = await run(req("set_project_style", { autoCreateComponents: false }));
+  assert.equal(disableRes.ok, true);
+  assert.equal(autoCreate, false);
+
+  const helperCode = `
+    function InfoChip({ label = 'Tip' }: { label?: string }) {
+      return <span className="pill">{label}</span>;
+    }
+    export default function Page() {
+      return <section><InfoChip label="Inline Me" /></section>;
+    }
+  `;
+
+  // With project setting disabled, set_code inlines helpers instead of creating 'cp' masters.
+  const inlined = await run(req("set_code", { code: helperCode }));
+  assert.equal(inlined.ok, true, JSON.stringify(inlined));
+  assert.equal(createdCount, 0);
+  const inlineKids = (calls.replace.at(-1)![0] as unknown as { elements: EditorElement[] }).elements;
+  assert.equal(inlineKids[0]?.type, "Span");
+  assert.equal(inlineKids[0]?.content, "Inline Me");
+
+  // write_file invalid boolean rejected cleanly.
+  const badWrite = await run(req("write_file", {
+    path: "src/pages/index.tsx",
+    content: helperCode,
+    autoCreateComponents: "yes",
+  }));
+  assert.equal(badWrite.ok, false);
+
+  // Per-call autoCreateComponents: true overrides project default false.
+  const forcedPort = await run(req("write_file", {
+    path: "src/pages/index.tsx",
+    content: helperCode,
+    autoCreateComponents: true,
+  }));
+  assert.equal(forcedPort.ok, true, JSON.stringify(forcedPort));
+  assert.equal(createdCount, 1);
+  if (forcedPort.ok) {
+    assert.deepEqual((forcedPort.result as { createdComponents?: string[] }).createdComponents, ["InfoChip"]);
+  }
+});

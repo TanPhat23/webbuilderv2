@@ -55,6 +55,10 @@ export default function EditorCodePanel(): ReactElement {
     isFetching,
     generated,
     canEdit,
+    canEditProject,
+    autoCreateComponents,
+    isUpdatingAutoCreate,
+    toggleAutoCreateComponents,
     pendingComponentNames,
     commitComponents,
     isCommitting,
@@ -154,6 +158,35 @@ export default function EditorCodePanel(): ReactElement {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {isEditingTsx ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoCreateComponents}
+                disabled={!canEditProject || isUpdatingAutoCreate}
+                title={
+                  autoCreateComponents
+                    ? "Auto-create project components from local helper components in TSX (click to inline instead)"
+                    : "Local helper components stay inline as ordinary elements (click to auto-create project components)"
+                }
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void toggleAutoCreateComponents()}
+                className={
+                  autoCreateComponents
+                    ? "flex items-center gap-1.5 rounded border border-emerald-700/60 bg-emerald-950/60 px-2 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-900/60 disabled:opacity-50"
+                    : "flex items-center gap-1.5 rounded border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[11px] font-medium text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+                }
+              >
+                <span
+                  className={
+                    autoCreateComponents
+                      ? "inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"
+                      : "inline-block h-1.5 w-1.5 rounded-full bg-zinc-500"
+                  }
+                />
+                <span>{autoCreateComponents ? "Auto-create comps: On" : "Auto-create comps: Off"}</span>
+              </button>
+            ) : null}
             {isEditingTsx && pendingComponentNames.length > 0 && canEdit ? (
               <button
                 type="button"

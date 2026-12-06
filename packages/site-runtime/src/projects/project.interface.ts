@@ -2,6 +2,7 @@ import type { ProjectAuthConfig } from "../lib/site-auth";
 
 interface Header {
   cssStyles?: string;
+  autoCreateComponents?: boolean;
 }
 
 type JsonPrimitive = string | number | boolean | null;

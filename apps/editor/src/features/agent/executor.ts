@@ -45,10 +45,11 @@ import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelpe
 import { validatePageSlugPattern } from "@webbuilder/site-runtime/routing";
 import { buildElementTree } from "./readTree";
 
-/** A change to the project's shared styling. A null theme value removes that key. */
+/** A change to the project's shared styling and codegen flags. A null theme value removes that key. */
 export interface ProjectStylePatch {
   css?: string;
   theme?: Record<string, unknown>;
+  autoCreateComponents?: boolean;
 }
 
 export interface CreatePageOptions {
@@ -93,6 +94,7 @@ export interface AgentHost {
   canDeletePages?(): boolean;
   getWorkspacePages?(): Promise<readonly WorkspacePageSummary[]>;
   getProjectStyles?(): Promise<{ readonly css: string; readonly theme: Record<string, unknown> }>;
+  getAutoCreateComponents?(): Promise<boolean>;
   getInteractionsCode?(): Promise<string | null>;
   /** Creates an empty page in this project. */
   createPage(name: string, options?: CreatePageOptions): Promise<CreatedPageSummary>;
@@ -331,21 +333,57 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       mergedTheme = { ...(mergedTheme ?? {}), ...themeRecord };
     }
 
+    if (args.autoCreateComponents !== undefined) {
+      if (typeof args.autoCreateComponents !== "boolean") {
+        return error("invalid_edit", "Nothing was applied.", [{ path: "autoCreateComponents", message: "must be true or false" }]);
+      }
+      patch.autoCreateComponents = args.autoCreateComponents;
+    }
+
     if (mergedTheme !== undefined) {
       patch.theme = mergedTheme;
     }
 
-    if (patch.css === undefined && patch.theme === undefined) return error("invalid_edit", "Nothing was applied.", [{ path: "css", message: "send css, theme, preset or a combination" }]);
+    if (patch.css === undefined && patch.theme === undefined && patch.autoCreateComponents === undefined) {
+      return error("invalid_edit", "Nothing was applied.", [{ path: "css", message: "send css, theme, preset, autoCreateComponents or a combination" }]);
+    }
     const before = await host.setProjectStyle(patch);
-    const summary = [patch.css !== undefined && "custom CSS", patch.theme && "theme"].filter(Boolean).join(" and ") + " updated";
+    const summary = [
+      patch.css !== undefined && "custom CSS",
+      patch.theme && "theme",
+      patch.autoCreateComponents !== undefined && `auto-create components ${patch.autoCreateComponents ? "enabled" : "disabled"}`,
+    ].filter(Boolean).join(" and ") + " updated";
     host.notifyProjectChanged(summary, () => void host.setProjectStyle(before));
-    return { ok: true, result: { summary, previousCss: before.css ?? "" } };
+    return {
+      ok: true,
+      result: {
+        summary,
+        previousCss: before.css ?? "",
+        ...(patch.autoCreateComponents !== undefined ? { autoCreateComponents: patch.autoCreateComponents } : {}),
+      },
+    };
+  }
+
+  async function resolveAutoCreateComponents(
+    override: unknown,
+  ): Promise<{ readonly ok: true; readonly value: boolean } | { readonly ok: false; readonly outcome: AgentOutcome }> {
+    if (override !== undefined) {
+      if (typeof override !== "boolean") {
+        return {
+          ok: false,
+          outcome: error("invalid_edit", "Nothing was applied.", [{ path: "autoCreateComponents", message: "must be true or false" }]),
+        };
+      }
+      return { ok: true, value: override };
+    }
+    return { ok: true, value: (await host.getAutoCreateComponents?.()) ?? true };
   }
 
   async function applyCodeToOpenPage(
     pageId: string,
     code: string,
     isCompPageOverride?: boolean,
+    autoCreateOverride?: unknown,
   ): Promise<
     | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string }
     | { readonly ok: false; readonly outcome: AgentOutcome }
@@ -353,6 +391,8 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     if (!code) {
       return { ok: false, outcome: error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]) };
     }
+    const autoCreateCheck = await resolveAutoCreateComponents(autoCreateOverride);
+    if (!autoCreateCheck.ok) return autoCreateCheck;
     const source = await host.getComponents();
     if (host.getPageId() !== pageId || !host.isReady()) {
       return { ok: false, outcome: error("page_not_open", "The open page changed.") };
@@ -369,6 +409,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     const parsed = parseCode(code, before, pageId, {
       catalog,
       mode: "commit",
+      autoCreateComponents: autoCreateCheck.value,
       isComponentPage: isCompPage,
       componentName: currentComponentName,
     });
@@ -628,7 +669,12 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         const why = host.whyNotEditable?.();
         return error(why?.code ?? "forbidden", why?.message ?? "The user has read-only access to this project.");
       }
-      const applied = await applyCodeToOpenPage(existing.pageId, args.content, existing.kind === "component");
+      const applied = await applyCodeToOpenPage(
+        existing.pageId,
+        args.content,
+        existing.kind === "component",
+        args.autoCreateComponents,
+      );
       if (!applied.ok) return applied.outcome;
       return {
         ok: true,
@@ -686,9 +732,12 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       const why = host.whyNotEditable?.();
       return error(why?.code ?? "editor_locked", why?.message ?? "Cannot edit the current page.");
     }
+    const autoCreateCheck = await resolveAutoCreateComponents(args.autoCreateComponents);
+    if (!autoCreateCheck.ok) return autoCreateCheck.outcome;
     const parsed = parseCode(args.content, [], "$pending", {
       catalog,
       mode: "commit",
+      autoCreateComponents: autoCreateCheck.value,
     });
     if (!parsed.ok) {
       const d = parsed.diagnostic;
@@ -893,7 +942,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       }
       case "set_code": {
         if (typeof args.code !== "string") return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]);
-        const applied = await applyCodeToOpenPage(pageId, args.code);
+        const applied = await applyCodeToOpenPage(pageId, args.code, undefined, args.autoCreateComponents);
         if (!applied.ok) return applied.outcome;
         return {
           ok: true,

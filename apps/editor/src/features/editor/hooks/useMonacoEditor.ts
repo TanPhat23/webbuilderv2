@@ -50,6 +50,7 @@ import { savePageCodePreamble } from "@/features/editor/services/code-runtime.se
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import type { Page } from "@/features/pages";
 import { deleteProjectPage } from "@/features/projects/api/page.api";
+import { getProjectById, updateProject } from "@/features/projects/api/project.api";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
@@ -124,6 +125,49 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   pageMetaRef.current = pageMeta;
 
   const queryClient = useQueryClient();
+
+  const { data: projectDetail } = useQuery({
+    queryKey: projectKeys.detail(projectId ?? ""),
+    queryFn: () => getProjectById({ data: { projectId: projectId ?? "" } }),
+    enabled: Boolean(projectId),
+    refetchOnWindowFocus: false,
+  });
+  const autoCreateComponents = projectDetail?.header?.autoCreateComponents ?? true;
+  const autoCreateComponentsRef = useRef(autoCreateComponents);
+  autoCreateComponentsRef.current = autoCreateComponents;
+  const [isUpdatingAutoCreate, setIsUpdatingAutoCreate] = useState(false);
+
+  const toggleAutoCreateComponents = useCallback(async (): Promise<void> => {
+    if (!projectId || !permissions.canEditProject || isUpdatingAutoCreate) return;
+    const next = !autoCreateComponentsRef.current;
+    setIsUpdatingAutoCreate(true);
+    try {
+      const latest =
+        queryClient.getQueryData<typeof projectDetail>(projectKeys.detail(projectId)) ??
+        (await getProjectById({ data: { projectId } }));
+      const updated = await updateProject({
+        data: {
+          projectId,
+          updates: {
+            header: {
+              ...latest?.header,
+              autoCreateComponents: next,
+            },
+          },
+        },
+      });
+      queryClient.setQueryData(projectKeys.detail(projectId), updated);
+      toast.success(
+        next
+          ? "Auto-create components enabled for code"
+          : "Auto-create components disabled (local helpers stay inline)",
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update setting.");
+    } finally {
+      setIsUpdatingAutoCreate(false);
+    }
+  }, [isUpdatingAutoCreate, permissions.canEditProject, projectId, queryClient]);
 
   // Imports and hooks the user wrote around the JSX: the server's copy, else the one kept in this browser.
   const readInitialPreamble = useCallback(
@@ -279,6 +323,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     const result = parseCode(currentCode, elementsRef.current, activePageId, {
       catalog: catalogRef.current,
       mode: "commit",
+      autoCreateComponents: autoCreateComponentsRef.current,
       isComponentPage: pageMetaRef.current?.isComponentPage,
       componentName: pageMetaRef.current?.componentName,
     });
@@ -548,7 +593,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   }, [generated, isFetching, debouncedElements, clearDiagnostics, updatePendingComponentNames]);
 
   /** Reads the edited code back into the design, or marks what it couldn't read. */
-  const applyCode = async (code: string) => {
+  const applyCode = useCallback(async (code: string): Promise<void> => {
     const { parseCode } = await import("@/features/editor/lib/code/parseCode");
     // The page may have changed, or the code been edited again, while loading.
     if (editorRef.current && editorRef.current.getValue() !== code) return;
@@ -557,6 +602,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     const result = parseCode(code, elementsRef.current, activePageId, {
       catalog: catalogRef.current,
       mode: "preview",
+      autoCreateComponents: autoCreateComponentsRef.current,
       isComponentPage: pageMetaRef.current?.isComponentPage,
       componentName: pageMetaRef.current?.componentName,
     });
@@ -570,7 +616,12 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
     if (diffTrees(elementsRef.current, result.elements).length === 0) return;
     replaceTree(result.elements);
-  };
+  }, [clearDiagnostics, persistPageCode, replaceTree, setDiagnosticMarker, updatePendingComponentNames]);
+
+  useEffect(() => {
+    if (!editorRef.current) return;
+    void applyCode(editorRef.current.getValue());
+  }, [applyCode, autoCreateComponents]);
 
   const handleValueChange = (newValue: string | undefined) => {
     const next = newValue ?? "";
@@ -604,6 +655,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     isFetching,
     generated,
     canEdit,
+    canEditProject: permissions.canEditProject,
+    autoCreateComponents,
+    isUpdatingAutoCreate,
+    toggleAutoCreateComponents,
     pendingComponentNames,
     commitComponents,
     isCommitting,

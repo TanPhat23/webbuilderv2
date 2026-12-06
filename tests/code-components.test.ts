@@ -525,3 +525,71 @@ test("non-JSX PascalCase helper calling a use* utility is not misdiagnosed as a 
   if (!res.ok) return;
   assert.equal(res.extractedComponents.length, 0);
 });
+
+test("autoCreateComponents: false inlines local helpers in both preview and commit while preserving existing catalog imports", () => {
+  const existingMaster = makeMaster();
+  const catalog = buildComponentCatalog([{ pageId: "cp_card", name: "FeatureCard", root: existingMaster }]);
+  const src = `
+    import { FeatureCard } from '@/components/FeatureCard';
+
+    function PillBadge({ label = 'Default' }: { label?: string }) {
+      return <span className="rounded px-2">{label}</span>;
+    }
+
+    export default function Page() {
+      return (
+        <section>
+          <FeatureCard title="Reused" />
+          <PillBadge label="Inlined" />
+        </section>
+      );
+    }
+  `;
+
+  const preview = parseCode(src, [], PAGE, {
+    catalog,
+    mode: "preview",
+    autoCreateComponents: false,
+  });
+  assert.ok(preview.ok, preview.ok ? "" : preview.diagnostic.message);
+  if (!preview.ok) return;
+  assert.deepEqual(preview.pendingComponentNames, []);
+  assert.equal(preview.extractedComponents.length, 0);
+  const previewKids = (preview.elements[0] as unknown as { elements: EditorElement[] }).elements;
+  assert.equal(componentSetting(previewKids[0]!)?.pageId, "cp_card");
+  assert.equal(componentSetting(previewKids[1]!), undefined);
+  assert.equal(previewKids[1]?.type, "Span");
+  assert.equal(previewKids[1]?.content, "Inlined");
+  assert.match(preview.preamble.top, /function PillBadge/, "preview keeps helper text while typing");
+  assert.doesNotMatch(preview.runtimePreamble.top, /function PillBadge/, "runtime preamble strips inlined helper");
+
+  const committed = parseCode(src, [], PAGE, {
+    catalog,
+    mode: "commit",
+    autoCreateComponents: false,
+  });
+  assert.ok(committed.ok, committed.ok ? "" : committed.diagnostic.message);
+  if (!committed.ok) return;
+  assert.deepEqual(committed.pendingComponentNames, []);
+  assert.equal(committed.extractedComponents.length, 0);
+  assert.doesNotMatch(committed.preamble.top, /function PillBadge/, "commit strips inlined helper declaration");
+  const commitKids = (committed.elements[0] as unknown as { elements: EditorElement[] }).elements;
+  assert.equal(componentSetting(commitKids[0]!)?.pageId, "cp_card");
+  assert.equal(componentSetting(commitKids[1]!), undefined);
+  assert.equal(commitKids[1]?.type, "Span");
+  assert.equal(commitKids[1]?.content, "Inlined");
+
+  // Local helper colliding with a catalog name also inlines safely without creating/colliding when disabled.
+  const localOverlap = parseCode(
+    `function FeatureCard() { return <div className="inline-box">Plain</div>; }\nexport default () => <section><FeatureCard /></section>;`,
+    [],
+    PAGE,
+    { catalog, mode: "commit", autoCreateComponents: false },
+  );
+  assert.ok(localOverlap.ok, localOverlap.ok ? "" : localOverlap.diagnostic.message);
+  if (!localOverlap.ok) return;
+  assert.equal(localOverlap.extractedComponents.length, 0);
+  const overlapKid = (localOverlap.elements[0] as unknown as { elements: EditorElement[] }).elements[0]!;
+  assert.equal(componentSetting(overlapKid), undefined);
+  assert.equal(overlapKid.tailwindStyles, "inline-box");
+});

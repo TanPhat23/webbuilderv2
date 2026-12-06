@@ -25,6 +25,7 @@ export interface ProjectSettingsState {
   borderRadius: number;
   spacing: number;
   shadowStyle: string;
+  autoCreateComponents?: boolean;
   authEnabled?: boolean;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
@@ -39,7 +40,7 @@ export interface ProjectSettingsSource {
   description?: string | null;
   published?: boolean | null;
   subdomain?: string | null;
-  header?: { cssStyles?: string | null } | null;
+  header?: { cssStyles?: string | null; autoCreateComponents?: boolean | null } | null;
   styles?: unknown;
   authConfig?: unknown;
 }
@@ -56,6 +57,7 @@ export const INITIAL_PROJECT_SETTINGS_STATE: ProjectSettingsState = {
   borderRadius: 8,
   spacing: 4,
   shadowStyle: "md",
+  autoCreateComponents: true,
   authEnabled: false,
   supabaseUrl: "",
   supabaseAnonKey: "",
@@ -109,6 +111,10 @@ export function extractProjectSettings(
     borderRadius: readNumber(styles, "borderRadius", 8),
     spacing: readNumber(styles, "spacing", 4),
     shadowStyle: readString(styles, "shadowStyle", "md"),
+    autoCreateComponents:
+      typeof project.header?.autoCreateComponents === "boolean"
+        ? project.header.autoCreateComponents
+        : true,
     authEnabled: parsedAuth !== null,
     supabaseUrl: parsedAuth?.supabaseUrl ?? "",
     supabaseAnonKey: parsedAuth?.supabaseAnonKey ?? "",
@@ -135,7 +141,10 @@ export interface BuiltProjectUpdatePayload<
   readonly published?: boolean;
   readonly subdomain?: string | null;
   readonly authConfig?: ProjectAuthConfig | null;
-  readonly header: Partial<THeader> & { cssStyles: string };
+  readonly header: Partial<THeader> & {
+    cssStyles: string;
+    autoCreateComponents: boolean;
+  };
   readonly styles: JsonRecord;
 }
 
@@ -159,6 +168,7 @@ export function areProjectSettingsEqual(
     a.borderRadius !== b.borderRadius ||
     a.spacing !== b.spacing ||
     a.shadowStyle !== b.shadowStyle ||
+    (a.autoCreateComponents ?? true) !== (b.autoCreateComponents ?? true) ||
     Boolean(a.authEnabled) !== Boolean(b.authEnabled) ||
     (a.supabaseUrl ?? "") !== (b.supabaseUrl ?? "") ||
     (a.supabaseAnonKey ?? "") !== (b.supabaseAnonKey ?? "") ||
@@ -227,6 +237,7 @@ export function buildProjectUpdatePayload<
     header: {
       ...baseHeader,
       cssStyles: sanitizeProjectCss(state.customCSS),
+      autoCreateComponents: state.autoCreateComponents ?? true,
     },
     styles: {
       ...state.selectedColors,

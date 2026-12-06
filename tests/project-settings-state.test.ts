@@ -176,3 +176,22 @@ test("parseImportedThemeJson validates fields and preserves unspecified tokens",
   const badJson = parseImportedThemeJson("{oops", DEFAULT_THEME_TOKENS);
   assert.equal(badJson.ok, false);
 });
+
+test("autoCreateComponents defaults to true, extracts false cleanly, and round-trips through buildProjectUpdatePayload", () => {
+  const defaultState = extractProjectSettings({ name: "Default", styles: {} });
+  assert.equal(defaultState.autoCreateComponents, true);
+
+  const disabledState = extractProjectSettings({
+    name: "InlineOnly",
+    header: { cssStyles: "body{}", autoCreateComponents: false },
+    styles: {},
+  });
+  assert.equal(disabledState.autoCreateComponents, false);
+  assert.equal(areProjectSettingsEqual(defaultState, { ...defaultState, autoCreateComponents: false }), false);
+
+  const payload = buildProjectUpdatePayload({
+    projectId: "proj-2",
+    state: disabledState,
+  });
+  assert.equal(payload.header.autoCreateComponents, false);
+});

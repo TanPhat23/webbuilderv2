@@ -463,6 +463,9 @@ export function ProjectSettings({
                   state={state}
                   disabled={!canEdit}
                   mcpConnectPanel={mcpConnectPanel}
+                  onAutoCreateComponentsChange={(autoCreateComponents) =>
+                    updateState((prev) => ({ ...prev, autoCreateComponents }))
+                  }
                   onApplyThemeTokens={(tokens) =>
                     updateState((prev) => ({
                       ...prev,
