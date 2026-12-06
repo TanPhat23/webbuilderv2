@@ -5,6 +5,9 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** `timeoutMs` overrides the default 15 s timeout for slow endpoints. */
+export type RequestOptions = RequestInit & { timeoutMs?: number };
+
 class ApiClient {
   private static instance: ApiClient;
 
@@ -21,28 +24,29 @@ class ApiClient {
     method: HttpMethod,
     url: string,
     data: unknown,
-    options: RequestInit,
+    options: RequestOptions,
     token: string | undefined,
   ): Promise<Response> {
+    const { timeoutMs, ...init } = options;
     // Honour a caller-supplied signal as well as our own timeout.
-    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    const timeout = AbortSignal.timeout(timeoutMs ?? REQUEST_TIMEOUT_MS);
+    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
 
     try {
       return await fetch(url, {
-        ...options,
+        ...init,
         method,
         signal,
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(options.headers ?? {}),
+          ...(init.headers ?? {}),
         },
         body: data !== undefined ? JSON.stringify(data) : undefined,
       });
     } catch (cause) {
       // A caller-initiated abort is not a failure to report.
-      if (options.signal?.aborted) throw cause;
+      if (init.signal?.aborted) throw cause;
       throw networkError(cause, { method, url });
     }
   }
@@ -51,7 +55,7 @@ class ApiClient {
     method: HttpMethod,
     url: string,
     data?: unknown,
-    options: RequestInit = {},
+    options: RequestOptions = {},
     token?: string,
   ): Promise<TResponse> {
     let resolvedToken = token ?? (await getToken());
@@ -89,14 +93,14 @@ class ApiClient {
     }
   }
 
-  get<TResponse>(url: string, options?: RequestInit, token?: string): Promise<TResponse> {
+  get<TResponse>(url: string, options?: RequestOptions, token?: string): Promise<TResponse> {
     return this.execute<TResponse>("GET", url, undefined, options, token);
   }
 
   post<TResponse = unknown, TBody = unknown>(
     url: string,
     data: TBody,
-    options?: RequestInit,
+    options?: RequestOptions,
     token?: string,
   ): Promise<TResponse> {
     return this.execute<TResponse>("POST", url, data, options, token);
@@ -105,7 +109,7 @@ class ApiClient {
   put<TResponse, TBody = TResponse>(
     url: string,
     data: TBody,
-    options?: RequestInit,
+    options?: RequestOptions,
     token?: string,
   ): Promise<TResponse> {
     return this.execute<TResponse>("PUT", url, data, options, token);
@@ -114,18 +118,18 @@ class ApiClient {
   patch<TResponse, TData = Partial<TResponse>>(
     url: string,
     data: TData,
-    options?: RequestInit,
+    options?: RequestOptions,
     token?: string,
   ): Promise<TResponse> {
     return this.execute<TResponse>("PATCH", url, data, options, token);
   }
 
-  async delete(url: string, options?: RequestInit, token?: string): Promise<boolean> {
+  async delete(url: string, options?: RequestOptions, token?: string): Promise<boolean> {
     await this.execute<void>("DELETE", url, undefined, options, token);
     return true;
   }
 
-  getPublic<TResponse>(url: string, options?: RequestInit): Promise<TResponse> {
+  getPublic<TResponse>(url: string, options?: RequestOptions): Promise<TResponse> {
     return this.execute<TResponse>("GET", url, undefined, options, "");
   }
 }
