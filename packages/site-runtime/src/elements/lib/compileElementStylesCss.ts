@@ -50,7 +50,7 @@ const UNITLESS_NUMBER_PROPS: ReadonlySet<string> = new Set([
 ]);
 
 const CAMEL_PROP_RE = /^[a-z][a-zA-Z0-9]*$/;
-const UNSAFE_VALUE_RE = /[;{}]|\/\*|\*\/|\\$|<\/style|javascript\s*:|expression\s*\(/i;
+const UNSAFE_VALUE_RE = /[;{}]|\/\*|\*\/|\\$|<|javascript\s*:|expression\s*\(/i;
 
 function hasBalancedQuotes(value: string): boolean {
   let activeQuote: '"' | "'" | null = null;
@@ -73,7 +73,7 @@ function hasBalancedQuotes(value: string): boolean {
 }
 
 // eslint-disable-next-line no-control-regex -- control characters are exactly what must be escaped
-const SELECTOR_STRING_ESCAPE_RE = /["\\\x00-\x1f\x7f]/g;
+const SELECTOR_STRING_ESCAPE_RE = /["\\<>\x00-\x1f\x7f]/g;
 
 /**
  * Escapes an element ID for use inside the quoted attribute selector

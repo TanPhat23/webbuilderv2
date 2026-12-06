@@ -9,6 +9,10 @@ import {
   sanitizeProjectCss,
 } from "@webbuilder/site-runtime/projects/project-css";
 import {
+  compileElementStylesCss,
+  escapeElementIdSelector,
+} from "@webbuilder/site-runtime/elements/lib/compileElementStylesCss";
+import {
   isShareableSection,
   resolveSharedSections,
   sharedSectionSetting,
@@ -35,6 +39,31 @@ test("sanitizeProjectCss and projectCssToStyleTag strip unsafe markup while pres
 
   assert.equal(projectCssToStyleTag("body { color: #111; }"), "<style>body { color: #111; }</style>");
   assert.equal(sanitizeProjectCss('<div class="x">.a { color: blue; }</div>'), ".a { color: blue; }");
+
+  const nestedImportBypass = sanitizeProjectCss(
+    "</@im@import x;port x;style><@im@import x;port x;img src=x onerror=alert(1)>",
+  );
+  assert.doesNotMatch(nestedImportBypass, /<\/style|<img|</i);
+
+  const singleImportBypass = sanitizeProjectCss(
+    "</@import x;style><@import x;svg onload=alert(1)>",
+  );
+  assert.doesNotMatch(singleImportBypass, /<\/style|<svg|</i);
+
+  assert.equal(escapeElementIdSelector('a</style>b"c').includes("<"), false);
+  const compiledBreakout = compileElementStylesCss([
+    {
+      id: 'el-</style><img src=x onerror=alert(1)>',
+      pageId: "p1",
+      type: "Frame",
+      content: "",
+      elements: [],
+      styles: {
+        default: { color: "red", background: "</style><script>alert(1)</script>" },
+      },
+    },
+  ]);
+  assert.doesNotMatch(compiledBreakout, /<\/style|<img|<script/i);
 });
 
 test("previewLinkProps validates protocols, allowed targets, and rel attributes", () => {

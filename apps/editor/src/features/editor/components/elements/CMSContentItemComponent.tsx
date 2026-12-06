@@ -1,7 +1,7 @@
 import FrameView from "@webbuilder/site-runtime/elements/views/FrameView";
 
 import React from "react";
-import DOMPurify from "isomorphic-dompurify";
+import { sanitizeRichTextHtml } from "@/features/cms/components/richTextUtils";
 import { useCMSContentItem } from "@/features/cms/hooks/useCMSContent";
 import { EditorComponentProps } from "@/features/editor";
 import { CMSContentItemElement } from "@/features/editor";
@@ -82,7 +82,7 @@ const CMSContentItemComponent = ({ element, data }: EditorComponentProps) => {
           <div className="prose prose-lg max-w-none">
             <div
               dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(
+                __html: sanitizeRichTextHtml(
                   getFieldValue(itemToRender, "content") ||
                     "Sample content would be rendered here.",
                 ),

@@ -33,12 +33,19 @@ export function sanitizeProjectCss(input: string | null | undefined): string {
     css = [...imports, body].join("\n");
   }
 
+  let prev: string;
+  do {
+    prev = css;
+    css = css
+      .replace(/@import\b[^;]*;?/gi, (rule) =>
+        /^@import\s+(?:url\(\s*)?["']?https:\/\//i.test(rule) ? rule : "",
+      )
+      .replace(/<\/?[a-z!][^>]*>/gi, "")
+      .replace(/<\/style/gi, "");
+  } while (css !== prev);
+
   return css
-    .replace(/<\/?[a-z!][^>]*>/gi, "") // stray tags inside style bodies
-    .replace(/<\/style/gi, "") // cannot break out of the <style> element
-    .replace(/@import\b[^;]*;?/gi, (rule) =>
-      /^@import\s+(?:url\(\s*)?["']?https:\/\//i.test(rule) ? rule : "",
-    ) // https imports only
+    .replace(/</g, "\\3c ")
     .replace(/expression\s*\(/gi, "(")
     .replace(/javascript\s*:/gi, "")
     .trim();

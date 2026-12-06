@@ -34,9 +34,14 @@ function isPrimitiveAttribute(value: unknown): value is string | number | boolea
 }
 
 /** Browsers drop ASCII whitespace and control characters before reading a URL scheme. */
-function isScriptUrl(value: string): boolean {
+function isUnsafeUrl(key: string, value: string): boolean {
   // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
-  return /^javascript:/i.test(value.replace(/[\x00-\x20]/g, ""));
+  const compact = value.replace(/[\x00-\x20]/g, "");
+  if (/^(?:javascript|vbscript):/i.test(compact)) return true;
+  if (/^data:/i.test(compact)) {
+    return key !== "src" || !/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);/i.test(compact);
+  }
+  return false;
 }
 
 const HTML_CONTENT_TYPES: ReadonlySet<string> = new Set([
@@ -72,7 +77,7 @@ export function mergeRuntimeElementProps(
       if (typeof value === "function") out[key] = value;
     } else if (ATTRIBUTE_KEYS.has(key) || key.startsWith("aria-") || key.startsWith("data-")) {
       if (!isPrimitiveAttribute(value)) continue;
-      if (URL_KEYS.has(key) && typeof value === "string" && isScriptUrl(value)) continue;
+      if (URL_KEYS.has(key) && typeof value === "string" && isUnsafeUrl(key, value)) continue;
       out[key] = value;
     }
   }

@@ -1,4 +1,4 @@
-import DOMPurify from "isomorphic-dompurify";
+import { sanitizeHtmlWithSafeLinks } from "@webbuilder/site-runtime/lib/sanitize-html";
 
 const ALLOWED_RICH_TEXT_TAGS: readonly string[] = [
   "p",
@@ -28,15 +28,17 @@ const FORBIDDEN_RICH_TEXT_TAGS: readonly string[] = [
   "script",
   "style",
   "iframe",
+  "form",
+  "object",
+  "embed",
+  "svg",
+  "math",
 ];
 
 const ALLOWED_RICH_TEXT_ATTRS: readonly string[] = ["href", "target", "rel"];
 
 export function sanitizeRichTextHtml(html: string): string {
-  if (!html) {
-    return "";
-  }
-  return DOMPurify.sanitize(html, {
+  return sanitizeHtmlWithSafeLinks(html, {
     ALLOWED_TAGS: [...ALLOWED_RICH_TEXT_TAGS],
     FORBID_TAGS: [...FORBIDDEN_RICH_TEXT_TAGS],
     ALLOWED_ATTR: [...ALLOWED_RICH_TEXT_ATTRS],

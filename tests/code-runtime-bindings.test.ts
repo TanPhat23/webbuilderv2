@@ -68,6 +68,18 @@ test("mergeRuntimeElementProps keeps safe props and drops the rest", () => {
     mergeRuntimeElementProps({ id: "b" }, { href: "https://example.com", src: "/img.png" }).href,
     "https://example.com",
   );
+  assert.equal(
+    mergeRuntimeElementProps({ id: "b" }, { href: "vbscript:msgbox(1)", src: "data:image/svg+xml,<svg/>" }).href,
+    undefined,
+  );
+  assert.equal(
+    mergeRuntimeElementProps({ id: "b" }, { href: "data:text/html,<script>alert(1)</script>" }).href,
+    undefined,
+  );
+  assert.equal(
+    mergeRuntimeElementProps({ id: "b" }, { src: "data:image/png;base64,iVBOR==" }).src,
+    "data:image/png;base64,iVBOR==",
+  );
   const root = { id: "c" };
   assert.equal(mergeRuntimeElementProps(root, undefined), root);
 });
