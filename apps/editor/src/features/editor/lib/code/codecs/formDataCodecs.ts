@@ -122,15 +122,25 @@ export const progressCodec: ElementCodec<"Progress"> = {
   },
 };
 
+const SELECT_OPTIONS_KEY: ReadonlySet<string> = new Set(["selectOptions"]);
+
 export const selectCodec: ElementCodec<"Select"> = {
   type: "Select",
   generate(element) {
     const attrs = [
       classNameAttr(element),
-      ...settingsToAttributes(element.settings),
+      ...settingsToAttributes(element.settings, SELECT_OPTIONS_KEY),
     ];
     const options: JsxChildNode[] = [];
-    if (Array.isArray(element.elements)) {
+    const selectOptions = isPlainRecord(element.settings) ? element.settings.selectOptions : undefined;
+    if (Array.isArray(selectOptions)) {
+      // The settings list holds each option's own value and label; the child elements only hold one string.
+      for (const opt of selectOptions) {
+        if (!isPlainRecord(opt) || typeof opt.value !== "string" || typeof opt.label !== "string") continue;
+        const optAttrs = [t.jsxAttribute(t.jsxIdentifier("value"), t.stringLiteral(opt.value))];
+        options.push(jsxEl("option", optAttrs, opt.label ? [textChild(opt.label)] : []));
+      }
+    } else if (Array.isArray(element.elements)) {
       for (const opt of element.elements) {
         const value = opt.content || "";
         const optAttrs = [

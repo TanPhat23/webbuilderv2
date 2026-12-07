@@ -11,14 +11,16 @@ import type { EditorElement, ElementType } from "@webbuilder/site-runtime/types/
 import {
   attributeName,
   attributeValue,
+  cleanJsxText,
   CodeError,
   isTag,
   printJsxAttribute,
   splitChildren,
-  type SplitChildrenOptions,
   stringAttribute,
   stringAttributeValue,
   tagName,
+  type SplitChildrenOptions,
+  unparen,
 } from "./astLiterals";
 import {
   EMPTY_COMPONENT_CATALOG,
@@ -688,6 +690,29 @@ function convertChildren(
   return out;
 }
 
+/**
+ * Each <option>'s own value and label in settings.selectOptions, so a value that
+ * differs from its label survives. Option child elements hold only one string.
+ */
+function withSelectOptions(
+  settings: LooseRecord | null,
+  node: t.JSXElement,
+  options: readonly EditorElement[],
+  ctx: ParseContext,
+): LooseRecord | null {
+  const optionNodes = splitChildren(node, splitOpts(ctx, false)).elements;
+  if (optionNodes.length === 0) return settings;
+  const selectOptions = optionNodes.map((option, i) => {
+    const label = splitChildren(option, splitOpts(ctx, false)).text.trim();
+    const value = stringAttributeValue(readAttributes(option), "value", false, constsMap(ctx));
+    return { id: options[i]?.id ?? newEntityId(), label, value: value ?? label };
+  });
+  // Options whose values all equal their labels stay plain child elements, as before.
+  const needed = Array.isArray(settings?.selectOptions) || selectOptions.some((o) => o.value !== o.label);
+  if (!needed || isEqual(settings?.selectOptions, selectOptions)) return settings;
+  return { ...settings, selectOptions };
+}
+
 function resolveOptionContent(
   text: string,
   value: string | undefined,
@@ -1118,6 +1143,81 @@ function recordPropSlotBinding(
   });
 }
 
+/** Tags whose children follow their own rules, so loose text is left for them to reject or keep. */
+const OWN_CHILD_RULES: ReadonlySet<string> = new Set([
+  "select", "option", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "pre", "code", "video", "audio",
+]);
+/** Elements that render their text as a label before their children. */
+const LABEL_FIRST_TAGS: ReadonlySet<string> = new Set(["button", "a"]);
+
+type ChildKind = "element" | "text" | "blank";
+
+function childKind(child: t.JSXElement["children"][number]): ChildKind {
+  if (t.isJSXElement(child)) return "element";
+  if (t.isJSXText(child)) return cleanJsxText(child.value).trim() === "" ? "blank" : "text";
+  if (t.isJSXExpressionContainer(child)) {
+    if (t.isJSXEmptyExpression(child.expression)) return "blank";
+    const expr = unparen(child.expression);
+    if (expr && t.isLogicalExpression(expr) && expr.operator === "&&" && t.isJSXElement(unparen(expr.right))) {
+      return "element";
+    }
+    return "text";
+  }
+  return "element";
+}
+
+/**
+ * An element keeps one text value next to its children, so text written between
+ * child elements would be dropped or moved. Each run of such text becomes a <span>
+ * in its place. Button and Link keep text that comes before all their children,
+ * since they render it as a label first.
+ */
+function wrapLooseTextRuns(
+  node: t.JSXElement,
+  tag: string,
+  candidates: readonly ElementType[],
+): t.JSXElement {
+  if (OWN_CHILD_RULES.has(tag) || Object.hasOwn(WRAPPED_CHILDREN, tag)) return node;
+  if (candidates.every((type) => LEAF_TYPES.has(type))) return node;
+  const kinds = node.children.map(childKind);
+  const firstElement = kinds.indexOf("element");
+  const lastText = kinds.lastIndexOf("text");
+  if (firstElement === -1 || lastText === -1) return node;
+  if (LABEL_FIRST_TAGS.has(tag) && lastText < firstElement) return node;
+
+  const children: t.JSXElement["children"] = [];
+  let run: t.JSXElement["children"] = [];
+  let runHasText = false;
+  const flush = (): void => {
+    if (runHasText) {
+      const span = t.jsxElement(
+        t.jsxOpeningElement(t.jsxIdentifier("span"), []),
+        t.jsxClosingElement(t.jsxIdentifier("span")),
+        run,
+      );
+      span.loc = run.find((c) => c.loc)?.loc ?? node.loc;
+      children.push(span);
+    } else {
+      children.push(...run);
+    }
+    run = [];
+    runHasText = false;
+  };
+  node.children.forEach((child, i) => {
+    if (kinds[i] === "element") {
+      flush();
+      children.push(child);
+    } else {
+      run.push(child);
+      if (kinds[i] === "text") runHasText = true;
+    }
+  });
+  flush();
+  const wrapped = t.jsxElement(node.openingElement, node.closingElement, children, node.selfClosing);
+  wrapped.loc = node.loc;
+  return wrapped;
+}
+
 export function convertElement(
   node: t.JSXElement,
   parentId: string | undefined,
@@ -1153,6 +1253,7 @@ export function convertElement(
     );
   }
 
+  node = wrapLooseTextRuns(node, tag, candidates);
   assertAttributesScoped(node, boundSet(ctx), constsMap(ctx));
   const attrs = readAttributes(node);
   const consts = constsMap(ctx);
@@ -1321,6 +1422,7 @@ export function convertElement(
     );
     if (tag === "select") {
       elements = convertOptions(node, existing, id, ctx);
+      settings = withSelectOptions(settings, node, elements, ctx);
     } else if (!LEAF_TYPES.has(type)) {
       const children = convertChildren(
         node,
