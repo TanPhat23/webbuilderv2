@@ -85,7 +85,6 @@ const LEAF_TYPES: ReadonlySet<ElementType> = new Set([
   "Video",
   "Audio",
   "IFrame",
-  "Button",
   "Input",
   "Textarea",
   "Checkbox",

@@ -92,9 +92,13 @@ export function InteractionHost({
   });
 
   const [portalMounted, setPortalMounted] = useState(false);
+  const [cleanMode, setCleanMode] = useState(false);
 
   useEffect(() => {
     setPortalMounted(true);
+    if (typeof window !== "undefined") {
+      setCleanMode(new URLSearchParams(window.location.search).get("clean") === "1");
+    }
   }, []);
 
   return (
@@ -102,7 +106,7 @@ export function InteractionHost({
       <div ref={ref} style={{ display: "contents" }}>
         {children}
       </div>
-      {portalMounted && showLog && enabled
+      {portalMounted && showLog && enabled && !cleanMode
         ? createPortal(<RunLogPanel />, document.body)
         : null}
     </>

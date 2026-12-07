@@ -33,6 +33,7 @@ export const Route = createFileRoute("/api/preview/enter")({
         const projectId = url.searchParams.get("projectId")?.trim() ?? "";
         const rawNext = url.searchParams.get("next");
         const safeNext = sanitizeRedirectPath(rawNext, "/");
+        const clean = url.searchParams.get("clean") === "1";
 
         if (!ticket || ticket.length > 256 || !SAFE_PROJECT_ID.test(projectId)) {
           return previewTextResponse("Invalid preview launch parameters", 400);
@@ -51,8 +52,11 @@ export const Route = createFileRoute("/api/preview/enter")({
             isSecureRequest(request),
           );
           const basePath = `/preview/${encodeURIComponent(projectId)}`;
-          const location =
+          const pathWithNext =
             safeNext === "/" ? basePath : `${basePath}${safeNext}`;
+          const location = clean
+            ? `${pathWithNext}${pathWithNext.includes("?") ? "&" : "?"}clean=1`
+            : pathWithNext;
 
           return new Response(null, {
             status: 302,
