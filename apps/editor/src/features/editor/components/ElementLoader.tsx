@@ -1,7 +1,13 @@
 import React from "react";
 import { Link, useParams } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import { CodeBindingsProvider } from "@webbuilder/site-runtime/preview/CodeBindingsContext";
 import { useElements, useEventModeStore } from "@/features/editor";
+import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { readPageCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
+import { projectKeys, useCurrentProject } from "@/features/projects/hooks/useProjects";
+import type { Page } from "@/features/pages/interfaces/page.interface";
 import { InteractionHost } from "@webbuilder/site-runtime/interactions/components/InteractionHost";
 import { useActiveLogic } from "@/features/interactions/logic-hooks";
 import { editorPlatform } from "@webbuilder/site-runtime/interactions/runtime/executors";
@@ -101,10 +107,15 @@ function RootElementLoader({
   iframeRef,
 }: ElementLoaderProps & { page: ResolvedPage }) {
   const params = useParams({ strict: false }) as { id?: string };
+  const queryClient = useQueryClient();
+  const { projectId, pageId } = useEditorContext();
+  const { data: project } = useCurrentProject();
   const { canEdit, canCreate, permissionsRole } = useCanvasAccess({ isReadOnly, isLocked });
   const eventsOn = useEventModeStore((s) => s.isEventModeEnabled);
   const { list, resolved, instances } = page;
   const logic = useActiveLogic();
+  const pages = projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined;
+  const compiledJs = pageId ? readPageCodePreamble(pages, pageId)?.compiledJs : undefined;
 
   const renderChildElements = React.useCallback(
     (nestedElements: EditorElement[], nestedData?: Record<string, unknown>) => (
@@ -125,29 +136,44 @@ function RootElementLoader({
       <ChildElementLoaderProvider renderElements={renderChildElements}>
         <ResolvedInstancesContext.Provider value={instances}>
           <InteractionHost elements={resolved} enabled={eventsOn} namespace={params.id ?? "editor"} variables={logic.variables} flows={logic.flows} platform={editorPlatform} showLog>
-            {list.map((element, index) => {
-              const setting = sharedSectionSetting(element);
-              const rendered = resolved[index];
-              const renderedSetting = rendered && sharedSectionSetting(rendered);
-              if (params.id && renderedSetting && !("sourceId" in renderedSetting) && setting && "sourceId" in setting) {
-                return (
-                  <div key={element.id} data-shared-section-id={element.id} className="relative">
-                    <div inert>
-                      <PreviewElementLoader elements={[rendered]} data={data} showMissing />
+            {(() => {
+              const content = list.map((element, index) => {
+                const setting = sharedSectionSetting(element);
+                const rendered = resolved[index];
+                const renderedSetting = rendered && sharedSectionSetting(rendered);
+                if (params.id && renderedSetting && !("sourceId" in renderedSetting) && setting && "sourceId" in setting) {
+                  return (
+                    <div key={element.id} data-shared-section-id={element.id} className="relative">
+                      <div inert>
+                        <PreviewElementLoader elements={[rendered]} data={data} showMissing />
+                      </div>
+                      <Link
+                        to="/editor/$id"
+                        params={{ id: params.id }}
+                        search={{ page: setting.sourcePageId }}
+                        className="absolute right-2 top-2 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground shadow-sm hover:bg-accent"
+                      >
+                        Edit shared {setting.slot}
+                      </Link>
                     </div>
-                    <Link
-                      to="/editor/$id"
-                      params={{ id: params.id }}
-                      search={{ page: setting.sourcePageId }}
-                      className="absolute right-2 top-2 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground shadow-sm hover:bg-accent"
-                    >
-                      Edit shared {setting.slot}
-                    </Link>
-                  </div>
+                  );
+                }
+                return <ElementRenderer key={element.id} element={element} data={data} />;
+              });
+              if (eventsOn && pageId && compiledJs) {
+                return (
+                  <CodeBindingsProvider
+                    pageId={pageId}
+                    compiledJs={compiledJs}
+                    theme={project?.styles}
+                    isPreview
+                  >
+                    {content}
+                  </CodeBindingsProvider>
                 );
               }
-              return <ElementRenderer key={element.id} element={element} data={data} />;
-            })}
+              return content;
+            })()}
           </InteractionHost>
         </ResolvedInstancesContext.Provider>
       </ChildElementLoaderProvider>
