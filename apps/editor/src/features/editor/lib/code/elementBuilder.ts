@@ -9,6 +9,8 @@ import type {
   CMSContentSettings,
   CodeSettings,
   DialogSettings,
+  DrawerSettings,
+  PopoverSettings,
   ElementEvents,
   FormSettings,
   HeadingSettings,
@@ -260,6 +262,20 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
         ...common,
         type: "Dialog",
         settings: wrapSettings<DialogSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Drawer":
+      return {
+        ...common,
+        type: "Drawer",
+        settings: wrapSettings<DrawerSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Popover":
+      return {
+        ...common,
+        type: "Popover",
+        settings: wrapSettings<PopoverSettings>({}, f.settings),
         elements: children,
       };
   }

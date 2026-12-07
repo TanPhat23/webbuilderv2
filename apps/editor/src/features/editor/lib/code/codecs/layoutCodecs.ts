@@ -55,6 +55,28 @@ export const dialogCodec: ElementCodec<"Dialog"> = {
   },
 };
 
+export const drawerCodec: ElementCodec<"Drawer"> = {
+  type: "Drawer",
+  generate(element, ctx) {
+    const attrs = [
+      classNameAttr(element),
+      ...settingsToAttributes(element.settings),
+    ];
+    return jsxEl("Drawer", attrs, buildContainerChildren(element, ctx));
+  },
+};
+
+export const popoverCodec: ElementCodec<"Popover"> = {
+  type: "Popover",
+  generate(element, ctx) {
+    const attrs = [
+      classNameAttr(element),
+      ...settingsToAttributes(element.settings),
+    ];
+    return jsxEl("Popover", attrs, buildContainerChildren(element, ctx));
+  },
+};
+
 export const cmsContentListCodec: ElementCodec<"CMSContentList"> =
   cmsContainerCodec("CMSContentList");
 export const cmsContentGridCodec: ElementCodec<"CMSContentGrid"> =
@@ -98,6 +120,8 @@ export type LayoutCodecElementType = Extract<
   | "Article"
   | "Aside"
   | "Dialog"
+  | "Drawer"
+  | "Popover"
   | "CMSContentList"
   | "CMSContentGrid"
   | "CMSContentItem"

@@ -16,6 +16,14 @@ export const CONTAINER_ELEMENT_TYPES = [
   "Article",
   "Aside",
   "Dialog",
+  "Drawer",
+  "Popover",
+] as const;
+
+export const OVERLAY_ELEMENT_TYPES = [
+  "Dialog",
+  "Drawer",
+  "Popover",
 ] as const;
 
 export const EDITABLE_ELEMENT_TYPES = [
@@ -47,6 +55,7 @@ export const ALL_ELEMENT_TYPES = [
 ] as const satisfies readonly ElementType[];
 
 export type ContainerElementType = (typeof CONTAINER_ELEMENT_TYPES)[number];
+export type OverlayElementType = (typeof OVERLAY_ELEMENT_TYPES)[number];
 export type EditableElementType = (typeof EDITABLE_ELEMENT_TYPES)[number];
 
 type AssertAllTypesListed<T extends true> = T;
@@ -58,6 +67,12 @@ export const isContainerElement = (
   type: ElementType,
 ): type is ContainerElementType => {
   return (CONTAINER_ELEMENT_TYPES as readonly ElementType[]).includes(type);
+};
+
+export const isOverlayElement = (
+  type: ElementType,
+): type is OverlayElementType => {
+  return (OVERLAY_ELEMENT_TYPES as readonly ElementType[]).includes(type);
 };
 
 export const isEditableElement = (

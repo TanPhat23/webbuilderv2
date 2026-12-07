@@ -22,8 +22,12 @@ export const ELEMENT_CATEGORIES = [
       "Header",
       "Footer",
       "Nav",
-      "Dialog",
     ],
+  },
+  {
+    id: "overlays",
+    label: "Overlays",
+    elements: ["Dialog", "Drawer", "Popover"],
   },
   {
     id: "typography",

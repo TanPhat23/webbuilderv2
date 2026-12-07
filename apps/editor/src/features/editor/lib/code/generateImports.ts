@@ -12,6 +12,8 @@ const COMPONENT_IMPORTS: Record<string, string> = {
     "import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';",
   Dialog:
     "import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';",
+  Drawer:
+    "import { Drawer } from '@/components/ui/drawer';",
   Checkbox: "import { Checkbox } from '@/components/ui/checkbox';",
   RadioGroup:
     "import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';",

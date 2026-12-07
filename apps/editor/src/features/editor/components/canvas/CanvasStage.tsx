@@ -40,7 +40,38 @@ import {
 } from "./SiteFrame";
 import { routeSiteContextMenu } from "./contextMenuRetarget";
 import { useCanvasController } from "./useCanvasController";
+import { X } from "lucide-react";
+import { isOverlayElement } from "@webbuilder/site-runtime/types/elements/element-types";
+import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import {
+  useSelectedElementId,
+  useSetSelectedElement,
+} from "@/features/editor/store/selectors/selection-selectors";
 import { WidthScrubHandle } from "./WidthScrubHandle";
+
+function findActiveOverlay(
+  elements: readonly EditorElement[],
+  selectedId: string | undefined,
+): EditorElement | undefined {
+  if (!selectedId) return undefined;
+  const walk = (
+    nodes: readonly EditorElement[],
+    ancestorOverlay: EditorElement | undefined,
+  ): EditorElement | undefined => {
+    for (const node of nodes) {
+      const nextOverlay = isOverlayElement(node.type) ? node : ancestorOverlay;
+      if (node.id === selectedId) return nextOverlay;
+      const children = getViewChildren(node);
+      if (children?.length) {
+        const hit = walk(children, nextOverlay);
+        if (hit) return hit;
+      }
+    }
+    return undefined;
+  };
+  return walk(elements, undefined);
+}
 
 /** True for events dispatched in the editor document (not inside the site iframe). */
 function isParentRealmEvent(event: React.SyntheticEvent): boolean {
@@ -214,6 +245,13 @@ export default function CanvasStage(): ReactElement {
     </SiteFrame>
   );
 
+  const selectedElementId = useSelectedElementId();
+  const setSelectedElement = useSetSelectedElement();
+  const activeOverlay = useMemo(
+    () => findActiveOverlay(page.resolved, selectedElementId),
+    [page.resolved, selectedElementId],
+  );
+
   const showStarter = isEmpty && canInsert && showAddSection;
   const showAddSectionDivider =
     !editor.isLoading && !editor.selectedElement && !isEmpty && !isMaster && showAddSection;
@@ -265,6 +303,28 @@ export default function CanvasStage(): ReactElement {
         canEdit={access.canEdit}
         userId={editor.userId ?? "guest"}
       />
+
+      {activeOverlay && (
+        <div
+          className="pointer-events-auto absolute left-1/2 top-3 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1 text-xs shadow-lg backdrop-blur"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+            {activeOverlay.type}
+          </span>
+          <span className="max-w-[200px] truncate font-medium text-foreground">
+            {activeOverlay.name || activeOverlay.type}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedElement(undefined)}
+            className="ml-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-accent"
+          >
+            <X className="h-3 w-3" />
+            Done
+          </button>
+        </div>
+      )}
 
       {showAddSectionDivider && (
         <div

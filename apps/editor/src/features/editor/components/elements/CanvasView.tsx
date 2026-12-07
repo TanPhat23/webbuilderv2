@@ -7,11 +7,40 @@ import { applyRuntimeText, mergeRuntimeElementProps } from "@webbuilder/site-run
 import { useInteractionVariables } from "@webbuilder/site-runtime/interactions/components/InteractionHost";
 import { resolveElementConditions } from "@webbuilder/site-runtime/interactions/conditions";
 import { runtimeCn } from "@webbuilder/site-runtime/preview/runtimeCn";
+import { isOverlayElement } from "@webbuilder/site-runtime/types/elements/element-types";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import type {
+  DialogElement,
+  DrawerElement,
+  PopoverElement,
+} from "@webbuilder/site-runtime/types/elements";
+
+function isOverlayNode(
+  element: EditorElement,
+): element is DialogElement | DrawerElement | PopoverElement {
+  return isOverlayElement(element.type);
+}
 import { ChildElements } from "../context/ChildElementLoaderContext";
 import { useCanvasElement } from "./shared/useCanvasElement";
+import {
+  useSelectedElementId,
+  useSetSelectedElement,
+} from "@/features/editor/store/selectors/selection-selectors";
+
+function containsElementId(element: EditorElement, targetId: string): boolean {
+  if (element.id === targetId) return true;
+  const children = getViewChildren(element);
+  if (!children?.length) return false;
+  for (const child of children) {
+    if (containsElementId(child, targetId)) return true;
+  }
+  return false;
+}
 
 export default function CanvasView({ element: sourceElement, data }: EditorComponentProps) {
   const { rootProps, isEditing, eventsActive } = useCanvasElement(sourceElement);
+  const selectedElementId = useSelectedElementId();
+  const setSelectedElement = useSetSelectedElement();
   const binding = useElementCodeBindings(sourceElement.id);
   const vars = useInteractionVariables();
   const condResult =
@@ -36,10 +65,23 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
           : rootProps.style,
       }
     : rootProps;
-  const effectiveRootProps =
+  const baseRootProps =
     eventsActive && binding?.props
       ? mergeRuntimeElementProps(condRootProps, binding.props)
       : condRootProps;
+
+  let effectiveRootProps: Record<string, unknown> = baseRootProps;
+  if (isOverlayNode(sourceElement) && !eventsActive) {
+    const isEditorOverlayOpen =
+      sourceElement.settings?.open === true ||
+      (selectedElementId !== undefined &&
+        containsElementId(sourceElement, selectedElementId));
+    effectiveRootProps = {
+      ...baseRootProps,
+      open: isEditorOverlayOpen,
+      onClose: () => setSelectedElement(undefined),
+    };
+  }
 
   const elements = getViewChildren(element);
   const children = element.type === "Carousel"

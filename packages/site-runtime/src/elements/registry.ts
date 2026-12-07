@@ -20,6 +20,8 @@ import IconView from "./views/IconView";
 import IFrameView from "./views/IFrameView";
 import MediaView from "./views/MediaView";
 import DialogView from "./views/DialogView";
+import DrawerView from "./views/DrawerView";
+import PopoverView from "./views/PopoverView";
 
 function lazyView<E extends EditorElement>(load: () => Promise<{ default: ComponentType<ViewProps<E>> }>) {
   const View = lazy(load);
@@ -62,6 +64,8 @@ const views: Views = {
   Aside: SectionView,
   Article: SectionView,
   Dialog: DialogView,
+  Drawer: DrawerView,
+  Popover: PopoverView,
   Blockquote: TextView,
   Heading: TextView,
   Label: TextView,

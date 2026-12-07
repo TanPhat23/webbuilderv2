@@ -422,6 +422,40 @@ export interface DialogElement extends Element<"Dialog", DialogSettings> {
   elements: EditorElement[];
 }
 
+export type DrawerSide = "left" | "right" | "bottom" | "top";
+
+export interface DrawerSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  side?: DrawerSide;
+  closeOnOverlayClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+  description?: string;
+}
+
+export interface DrawerElement extends Element<"Drawer", DrawerSettings> {
+  elements: EditorElement[];
+}
+
+export type PopoverSide = "bottom" | "top" | "left" | "right";
+export type PopoverAlign = "start" | "center" | "end";
+
+export interface PopoverSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  side?: PopoverSide;
+  align?: PopoverAlign;
+  anchorId?: string;
+  closeOnOutsideClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+}
+
+export interface PopoverElement extends Element<"Popover", PopoverSettings> {
+  elements: EditorElement[];
+}
+
 export type EditorElement = ElementTypeMap[ElementType];
 
 export type ElementTypeMap = {
@@ -456,6 +490,8 @@ export type ElementTypeMap = {
   Article: ArticleElement;
   Aside: AsideElement;
   Dialog: DialogElement;
+  Drawer: DrawerElement;
+  Popover: PopoverElement;
   CMSContentList: CMSContentListElement;
   CMSContentItem: CMSContentItemElement;
   CMSContentGrid: CMSContentGridElement;

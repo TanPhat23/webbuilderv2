@@ -746,6 +746,37 @@ export class DialogElementCreateStrategy implements ElementCreateStrategy {
   }
 }
 
+export class DrawerElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        defaultOpen: false,
+        side: "right",
+        closeOnOverlayClick: true,
+        closeOnEscape: true,
+      },
+      tailwindStyles:
+        "bg-card text-card-foreground shadow-2xl w-full max-w-sm h-full p-6",
+    });
+  }
+}
+
+export class PopoverElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        defaultOpen: false,
+        side: "bottom",
+        align: "start",
+        closeOnOutsideClick: true,
+        closeOnEscape: true,
+      },
+      tailwindStyles:
+        "bg-card text-card-foreground rounded-xl border border-border shadow-xl p-3 min-w-[220px]",
+    });
+  }
+}
+
 
 export class CarouselElementCreateStrategy implements ElementCreateStrategy {
   buildElement(state: BuilderState): CarouselElement {

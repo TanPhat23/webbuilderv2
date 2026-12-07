@@ -81,6 +81,10 @@ function invokeCodec(element: EditorElement, ctx: GenerateNodeContext): t.JSXEle
       return ELEMENT_CODECS.Aside.generate(element, ctx);
     case "Dialog":
       return ELEMENT_CODECS.Dialog.generate(element, ctx);
+    case "Drawer":
+      return ELEMENT_CODECS.Drawer.generate(element, ctx);
+    case "Popover":
+      return ELEMENT_CODECS.Popover.generate(element, ctx);
     case "CMSContentList":
       return ELEMENT_CODECS.CMSContentList.generate(element, ctx);
     case "CMSContentItem":

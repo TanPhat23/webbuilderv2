@@ -68,6 +68,8 @@ const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> = new Set([
   "Table",
   "Carousel",
   "Dialog",
+  "Drawer",
+  "Popover",
   "CMSContentList",
   "CMSContentItem",
   "CMSContentGrid",
