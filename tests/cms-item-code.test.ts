@@ -46,12 +46,13 @@ test('code that reads item compiles to a binding computed per CMS item', () => {
       <span>{'{{title}}'}</span>
     </div>
   </CMSContentList>`, 'const [wished, setWished] = useState({});');
-  assert.equal((js.match(/item: item =>|item: \(item\) =>/g) ?? []).length, 2);
+  assert.equal((js.match(/item: \(__wbItem, __wbItems\) =>/g) ?? []).length, 2);
+  assert.equal((js.match(/const item = __wbItem;/g) ?? []).length, 2);
 });
 
 test('a page that declares its own item keeps ordinary bindings', () => {
   const js = compile("<div>{item.name}</div>", "const [item, setItem] = useState({ name: 'x' });");
-  assert.doesNotMatch(js, /item: item =>|item: \(item\) =>/);
+  assert.doesNotMatch(js, /__wbItem/);
 });
 
 test('item bindings run with the item data, and a failing one is skipped', () => {

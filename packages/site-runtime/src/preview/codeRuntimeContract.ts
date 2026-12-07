@@ -10,6 +10,7 @@ export const RUNTIME_ALLOWED_MODULES = [
   "sonner",
   "lodash-es",
   "@/theme",
+  "@/cms",
 ] as const;
 
 export type RuntimeModuleSpecifier = (typeof RUNTIME_ALLOWED_MODULES)[number];

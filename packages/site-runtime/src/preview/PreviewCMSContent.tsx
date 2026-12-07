@@ -7,6 +7,8 @@ import { useSiteNavigationOptional } from "../elements/context/SiteNavigationCon
 import { usePublicCMSQuery, useCMSItemList } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
 import { filterCmsItems, hasCmsFilter } from "./cmsFilter";
+import { CmsItemScopeProvider, useCmsItemScope, type CmsScopeEntry } from "./cmsItemScope";
+import { readRepeat } from "../elements/lib/repeat";
 
 /** The most items the CMS API returns at once; a filtering list fetches this many and filters them. */
 const MAX_FETCH = 100;
@@ -35,14 +37,19 @@ export function PreviewCMSCollection({
   renderElements,
   where: boundWhere,
   search: boundSearch,
+  items: boundItems,
 }: ViewProps<CMSContentGridElement | CMSContentListElement> & {
   renderElements: RenderElements;
   /** Field values the items must match, from page code (where={{ brand }}). */
   where?: unknown;
   /** Text the items must contain, from page code (search={query}). */
   search?: unknown;
+  /** The array a `.map()` in page code renders; only read for such a list. */
+  items?: unknown;
 }): React.JSX.Element | null {
   const siteNav = useSiteNavigationOptional();
+  const scope = useCmsItemScope();
+  const repeat = readRepeat(element.settings);
   const settings: Record<string, unknown> = { ...(element.settings ?? {}) };
   const {
     contentTypeId,
@@ -56,12 +63,31 @@ export function PreviewCMSCollection({
   const filtering = hasCmsFilter(where, search);
   const projectId = siteNav?.projectId;
   const { data: fetched, loading, error } = useCMSItemList({
-    contentTypeId,
+    // A .map() list renders the array its code computes and fetches nothing itself.
+    contentTypeId: repeat ? undefined : contentTypeId,
     limit: filtering ? MAX_FETCH : limit,
     sortBy,
     sortOrder,
     projectId,
   });
+  const renderItem = (item: unknown, index: number): React.ReactNode => {
+    const record = toRecord(item) ?? {};
+    const key =
+      typeof record.id === "string" || typeof record.id === "number"
+        ? record.id
+        : index;
+    const itemScope: readonly CmsScopeEntry[] = [...scope, { value: item, index }];
+    return (
+      <CmsItemScopeProvider key={key} value={itemScope}>
+        {renderElements(element.elements, record)}
+      </CmsItemScopeProvider>
+    );
+  };
+
+  if (repeat) {
+    return <>{Array.isArray(boundItems) ? boundItems.map(renderItem) : null}</>;
+  }
+
   const items = filtering
     ? filterCmsItems(fetched.map((item) => toRecord(item) ?? {}), where, search).slice(0, limit)
     : fetched;
@@ -82,18 +108,7 @@ export function PreviewCMSCollection({
   if (!View) return null;
   return (
     <View element={element} rootProps={rootProps} mode="preview">
-      {items.map((item, index) => {
-        const record = toRecord(item) ?? {};
-        const key =
-          typeof record.id === "string" || typeof record.id === "number"
-            ? record.id
-            : index;
-        return (
-          <React.Fragment key={key}>
-            {renderElements(element.elements, record)}
-          </React.Fragment>
-        );
-      })}
+      {items.map(renderItem)}
     </View>
   );
 }

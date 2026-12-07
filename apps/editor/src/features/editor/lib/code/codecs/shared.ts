@@ -12,6 +12,7 @@ import {
   renderCodeTextPlaceholder,
 } from "../customCode";
 import type { GenerateNodeContext } from "./types";
+import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 
 export type JsxChildNode =
   | t.JSXText
@@ -182,6 +183,46 @@ export function elementTextChildren(element: EditorElement): JsxChildNode[] {
     return out;
   }
   return element.content ? [textChild(element.content)] : [];
+}
+
+/**
+ * A list written in page code as `{items.map((item, index) => (...))}`, printed back that way
+ * (with its `{cond && ...}`), or null for any other element.
+ */
+export function generateRepeat(element: EditorElement, ctx: GenerateNodeContext): t.JSXExpressionContainer | null {
+  const repeat = readRepeat(element.settings);
+  if (!repeat) return null;
+  let items: t.Expression;
+  try {
+    items = parseExpression(repeat.items, { plugins: ["jsx", "typescript"] });
+  } catch {
+    return null;
+  }
+  const children: Array<t.JSXElement | t.JSXExpressionContainer> = [];
+  if ("elements" in element && Array.isArray(element.elements)) {
+    for (const child of element.elements) {
+      const node = ctx.generateChild(child);
+      if (node) children.push(node);
+    }
+  }
+  const only = children.length === 1 ? children[0] : undefined;
+  const body: t.Expression =
+    only && t.isJSXElement(only)
+      ? only
+      : only && t.isJSXExpressionContainer(only) && t.isExpression(only.expression)
+        ? only.expression
+        : t.jsxFragment(t.jsxOpeningFragment(), t.jsxClosingFragment(), children);
+  const callback = t.arrowFunctionExpression(repeat.params.map((name) => t.identifier(name)), body);
+  let expr: t.Expression = t.callExpression(t.memberExpression(items, t.identifier("map")), [callback]);
+  const cond = readCodeVisible(element.settings);
+  if (cond) {
+    try {
+      expr = t.logicalExpression("&&", parseExpression(cond, { plugins: ["jsx", "typescript"] }), expr);
+    } catch {
+      // Print the list without a condition that does not parse.
+    }
+  }
+  return t.jsxExpressionContainer(expr);
 }
 
 /** Wraps a generated `JSXElement` in `{cond && (...)}` when `settings.codeVisible` is set. */

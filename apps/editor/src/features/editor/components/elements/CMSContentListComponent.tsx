@@ -6,6 +6,10 @@ import { LayoutGroup } from "framer-motion";
 import { ChildElements } from "../context/ChildElementLoaderContext";
 import { getFieldValue } from "@/features/cms/hooks/useCMSContent";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
+import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
+
+/** Values a `.map()` over data that is not a CMS collection shows on the canvas: its card, once. */
+const ONE_SAMPLE: ReadonlyArray<Record<string, unknown>> = [{}];
 
 const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
   const cmsElement = element as CMSContentListElement;
@@ -25,6 +29,25 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
     sortBy,
     sortOrder,
   });
+
+  const repeat = readRepeat(settings);
+  if (repeat) {
+    // Written as items.map(...) in page code: the cards sit directly in the parent's layout.
+    const samples: ReadonlyArray<Record<string, unknown>> = contentTypeId
+      ? (limitedItems as unknown as Record<string, unknown>[])
+      : ONE_SAMPLE;
+    return (
+      <div {...rootProps} style={{ ...rootProps.style, display: "contents" }}>
+        {samples.map((item, index) => (
+          <ChildElements
+            key={typeof item.id === "string" ? item.id : index}
+            elements={cmsElement.elements ?? []}
+            data={item}
+          />
+        ))}
+      </div>
+    );
+  }
 
   if (!contentTypeId) {
     return (

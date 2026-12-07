@@ -14,6 +14,7 @@ export const HIDDEN_SETTINGS: readonly string[] = [
   "codeVisible",
   "component",
   "componentProps",
+  "repeat",
 ];
 
 export type CodeTextSegment = string | { readonly expr: string };

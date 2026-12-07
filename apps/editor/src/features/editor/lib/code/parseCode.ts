@@ -36,6 +36,7 @@ import {
   unrollStaticJsxRoot,
 } from "./normalize/unrollStaticJsx";
 import {
+  collectionSourcesOf,
   convertElement,
   indexById,
   keepUnsupported,
@@ -504,6 +505,7 @@ export function parseCode(
         projectImportAliases,
         componentPropSlots,
         boundIdentifiers: scope.boundIdentifiers,
+        collectionSources: collectionSourcesOf(page.fn),
         initialStateValues: scope.initialStateValues,
         staticConsts: scope.staticConsts,
       };
@@ -595,6 +597,7 @@ export function parseCode(
       pendingInstances,
       boundIdentifiers: scope.boundIdentifiers,
       staticConsts: scope.staticConsts,
+      collectionSources: collectionSourcesOf(page.fn),
     };
 
     const elements = collectRootElements(localResult.root, scope.boundIdentifiers).map((entry) =>

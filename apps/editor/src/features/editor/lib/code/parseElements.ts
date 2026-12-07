@@ -1,4 +1,5 @@
 import * as t from "@babel/types";
+import { generate } from "@babel/generator";
 import { isEqual } from "lodash-es";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
@@ -142,6 +143,8 @@ export interface ParseContext {
   readonly boundIdentifiers?: ReadonlySet<string>;
   readonly initialStateValues?: ReadonlyMap<string, string>;
   readonly staticConsts?: ReadonlyMap<string, StaticValue>;
+  /** Variables holding `useCollection("<id>")` records, to their collection id. */
+  readonly collectionSources?: ReadonlyMap<string, string>;
 }
 
 const EMPTY_BOUND: ReadonlySet<string> = new Set();
@@ -660,6 +663,12 @@ function convertChildren(
 
   for (const child of elements) {
     const childCodeVisible = visibilityByElement.get(child);
+    if (wrapper && REPEATS.has(child)) {
+      throw new CodeError(
+        `.map() over data that changes can't render the children of <${tag}> yet; render the items in a <div>.`,
+        child.loc ?? node.loc,
+      );
+    }
     if (wrapper) {
       assertAttributesScoped(child, boundSet(ctx), constsMap(ctx));
       if (!isTag(child, wrapper.wrapperTag)) {
@@ -1218,12 +1227,224 @@ function wrapLooseTextRuns(
   return wrapped;
 }
 
+
+/** A `{items.map((item, index) => <El />)}` in JSX over data that changes at runtime. */
+interface RepeatSource {
+  readonly items: t.Expression;
+  readonly params: readonly string[];
+  readonly body: readonly { readonly element: t.JSXElement; readonly visible: string | undefined }[];
+  readonly visible: string | undefined;
+}
+
+/** Placeholder elements standing for lifted `.map()` calls, read back by convertElement. */
+const REPEATS = new WeakMap<t.JSXElement, RepeatSource>();
+
+const COLLECTION_HOOK = "useCollection";
+
+function sourceOf(node: t.Node): string {
+  return generate(node).code;
+}
+
+/** `cond && <El />` as its element and condition, or a plain element with none. */
+function readConditionalElement(node: t.Node): { element: t.JSXElement; visible: string | undefined } | null {
+  const expr = t.isExpression(node) ? unparen(node) : node;
+  if (t.isJSXElement(expr)) return { element: expr, visible: undefined };
+  if (expr && t.isLogicalExpression(expr) && expr.operator === "&&") {
+    const right = unparen(expr.right);
+    if (right && t.isJSXElement(right)) return { element: right, visible: sourceOf(expr.left) };
+  }
+  return null;
+}
+
+function withoutKey(node: t.JSXElement): t.JSXElement {
+  const attributes = node.openingElement.attributes.filter(
+    (attr) => !(t.isJSXAttribute(attr) && attributeName(attr) === "key"),
+  );
+  if (attributes.length === node.openingElement.attributes.length) return node;
+  const opening = t.jsxOpeningElement(node.openingElement.name, attributes, node.openingElement.selfClosing);
+  opening.loc = node.openingElement.loc;
+  const out = t.jsxElement(opening, node.closingElement, node.children, node.selfClosing);
+  out.loc = node.loc;
+  return out;
+}
+
+/** The elements a `.map()` callback returns: one element, a fragment of them, or `cond && <El />`. */
+function readCallbackBody(fn: t.ArrowFunctionExpression | t.FunctionExpression): RepeatSource["body"] | null {
+  let returned: t.Node | null | undefined = fn.body;
+  if (t.isBlockStatement(fn.body)) {
+    const only = fn.body.body.length === 1 ? fn.body.body[0] : undefined;
+    returned = only && t.isReturnStatement(only) ? only.argument : null;
+  }
+  if (!returned || !t.isExpression(returned)) return null;
+  const expr = unparen(returned);
+  if (!expr) return null;
+  if (t.isJSXFragment(expr)) {
+    const body: { element: t.JSXElement; visible: string | undefined }[] = [];
+    for (const child of expr.children) {
+      if (t.isJSXText(child) && cleanJsxText(child.value).trim() === "") continue;
+      if (t.isJSXExpressionContainer(child) && t.isJSXEmptyExpression(child.expression)) continue;
+      const read = t.isJSXElement(child)
+        ? { element: child, visible: undefined }
+        : t.isJSXExpressionContainer(child) ? readConditionalElement(child.expression) : null;
+      if (!read) {
+        throw new CodeError(
+          "A fragment returned from .map() can only hold elements and {condition && <Element />}.",
+          child.loc ?? expr.loc,
+        );
+      }
+      body.push({ element: withoutKey(read.element), visible: read.visible });
+    }
+    return body.length > 0 ? body : null;
+  }
+  const read = readConditionalElement(expr);
+  return read ? [{ element: withoutKey(read.element), visible: read.visible }] : null;
+}
+
+/** `items.map((item, index) => JSX)` as a repeat, or null for anything else. */
+function readMapCall(node: t.Node): Omit<RepeatSource, "visible"> | null {
+  const expr = t.isExpression(node) ? unparen(node) : null;
+  if (!expr || !(t.isCallExpression(expr) || t.isOptionalCallExpression(expr))) return null;
+  const callee = expr.callee;
+  if (
+    !(t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee)) ||
+    callee.computed ||
+    !t.isIdentifier(callee.property, { name: "map" })
+  ) {
+    return null;
+  }
+  const callback = expr.arguments[0];
+  if (!callback || !(t.isArrowFunctionExpression(callback) || t.isFunctionExpression(callback))) return null;
+  const body = readCallbackBody(callback);
+  if (!body) return null;
+  const params: string[] = [];
+  for (const param of callback.params.slice(0, 2)) {
+    if (!t.isIdentifier(param)) {
+      throw new CodeError(
+        "Name the .map() callback's parameters, as in items.map((item, index) => ...), instead of destructuring them.",
+        param.loc ?? expr.loc,
+      );
+    }
+    params.push(param.name);
+  }
+  return { items: callee.object, params, body };
+}
+
+/**
+ * Replaces each `{items.map((item) => <El />)}` child (or `{cond && items.map(...)}`) over data
+ * that changes at runtime with a placeholder element; convertElement turns it into a list that
+ * renders its children once per value. Static arrays were already unrolled.
+ */
+function liftDynamicMaps(node: t.JSXElement): t.JSXElement {
+  let changed = false;
+  const children = node.children.map((child) => {
+    if (!t.isJSXExpressionContainer(child) || t.isJSXEmptyExpression(child.expression)) return child;
+    const expr = unparen(child.expression);
+    if (!expr) return child;
+    let visible: string | undefined;
+    let call: t.Node = expr;
+    if (t.isLogicalExpression(expr) && expr.operator === "&&") {
+      visible = sourceOf(expr.left);
+      call = expr.right;
+    }
+    const map = readMapCall(call);
+    if (!map) return child;
+    const placeholder = t.jsxElement(
+      t.jsxOpeningElement(t.jsxIdentifier("CMSContentList"), [], true),
+      null,
+      [],
+      true,
+    );
+    placeholder.loc = child.loc;
+    REPEATS.set(placeholder, { ...map, visible });
+    changed = true;
+    return placeholder;
+  });
+  if (!changed) return node;
+  const out = t.jsxElement(node.openingElement, node.closingElement, children, node.selfClosing);
+  out.loc = node.loc;
+  return out;
+}
+
+/** The collection id behind `items` when it comes from `const items = useCollection("<id>", ...)`. */
+function collectionIdOf(items: t.Expression, ctx: ParseContext): string | undefined {
+  let node: t.Node = items;
+  for (;;) {
+    if (t.isCallExpression(node) || t.isOptionalCallExpression(node)) node = node.callee;
+    else if (t.isMemberExpression(node) || t.isOptionalMemberExpression(node)) node = node.object;
+    else if (t.isTSNonNullExpression(node) || t.isTSAsExpression(node) || t.isParenthesizedExpression(node)) node = node.expression;
+    else break;
+  }
+  return t.isIdentifier(node) ? ctx.collectionSources?.get(node.name) : undefined;
+}
+
+/** The collections a component's `const x = useCollection("<id>", ...)` declarations read, by variable. */
+export function collectionSourcesOf(fn: t.Function | null | undefined): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  if (!fn || !t.isBlockStatement(fn.body)) return out;
+  for (const statement of fn.body.body) {
+    if (!t.isVariableDeclaration(statement)) continue;
+    for (const declarator of statement.declarations) {
+      const init = declarator.init;
+      if (
+        t.isIdentifier(declarator.id) &&
+        init &&
+        t.isCallExpression(init) &&
+        t.isIdentifier(init.callee, { name: COLLECTION_HOOK }) &&
+        t.isStringLiteral(init.arguments[0])
+      ) {
+        out.set(declarator.id.name, init.arguments[0].value);
+      }
+    }
+  }
+  return out;
+}
+
+function convertRepeat(
+  node: t.JSXElement,
+  repeat: RepeatSource,
+  parentId: string | undefined,
+  ctx: ParseContext,
+  codeVisible: string | undefined,
+): EditorElement {
+  if (!ctx.pageId) throw new CodeError("There's no active page to add elements to.", node.loc);
+  const unbound = findUnboundIdentifier(repeat.items, boundSet(ctx));
+  if (unbound) {
+    throw new CodeError(`'${unbound.name}' is not defined in this component.`, unbound.loc ?? node.loc);
+  }
+  const id = newEntityId();
+  const inner: ParseContext = {
+    ...ctx,
+    boundIdentifiers: new Set([...boundSet(ctx), ...repeat.params]),
+  };
+  const elements = repeat.body.map(({ element, visible }) => convertElement(element, id, inner, visible));
+  const settings: LooseRecord = { repeat: { items: sourceOf(repeat.items), params: [...repeat.params] } };
+  const contentTypeId = collectionIdOf(repeat.items, ctx);
+  if (contentTypeId) settings.contentTypeId = contentTypeId;
+  const visible = repeat.visible ?? codeVisible;
+  if (visible) settings.codeVisible = visible;
+  // A .map() list fetches nothing itself, so its own CMS settings stay empty.
+  const element: LooseRecord = {
+    id,
+    type: "CMSContentList",
+    pageId: ctx.pageId,
+    ...(parentId ? { parentId } : {}),
+    content: "",
+    styles: {},
+    tailwindStyles: "",
+    settings,
+    elements,
+  };
+  return element as unknown as EditorElement;
+}
+
 export function convertElement(
   node: t.JSXElement,
   parentId: string | undefined,
   ctx: ParseContext,
   codeVisible?: string,
 ): EditorElement {
+  const repeat = REPEATS.get(node);
+  if (repeat) return convertRepeat(node, repeat, parentId, ctx, codeVisible);
   const tag = tagName(node);
   const lucideIconName = ctx.lucideImports?.get(tag);
   if (lucideIconName === undefined && !ctx.uiImports?.has(tag)) {
@@ -1253,7 +1474,7 @@ export function convertElement(
     );
   }
 
-  node = wrapLooseTextRuns(node, tag, candidates);
+  node = wrapLooseTextRuns(liftDynamicMaps(node), tag, candidates);
   assertAttributesScoped(node, boundSet(ctx), constsMap(ctx));
   const attrs = readAttributes(node);
   const consts = constsMap(ctx);

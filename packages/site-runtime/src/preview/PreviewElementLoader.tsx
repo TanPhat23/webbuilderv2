@@ -15,6 +15,7 @@ import { CodeBindingsProvider, useElementCodeBindings } from "./CodeBindingsCont
 import { useComponentRuntimes, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
 import { resolveElementBindings } from "./codeRuntime";
+import { useCmsItemScope } from "./cmsItemScope";
 import { useInteractionVariables } from "../interactions/components/InteractionHost";
 import { resolveElementConditions } from "../interactions/conditions";
 import { runtimeCn } from "./runtimeCn";
@@ -36,7 +37,7 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
 }) {
   const showMissing = useContext(MissingComponentContext);
   const siteNav = useSiteNavigationOptional();
-  const binding = resolveElementBindings(useElementCodeBindings(sourceElement.id), data);
+  const binding = resolveElementBindings(useElementCodeBindings(sourceElement.id), data, useCmsItemScope());
   const vars = useInteractionVariables();
   const condResult = vars
     ? resolveElementConditions(sourceElement, (name) => vars.get(name))
@@ -90,6 +91,7 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
         renderElements={renderElements}
         where={binding?.props?.where}
         search={binding?.props?.search}
+        items={binding?.props?.items}
       />
     );
   }

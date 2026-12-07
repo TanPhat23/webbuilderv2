@@ -17,7 +17,7 @@ import {
   generateComponentInstance,
   generateComponentMasterModule,
 } from "./codecs/componentCodec";
-import { wrapCodeVisible } from "./codecs/shared";
+import { generateRepeat, wrapCodeVisible } from "./codecs/shared";
 import type { GenerateNodeContext } from "./codecs/types";
 import { isEmptyPreamble, type Preamble } from "./customCode";
 import { generateImports } from "./generateImports";
@@ -176,6 +176,8 @@ class CodeGenerator {
       usedLucideIcons,
       usedProjectComponents,
       generateChild: (child) => {
+        const repeat = generateRepeat(child, ctx);
+        if (repeat) return repeat;
         const jsx = generateElement(child);
         return jsx ? wrapCodeVisible(jsx, child) : null;
       },

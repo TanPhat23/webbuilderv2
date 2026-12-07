@@ -16,6 +16,7 @@ import {
   type CodeTextSegment,
   type Preamble,
 } from "./customCode";
+import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 
 export type CompileRuntimeResult =
   | { readonly ok: true; readonly compiledJs: string }
@@ -33,12 +34,23 @@ class RuntimeCompileError extends Error {
   }
 }
 
+/** A `.map()` parameter an element can read: the value (or index) of the list at `depth`. */
+interface ScopeName {
+  readonly name: string;
+  readonly depth: number;
+  readonly field: "value" | "index";
+}
+
 interface BoundElement {
   readonly id: string;
   readonly visible: string | undefined;
   readonly text: readonly CodeTextSegment[] | undefined;
   readonly props: readonly string[] | undefined;
+  /** Parameters of the enclosing `.map()`s, outermost first. */
+  readonly scope: readonly ScopeName[];
 }
+
+const COLLECTION_TYPES: ReadonlySet<string> = new Set(["CMSContentList", "CMSContentGrid"]);
 
 const REMOVE = Symbol("remove");
 
@@ -80,15 +92,35 @@ function readCodeProps(id: string, settings: unknown): readonly string[] | undef
   return props.length > 0 ? props.slice(0, MAX_CODE_PROPS) : undefined;
 }
 
-function collectBoundElements(elements: readonly EditorElement[], out: BoundElement[]): BoundElement[] {
+/**
+ * Elements with code bindings. Each CMS list an element is inside adds one level of runtime scope;
+ * a `.map()` list also names its value and index for the elements inside it.
+ */
+function collectBoundElements(
+  elements: readonly EditorElement[],
+  out: BoundElement[],
+  scope: readonly ScopeName[] = [],
+  depth = 0,
+): BoundElement[] {
   for (const element of elements) {
     const visible = readCodeVisible(element.settings);
     const text = readCodeText(element.settings);
-    const props = readCodeProps(element.id, element.settings);
+    const repeat = readRepeat(element.settings);
+    const codeProps = readCodeProps(element.id, element.settings);
+    const props = repeat ? [...(codeProps ?? []), `items={${repeat.items}}`] : codeProps;
     if (visible !== undefined || text !== undefined || props !== undefined) {
-      out.push({ id: element.id, visible, text, props });
+      out.push({ id: element.id, visible, text, props, scope });
     }
-    if ("elements" in element && Array.isArray(element.elements)) collectBoundElements(element.elements, out);
+    if (!("elements" in element) || !Array.isArray(element.elements)) continue;
+    if (!COLLECTION_TYPES.has(element.type)) {
+      collectBoundElements(element.elements, out, scope, depth);
+      continue;
+    }
+    const inner: ScopeName[] = [...scope];
+    const [valueName, indexName] = repeat?.params ?? [];
+    if (valueName) inner.push({ name: valueName, depth, field: "value" });
+    if (indexName) inner.push({ name: indexName, depth, field: "index" });
+    collectBoundElements(element.elements, out, inner, depth + 1);
   }
   return out;
 }
@@ -288,7 +320,9 @@ function compileImports(source: string): CompiledImports {
   return { code: out.map(emit).join("\n"), bound };
 }
 
-const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set(["__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps"]);
+const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set([
+  "__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps", "__wbItem", "__wbItems",
+]);
 
 function assertNotReserved(section: Section, identifier: t.Identifier): void {
   if (RESERVED_IDENTIFIERS.has(identifier.name)) {
@@ -369,14 +403,36 @@ function referencesName(node: t.Node | null | undefined, name: string): boolean 
   return false;
 }
 
-/** Whether an element's bindings read the implicit CMS `item`. */
-function readsItem(element: BoundElement): boolean {
-  const sources: string[] = [];
-  if (element.visible !== undefined) sources.push(element.visible);
-  for (const segment of element.text ?? []) if (typeof segment !== "string") sources.push(segment.expr);
-  if (sources.some((source) => referencesName(parseExpr(source), "item"))) return true;
-  if (element.props === undefined) return false;
-  return referencesName(parseExpr(`<x ${element.props.join(" ")} />`), "item");
+/** Which of `names` an element's bindings read. */
+function namesRead(element: BoundElement, names: ReadonlySet<string>): Set<string> {
+  const nodes: t.Node[] = [];
+  if (element.visible !== undefined) nodes.push(parseExpr(element.visible));
+  for (const segment of element.text ?? []) if (typeof segment !== "string") nodes.push(parseExpr(segment.expr));
+  if (element.props !== undefined) nodes.push(parseExpr(`<x ${element.props.join(" ")} />`));
+  const read = new Set<string>();
+  for (const name of names) if (nodes.some((node) => referencesName(node, name))) read.add(name);
+  return read;
+}
+
+/**
+ * Declarations of the list values an element reads, from the runtime's `__wbItem` (the CMS item)
+ * and `__wbItems` (the enclosing lists' values, outermost first). An inner parameter hides an
+ * outer one of the same name; the implicit `item` is the CMS item unless a parameter is named so.
+ */
+function scopeDeclarations(element: BoundElement, itemIsImplicit: boolean): string[] {
+  const candidates = new Set(element.scope.map((entry) => entry.name));
+  if (itemIsImplicit) candidates.add("item");
+  if (candidates.size === 0) return [];
+  const read = namesRead(element, candidates);
+  const declarations: string[] = [];
+  const declared = new Set<string>();
+  for (const entry of [...element.scope].reverse()) {
+    if (!read.has(entry.name) || declared.has(entry.name)) continue;
+    declared.add(entry.name);
+    declarations.push(`const ${entry.name} = __wbItems[${entry.depth}]?.${entry.field};`);
+  }
+  if (itemIsImplicit && read.has("item") && !declared.has("item")) declarations.push("const item = __wbItem;");
+  return declarations;
 }
 
 function compileBinding(element: BoundElement, itemIsImplicit = false): string {
@@ -390,9 +446,10 @@ function compileBinding(element: BoundElement, itemIsImplicit = false): string {
   }
   if (element.props !== undefined) fields.push(`props: ${compileProps(element.props)}`);
   const id = JSON.stringify(element.id);
-  if (itemIsImplicit && readsItem(element)) {
-    // Computed by the runtime for each CMS item the element renders.
-    return `__wbBindings[${id}] = { item: (item) => ({ ${fields.join(", ")} }) };`;
+  const declarations = scopeDeclarations(element, itemIsImplicit);
+  if (declarations.length > 0) {
+    // Computed by the runtime for each list value the element renders.
+    return `__wbBindings[${id}] = { item: (__wbItem, __wbItems) => { ${declarations.join(" ")} return { ${fields.join(", ")} }; } };`;
   }
   return [
     "try {",
@@ -444,6 +501,9 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   const lines = ['"use strict";', RUNTIME_HELPERS];
   if (!declared.has("cn")) lines.push("const cn = __cn;");
   if (!declared.has("React")) lines.push('const React = __require("react");');
+  if (!declared.has("useCollection") && /\buseCollection\b/.test(`${preamble.top}\n${preamble.body}`)) {
+    lines.push('const useCollection = __require("@/cms").useCollection;');
+  }
   if (imports.code) lines.push(imports.code);
   if (top.length > 0) lines.push(top.map(emit).join("\n"));
   lines.push("return function useCompiledPageBindings(__wbProps) {");
