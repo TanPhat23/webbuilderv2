@@ -44,6 +44,26 @@ export interface SiteRouteNavigationTarget {
   readonly replace?: boolean;
 }
 
+/**
+ * The in-app route for an internal site href, or null when it needs a full
+ * page load: a query string is meant for the next page's code, which reads it
+ * from the URL, and the router's navigation would drop it.
+ */
+export function routeNavigationTarget(
+  href: string,
+  mode: SiteRoutingMode,
+  replace?: boolean,
+): SiteRouteNavigationTarget | null {
+  const [beforeHash = "/", hashPart] = href.split("#");
+  if (beforeHash.includes("?")) return null;
+  const hash = hashPart ? hashPart : undefined;
+  const previewPrefix = mode.kind === "domain" ? "" : `/preview/${encodeURIComponent(mode.projectId)}`;
+  const relative = previewPrefix && beforeHash.startsWith(previewPrefix)
+    ? beforeHash.slice(previewPrefix.length)
+    : beforeHash;
+  return { slug: normalizeRoutePath(relative), hash, replace };
+}
+
 export interface SitePageViewProps {
   readonly data: LoadedSitePageData;
   readonly mode: SiteRoutingMode;
@@ -166,7 +186,8 @@ export function SitePageView({
         return;
       }
 
-      if (!onNavigate) {
+      const target = onNavigate ? routeNavigationTarget(resolved.href, mode, opts?.replace) : null;
+      if (!target || !onNavigate) {
         if (typeof window !== "undefined") {
           if (opts?.replace) {
             window.location.replace(resolved.href);
@@ -176,27 +197,7 @@ export function SitePageView({
         }
         return;
       }
-
-      const [pathnamePart = "/", hashPart] = resolved.href.split("#");
-      const hash = hashPart ? hashPart : undefined;
-      if (mode.kind === "domain") {
-        onNavigate({
-          slug: normalizeRoutePath(pathnamePart),
-          hash,
-          replace: opts?.replace,
-        });
-        return;
-      }
-
-      const previewPrefix = `/preview/${encodeURIComponent(mode.projectId)}`;
-      const relative = pathnamePart.startsWith(previewPrefix)
-        ? pathnamePart.slice(previewPrefix.length)
-        : pathnamePart;
-      onNavigate({
-        slug: normalizeRoutePath(relative),
-        hash,
-        replace: opts?.replace,
-      });
+      onNavigate(target);
     },
     [mode, pages, onNavigate],
   );
