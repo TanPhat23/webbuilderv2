@@ -1,4 +1,7 @@
-import { CONTAINER_ELEMENT_TYPES } from "@webbuilder/site-runtime/types/elements";
+import {
+  ALL_ELEMENT_TYPES,
+  CONTAINER_ELEMENT_TYPES,
+} from "@webbuilder/site-runtime/types/elements";
 import { HIDDEN_SETTINGS } from "@/features/editor/lib/code/customCode";
 import { MAX_REVEAL_DELAY, REVEAL_EFFECTS } from "@webbuilder/site-runtime/preview/reveal";
 import {
@@ -7,19 +10,7 @@ import {
 } from "@webbuilder/site-runtime/projects/components";
 import type { AgentIssue } from "./protocol";
 
-export const AGENT_ELEMENT_TYPES = [
-  "Section",
-  "Frame",
-  "Text",
-  "Button",
-  "Link",
-  "Image",
-  "Input",
-  "Select",
-  "List",
-  "Form",
-  "Carousel",
-] as const;
+export const AGENT_ELEMENT_TYPES = ALL_ELEMENT_TYPES;
 
 export const CONTAINERS: ReadonlySet<string> = new Set([
   ...CONTAINER_ELEMENT_TYPES,
