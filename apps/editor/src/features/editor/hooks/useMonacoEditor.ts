@@ -1,3 +1,5 @@
+import { useCMSContentTypes } from "@/features/cms/hooks/useCMSContent";
+import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useMonaco, type Monaco, type OnMount } from "@monaco-editor/react";
@@ -12,6 +14,7 @@ import { registerPrettierFormatter } from "@/features/editor/lib/monaco/format";
 import {
   loadMonacoTypes,
   updateMonacoComponentTypes,
+  updateMonacoCollectionTypes,
 } from "@/features/editor/lib/monaco/types";
 import { contentChange } from "@/features/editor/lib/monaco/content-change";
 import { useElements, useReplaceTree, useElementStore } from "@/features/editor";
@@ -71,6 +74,9 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
   const monaco = useMonaco();
   const elements = useElements();
   const { projectId, editor } = useEditorContext();
+  const { data: contentTypes } = useCMSContentTypes(projectId ?? undefined);
+  const collectionSchemas = useMemo(() => contentTypesToSchemas(contentTypes), [contentTypes]);
+  const collectionSchemasRef = useRef(collectionSchemas);
   const permissions = useEditorPermissions(projectId);
   const { userId, getToken } = useAuth();
   const { pages: componentPages, roots: componentRootsMap } = useProjectComponents();
@@ -287,7 +293,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
         const current = readPageCodePreamble(pages, activePageId);
         // Code that cannot compile still saves its source, with the last good compiled code, so it is never lost and the live site keeps running.
         const next: PersistedCodePreamble | null = compiled.ok
-          ? toPersistedCodePreamble(nextPreamble, compiled.compiledJs)
+          ? toPersistedCodePreamble(nextPreamble, compiled.compiledJs, compiled.program)
           : buildPersistOnCompileFailure(current, nextPreamble);
         if (sameCodePreamble(current, next)) return;
         await savePageCodePreamble(queryClient, projectId, activePageId, next);
@@ -467,6 +473,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     loadMonacoTypes(monaco)
       .then(() => {
         updateMonacoComponentTypes(monaco, catalogRef.current);
+        updateMonacoCollectionTypes(monaco, collectionSchemasRef.current);
       })
       .catch((err) => {
         console.error("Failed to load Monaco types", err);
@@ -499,6 +506,11 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
       updateMonacoComponentTypes(monacoRef.current, catalog);
     }
   }, [catalog]);
+
+  useEffect(() => {
+    collectionSchemasRef.current = collectionSchemas;
+    if (monacoRef.current) updateMonacoCollectionTypes(monacoRef.current, collectionSchemas);
+  }, [collectionSchemas]);
 
   const debouncedElements = useDebouncedValue(elements, 50);
 

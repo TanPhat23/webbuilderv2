@@ -12,6 +12,7 @@ import {
   serveCmsReadRequest,
 } from "@/server/go-api";
 import type { CollectionRouteContext } from "@/server/collection-route";
+import { coerceOneWith, draftSchema, projectSchema } from "@/server/collection-schema";
 
 function decodeSlugSplat(raw: string | undefined): string {
   if (!raw) return "";
@@ -49,9 +50,15 @@ export const cmsItemHandlers = {
       projectId,
       errorLabel: "fetch CMS item",
       fetchDraft: (previewToken) =>
-        fetchPreviewCmsItem(projectId, contentTypeId, slug, previewToken),
+        coerceOneWith(
+          draftSchema(projectId, contentTypeId, previewToken),
+          fetchPreviewCmsItem(projectId, contentTypeId, slug, previewToken),
+        ),
       fetchScoped: (headers) =>
-        fetchProjectCmsItem(projectId, contentTypeId, slug, headers),
+        coerceOneWith(
+          projectSchema(projectId, contentTypeId),
+          fetchProjectCmsItem(projectId, contentTypeId, slug, headers),
+        ),
       fetchPublic: () => fetchPublicCmsItem(contentTypeId, slug),
     });
   },

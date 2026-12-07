@@ -1,4 +1,5 @@
 import { filterCmsItems } from "./cmsFilter";
+import { readRepeat } from "../elements/lib/repeat";
 
 /** The most items one request returns. */
 export const MAX_QUERY_LIMIT = 100;
@@ -75,6 +76,43 @@ export function normalizeCollectionQuery(
     offset: readCount(o.offset, 0, MAX_QUERY_SCAN),
   };
 }
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * The query a Collection List or Grid element makes from its settings and the where/search its
+ * page code binds; null for a list that renders a .map() or has no collection.
+ */
+export function listElementQuery(
+  element: { readonly type: string; readonly settings?: unknown },
+  boundWhere?: unknown,
+  boundSearch?: unknown,
+): CollectionQuery | null {
+  const settings = isPlainRecord(element.settings) ? element.settings : {};
+  if (readRepeat(settings)) return null;
+  const where: Record<string, unknown> = {};
+  for (const source of [settings.filterBy, settings.where, boundWhere]) {
+    if (isPlainRecord(source)) Object.assign(where, source);
+  }
+  const fallbackLimit = element.type === "CMSContentGrid" ? 6 : 10;
+  const limit = settings.limit ?? fallbackLimit;
+  return normalizeCollectionQuery(
+    settings.contentTypeId,
+    {
+      where,
+      search: typeof boundSearch === "string" ? boundSearch : settings.search,
+      sortBy: settings.sortBy,
+      sortOrder: settings.sortOrder,
+      limit,
+    },
+    Number(limit) || 10,
+  );
+}
+
+/** Element types that list a collection's items. */
+export const COLLECTION_LIST_TYPES: ReadonlySet<string> = new Set(["CMSContentList", "CMSContentGrid"]);
 
 /** Equal queries give equal keys. */
 export function collectionQueryKey(query: CollectionQuery): string {

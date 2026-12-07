@@ -3,6 +3,8 @@ import type { EditorComponentProps } from "@/features/editor/interfaces/editor.i
 import { getView } from "@webbuilder/site-runtime/elements/registry";
 import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
 import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/CodeBindingsContext";
+import { resolveElementBindings } from "@webbuilder/site-runtime/preview/elementBindings";
+import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import { applyRuntimeText, mergeRuntimeElementProps } from "@webbuilder/site-runtime/preview/runtimeElementProps";
 import { useInteractionVariables } from "@webbuilder/site-runtime/interactions/components/InteractionHost";
 import { resolveElementConditions } from "@webbuilder/site-runtime/interactions/conditions";
@@ -41,7 +43,10 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
   const { rootProps, isEditing, eventsActive } = useCanvasElement(sourceElement);
   const selectedElementId = useSelectedElementId();
   const setSelectedElement = useSetSelectedElement();
-  const binding = useElementCodeBindings(sourceElement.id);
+  // While editing, the canvas shows what the code computes (texts, classes, links) for the
+  // item or sample around the element, but keeps hidden elements visible so they can be edited.
+  const binding = resolveElementBindings(useElementCodeBindings(sourceElement.id), data, useCmsItemScope());
+  const showsCode = eventsActive || !isEditing;
   const vars = useInteractionVariables();
   const condResult =
     eventsActive && vars
@@ -53,7 +58,7 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
   if (condResult && !condResult.visible) return null;
 
   const element =
-    eventsActive && binding?.text !== undefined
+    showsCode && binding?.text !== undefined
       ? applyRuntimeText(sourceElement, binding.text)
       : sourceElement;
   const condRootProps = condResult
@@ -66,7 +71,7 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
       }
     : rootProps;
   const baseRootProps =
-    eventsActive && binding?.props
+    showsCode && binding?.props
       ? mergeRuntimeElementProps(condRootProps, binding.props)
       : condRootProps;
 

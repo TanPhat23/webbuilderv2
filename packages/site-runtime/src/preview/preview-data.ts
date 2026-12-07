@@ -89,6 +89,8 @@ export interface LoadedSitePageData {
   readonly user?: SiteAuthUser | null;
   /** Compiled code of component masters, by component page id; only those that have code. */
   readonly componentCode?: Readonly<Record<string, string>>;
+  /** Collection items the server loaded for the page, by query key; seeds its collection cache. */
+  readonly collections?: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>>;
 }
 
 async function readProjectWithDraftFallback(

@@ -1,3 +1,5 @@
+import { CollectionCacheProvider } from "@webbuilder/site-runtime/preview/collectionCache";
+import { useCanvasCollections } from "@/features/editor/hooks/useCanvasCollections";
 import React from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -115,7 +117,10 @@ function RootElementLoader({
   const { list, resolved, instances } = page;
   const logic = useActiveLogic();
   const pages = projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined;
-  const compiledJs = pageId ? readPageCodePreamble(pages, pageId)?.compiledJs : undefined;
+  const persistedCode = pageId ? readPageCodePreamble(pages, pageId) : undefined;
+  const compiledJs = persistedCode?.compiledJs;
+  const program = persistedCode?.program;
+  const canvasCollections = useCanvasCollections(projectId, program, project?.styles);
 
   const renderChildElements = React.useCallback(
     (nestedElements: EditorElement[], nestedData?: Record<string, unknown>) => (
@@ -160,16 +165,21 @@ function RootElementLoader({
                 }
                 return <ElementRenderer key={element.id} element={element} data={data} />;
               });
-              if (eventsOn && pageId && compiledJs) {
+              // With events on the page code runs; otherwise the canvas shows its saved program's
+              // first frame (no code runs while editing).
+              if (pageId && ((eventsOn && compiledJs) || program)) {
                 return (
-                  <CodeBindingsProvider
-                    pageId={pageId}
-                    compiledJs={compiledJs}
-                    theme={project?.styles}
-                    isPreview
-                  >
-                    {content}
-                  </CodeBindingsProvider>
+                  <CollectionCacheProvider seed={canvasCollections}>
+                    <CodeBindingsProvider
+                      pageId={pageId}
+                      compiledJs={eventsOn ? compiledJs : undefined}
+                      program={program}
+                      theme={project?.styles}
+                      isPreview
+                    >
+                      {content}
+                    </CodeBindingsProvider>
+                  </CollectionCacheProvider>
                 );
               }
               return content;

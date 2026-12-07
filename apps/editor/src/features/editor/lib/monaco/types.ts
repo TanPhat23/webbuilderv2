@@ -1,3 +1,5 @@
+import type { CollectionSchema } from "@webbuilder/site-runtime/preview/collectionSchema";
+import { collectionTypesLib } from "@/features/editor/lib/code/collectionTypes";
 import type { Monaco } from "@monaco-editor/react";
 import type { ComponentCatalog } from "@/features/editor/lib/code/catalog";
 import { MONACO_EXTERNAL_LIBS } from "./constants";
@@ -325,6 +327,18 @@ ${propLines.join("\n")}
       declarations.join("\n\n"),
       PROJECT_COMPONENTS_LIB_PATH,
     );
+}
+
+const PROJECT_COLLECTIONS_LIB_PATH = "file:///node_modules/@webbuilder/collections.d.ts";
+let projectCollectionsLibDisposable: { dispose(): void } | null = null;
+
+/** Types useCollection and item with the project's collections and their fields. */
+export function updateMonacoCollectionTypes(monaco: Monaco, schemas: readonly CollectionSchema[]): void {
+  projectCollectionsLibDisposable?.dispose();
+  projectCollectionsLibDisposable = monaco.languages.typescript.typescriptDefaults.addExtraLib(
+    collectionTypesLib(schemas),
+    PROJECT_COLLECTIONS_LIB_PATH,
+  );
 }
 
 /**

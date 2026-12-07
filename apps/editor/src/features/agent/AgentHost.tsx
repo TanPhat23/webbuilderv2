@@ -30,6 +30,9 @@ import { componentRoots } from "@webbuilder/site-runtime/projects/components";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
 import { registerAgentHost } from "./runtime";
+import { cmsKeys } from "@/features/cms/query-keys";
+import { listContentTypes } from "@/features/cms/api/cms.api";
+import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionTypes";
 import { useAgentActivity } from "./activity";
 import { liveEditPlayer } from "./liveEditPlayer";
 import type { ProjectStylePatch } from "./executor";
@@ -388,6 +391,16 @@ export function AgentHost(): null {
         );
       },
       setPreamble: (next) => savePreamble(pageOf(), next),
+      getCollectionSchemas: async () => {
+        const { projectId } = live.current;
+        if (!projectId) return [];
+        const types = await queryClient.fetchQuery({
+          queryKey: cmsKeys.contentTypes(projectId),
+          queryFn: () => listContentTypes({ data: { projectId } }),
+          staleTime: 30_000,
+        });
+        return contentTypesToSchemas(types);
+      },
       getPersistedCode: (pageId) => {
         const { projectId } = live.current;
         if (!projectId) return undefined;

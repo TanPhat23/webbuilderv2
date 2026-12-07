@@ -9,9 +9,13 @@ function isEmptyCondition(value: unknown): boolean {
 
 function matchesValue(field: unknown, wanted: unknown): boolean {
   if (Array.isArray(wanted)) return wanted.some((one) => matchesValue(field, one));
+  // A multiselect field matches when it holds the value.
+  if (Array.isArray(field)) return field.some((one) => matchesValue(one, wanted));
   if (typeof field === "string" && (typeof wanted === "string" || typeof wanted === "number")) {
     return fold(field) === fold(String(wanted));
   }
+  if (typeof field === "number" && typeof wanted === "string" && wanted.trim() !== "") return field === Number(wanted);
+  if (typeof field === "boolean" && typeof wanted === "string") return String(field) === wanted.trim().toLowerCase();
   return field === wanted;
 }
 

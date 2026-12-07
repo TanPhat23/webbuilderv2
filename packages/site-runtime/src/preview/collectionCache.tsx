@@ -26,11 +26,30 @@ export class CollectionCache {
   private readonly entries = new Map<string, CollectionResult>();
   private readonly pending = new Set<string>();
   private readonly listeners = new Set<() => void>();
+  private version = 0;
 
   constructor(seed?: CollectionSeed) {
+    this.prime(seed);
+  }
+
+  /** Changes whenever an entry does, for readers that derive values from several entries. */
+  readonly getVersion = (): number => this.version;
+
+  /**
+   * Adds items loaded elsewhere (the server, the editor); queries already loaded or loading here
+   * keep theirs. Does not notify, so it can run while rendering; call notify() after.
+   */
+  prime(seed: CollectionSeed | undefined): void {
     for (const [key, data] of Object.entries(seed ?? {})) {
-      this.entries.set(key, { data, loading: false, error: null });
+      if (!this.entries.has(key) && Array.isArray(data)) {
+        this.entries.set(key, { data, loading: false, error: null });
+        this.version++;
+      }
     }
+  }
+
+  notify(): void {
+    for (const listener of this.listeners) listener();
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -46,7 +65,8 @@ export class CollectionCache {
 
   private set(key: string, result: CollectionResult): void {
     this.entries.set(key, result);
-    for (const listener of this.listeners) listener();
+    this.version++;
+    this.notify();
   }
 
   /** Starts loading a query unless it is loaded or loading. Browser only. */
@@ -77,6 +97,12 @@ export function CollectionCacheProvider({ seed, children }: {
   readonly children?: React.ReactNode;
 }): React.JSX.Element {
   const [cache] = useState(() => new CollectionCache(seed));
+  // A page navigated to in the app brings its own seed: added while rendering so this render
+  // reads it, and announced after, for readers that already rendered.
+  cache.prime(seed);
+  useEffect(() => {
+    cache.notify();
+  }, [cache, seed]);
   return <CollectionCacheContext.Provider value={cache}>{children}</CollectionCacheContext.Provider>;
 }
 
@@ -90,9 +116,14 @@ function fallbackCache(): CollectionCache {
   return browserCache;
 }
 
+/** The page's collection cache. */
+export function useCollectionCache(): CollectionCache {
+  return useContext(CollectionCacheContext) ?? fallbackCache();
+}
+
 /** The items of a collection query, loading them on first use; empty and idle for a null query. */
 export function useCollectionQuery(query: CollectionQuery | null): CollectionResult {
-  const cache = useContext(CollectionCacheContext) ?? fallbackCache();
+  const cache = useCollectionCache();
   const projectId = useSiteNavigationOptional()?.projectId;
   const key = query ? collectionQueryKey(query) : null;
   const url = query ? collectionQueryUrl(query, projectId) : null;

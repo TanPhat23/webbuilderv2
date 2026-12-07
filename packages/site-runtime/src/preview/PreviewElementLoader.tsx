@@ -14,7 +14,7 @@ import { PreviewCMSCollection, PreviewCMSItem } from "./PreviewCMSContent";
 import { CodeBindingsProvider, useElementCodeBindings } from "./CodeBindingsContext";
 import { useComponentRuntimes, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
-import { resolveElementBindings } from "./codeRuntime";
+import { resolveElementBindings } from "./elementBindings";
 import { useCmsItemScope } from "./cmsItemScope";
 import { useInteractionVariables } from "../interactions/components/InteractionHost";
 import { resolveElementConditions } from "../interactions/conditions";

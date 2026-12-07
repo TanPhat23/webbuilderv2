@@ -6,6 +6,7 @@ import { compileProjectThemeCss } from "../projects/theme-css";
 import { compileElementStyleEntries } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
 import { CodeBindingsProvider } from "./CodeBindingsContext";
+import { CollectionCacheProvider } from "./collectionCache";
 import { ComponentRuntimesProvider, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { readPersistedCodePreamble } from "./codeRuntimeContract";
 import { InteractionHost } from "../interactions/components/InteractionHost";
@@ -89,12 +90,15 @@ export function SitePageView({
     cmsItem,
     user,
     componentCode,
+    collections,
   } = data;
   const projectId = project.id ?? "";
-  const compiledJs = useMemo(
-    () => readPersistedCodePreamble(page.codePreamble)?.compiledJs,
+  const persistedCode = useMemo(
+    () => readPersistedCodePreamble(page.codePreamble),
     [page.codePreamble],
   );
+  const compiledJs = persistedCode?.compiledJs;
+  const program = persistedCode?.program;
 
   const componentRuntimes = useMemo<ComponentRuntimes>(
     () => ({ compiled: componentCode ?? {}, theme: project.styles, isPreview: mode.kind === "preview" }),
@@ -249,6 +253,7 @@ export function SitePageView({
 
   return (
     <SiteNavigationProvider value={navValue}>
+      <CollectionCacheProvider seed={collections}>
       <div
         className="min-h-screen min-w-screen"
         style={{
@@ -317,6 +322,7 @@ export function SitePageView({
             <CodeBindingsProvider
               pageId={page.id}
               compiledJs={compiledJs}
+              program={program}
               theme={project.styles}
               isPreview={mode.kind === "preview"}
             >
@@ -327,6 +333,7 @@ export function SitePageView({
           )}
         </InteractionHost>
       </div>
+      </CollectionCacheProvider>
     </SiteNavigationProvider>
   );
 }

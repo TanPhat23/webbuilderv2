@@ -226,6 +226,16 @@ export async function fetchProjectCmsList(
   return Array.isArray(page?.items) ? page.items : [];
 }
 
+/** A published project's collection fields, by collection id or slug. */
+export function fetchProjectCollectionSchema(
+  projectId: string,
+  collection: string,
+): Promise<unknown> {
+  return fetchPublicGoJson<unknown>(
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(collection)}/schema`,
+  );
+}
+
 export function fetchProjectCmsItem(
   projectId: string,
   contentTypeId: string,
@@ -323,6 +333,18 @@ export function fetchPreviewCmsList(
   const query = params.size > 0 ? `?${params.toString()}` : "";
   return fetchGoJson<Record<string, unknown>[]>(
     `/api/v1/preview/${encodeURIComponent(projectId)}/cms/${encodeURIComponent(contentTypeId)}${query}`,
+    { headers: { "X-Preview-Token": previewToken } },
+  );
+}
+
+/** A collection's fields as the project owner sees them in Preview. */
+export function fetchPreviewCollectionSchema(
+  projectId: string,
+  collection: string,
+  previewToken: string,
+): Promise<unknown> {
+  return fetchGoJson<unknown>(
+    `/api/v1/preview/${encodeURIComponent(projectId)}/cms/${encodeURIComponent(collection)}/schema`,
     { headers: { "X-Preview-Token": previewToken } },
   );
 }

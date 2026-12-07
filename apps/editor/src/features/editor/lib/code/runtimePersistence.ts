@@ -1,20 +1,35 @@
 import { isEqual } from "lodash-es";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
-import { CODE_PREAMBLE_VERSION } from "@webbuilder/site-runtime/preview/codeRuntimeContract";
+import {
+  CODE_PREAMBLE_VERSION,
+  MAX_CODE_PREAMBLE_BYTES,
+  codePreambleByteLength,
+} from "@webbuilder/site-runtime/preview/codeRuntimeContract";
+import type { PageProgram } from "@webbuilder/site-runtime/program/types";
 import type { Page } from "@/features/pages";
 import { emptyPreamble, isEmptyPreamble, type Preamble } from "./customCode";
 import type { CodeDiagnostic } from "./parseCode";
 
-/** What the server stores for a page: the preamble and its compiled bindings, or null when there is neither. */
-export function toPersistedCodePreamble(preamble: Preamble, compiledJs: string): PersistedCodePreamble | null {
+/**
+ * What the server stores for a page: the preamble, its compiled bindings and its program, or null
+ * when there is none of them. The program is left out when it would push the whole past the cap.
+ */
+export function toPersistedCodePreamble(
+  preamble: Preamble,
+  compiledJs: string,
+  program?: PageProgram,
+): PersistedCodePreamble | null {
   if (isEmptyPreamble(preamble) && !compiledJs) return null;
-  return {
+  const persisted: PersistedCodePreamble = {
     version: CODE_PREAMBLE_VERSION,
     imports: preamble.imports,
     top: preamble.top,
     body: preamble.body,
     ...(compiledJs ? { compiledJs } : {}),
   };
+  if (!program || !compiledJs) return persisted;
+  const withProgram = { ...persisted, program };
+  return codePreambleByteLength(withProgram) <= MAX_CODE_PREAMBLE_BYTES ? withProgram : persisted;
 }
 
 /** The page's stored code from the pages cache; undefined when the page or its code is not known. */
@@ -59,7 +74,7 @@ export function buildPersistOnCompileFailure(
   current: PersistedCodePreamble | null | undefined,
   nextSource: Preamble,
 ): PersistedCodePreamble | null {
-  return toPersistedCodePreamble(nextSource, current?.compiledJs ?? "");
+  return toPersistedCodePreamble(nextSource, current?.compiledJs ?? "", current?.program);
 }
 
 /** Where the editor's preamble came from, and whether the user has applied an edit since. */

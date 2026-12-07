@@ -1,3 +1,5 @@
+import type { CollectionSchema } from "@webbuilder/site-runtime/preview/collectionSchema";
+import { unknownFieldWarnings } from "@/features/editor/lib/code/collectionTypes";
 // $WEB/src/features/agent/executor.ts
 /**
  * Runs the CLI's tool calls inside this editor tab. The tab is the only writer:
@@ -124,6 +126,8 @@ export interface AgentHost {
   getPersistedCode?(pageId: string): PersistedCodePreamble | null | undefined;
   /** After a successful write: for the toast and the status badge. */
   notifyChanged(summary: string): void;
+  /** The project's collections and their fields, to check what page code reads from them. */
+  getCollectionSchemas?(): Promise<readonly CollectionSchema[]>;
 }
 
 const WRITE_TOOLS = new Set(["apply_edits", "set_code", "detach_component", "create_component"]);
@@ -134,6 +138,20 @@ const MAX_THEME_JSON = 20_000;
 const REMEMBER = 50;
 
 const error = (code: string, message: string, issues?: { path: string; message: string }[]): AgentOutcome => ({ ok: false, error: { code, message, ...(issues && { issues }) } });
+
+/** Fields the code reads that its collections do not have; a hint for the CLI, never a failure. */
+async function collectFieldWarnings(
+  host: AgentHost,
+  elements: readonly EditorElement[],
+): Promise<{ fieldWarnings?: readonly string[] }> {
+  if (!host.getCollectionSchemas) return {};
+  try {
+    const warnings = unknownFieldWarnings(elements, await host.getCollectionSchemas());
+    return warnings.length > 0 ? { fieldWarnings: warnings } : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Tells the CLI that applied code will not run live, and why. */
 function runtimeWarning(runtimeError: string | undefined): { runtimeWarning?: string } {
@@ -191,6 +209,7 @@ function buildCatalogFromSource(source: AgentComponents): ComponentCatalog {
 }
 
 export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<AgentOutcome> {
+  const fieldWarningsFor = (elements: readonly EditorElement[]) => collectFieldWarnings(host, elements);
   // Requests can arrive twice (more than one API instance, a reconnect). The
   // first answer is the answer; applying twice would double the edit.
   const done = new Map<string, AgentOutcome>();
@@ -385,7 +404,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     isCompPageOverride?: boolean,
     autoCreateOverride?: unknown,
   ): Promise<
-    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string }
+    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string; readonly fieldWarnings?: readonly string[] }
     | { readonly ok: false; readonly outcome: AgentOutcome }
   > {
     if (!code) {
@@ -496,13 +515,14 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     host.persistCodeRuntime?.(
       pageId,
       runtime.ok
-        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs)
+        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
         : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
     );
     return {
       ok: true,
       createdComponents: parsed.extractedComponents.map((c) => c.name),
       ...(runtime.ok ? {} : { runtimeError: runtime.error }),
+      ...(await fieldWarningsFor(finalElements)),
     };
   }
 
@@ -702,6 +722,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           updated: true,
           ...(applied.createdComponents.length > 0 ? { createdComponents: applied.createdComponents } : {}),
           ...runtimeWarning(applied.runtimeError),
+          ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
         },
       };
     }
@@ -970,6 +991,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
               ? { createdComponents: applied.createdComponents }
               : {}),
             ...runtimeWarning(applied.runtimeError),
+            ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
           },
         };
       }

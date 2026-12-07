@@ -1,4 +1,5 @@
 import type { PersistedCodePreamble } from "../types/site";
+import { readPageProgram } from "../program/types";
 
 /** Modules user code may import at runtime. The editor compiler and the runtime require both enforce it. */
 export const RUNTIME_ALLOWED_MODULES = [
@@ -41,6 +42,7 @@ function isPart(value: unknown): value is string {
 export function readPersistedCodePreamble(value: unknown): PersistedCodePreamble | null {
   if (!isRecord(value)) return null;
   const { version, imports, top, body, compiledJs } = value;
+  const program = readPageProgram(value.program);
   if (!isPart(imports) || !isPart(top) || !isPart(body)) return null;
   if (version !== undefined && typeof version !== "number") return null;
   if (compiledJs !== undefined && (typeof compiledJs !== "string" || compiledJs.length > MAX_COMPILED_JS_LENGTH)) {
@@ -52,5 +54,6 @@ export function readPersistedCodePreamble(value: unknown): PersistedCodePreamble
     top,
     body,
     ...(compiledJs !== undefined ? { compiledJs } : {}),
+    ...(program ? { program } : {}),
   };
 }

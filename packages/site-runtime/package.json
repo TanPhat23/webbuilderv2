@@ -35,7 +35,9 @@
     "./preview/PreviewCMSContent": "./src/preview/PreviewCMSContent.tsx",
     "./preview/PreviewCMSFeedback": "./src/preview/PreviewCMSFeedback.tsx",
     "./preview/CodeBindingsContext": "./src/preview/CodeBindingsContext.tsx",
-    "./preview/*": "./src/preview/*.ts"
+    "./preview/collectionCache": "./src/preview/collectionCache.tsx",
+    "./preview/*": "./src/preview/*.ts",
+    "./program/*": "./src/program/*.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",

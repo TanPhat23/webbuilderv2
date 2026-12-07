@@ -7,17 +7,9 @@ import { useSiteNavigationOptional } from "../elements/context/SiteNavigationCon
 import { usePublicCMSQuery } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
 import { useCollectionQuery } from "./collectionCache";
-import { normalizeCollectionQuery } from "./collectionQuery";
+import { listElementQuery } from "./collectionQuery";
 import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "./cmsItemScope";
 import { readRepeat } from "../elements/lib/repeat";
-
-function readWhere(...sources: unknown[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const source of sources) {
-    if (source !== null && typeof source === "object" && !Array.isArray(source)) Object.assign(out, source);
-  }
-  return out;
-}
 
 const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -47,19 +39,8 @@ export function PreviewCMSCollection({
 }): React.JSX.Element | null {
   const scope = useCmsItemScope();
   const repeat = readRepeat(element.settings);
-  const settings: Record<string, unknown> = { ...(element.settings ?? {}) };
-  const {
-    contentTypeId,
-    limit = element.type === "CMSContentGrid" ? 6 : 10,
-    sortBy = "createdAt",
-    sortOrder = "desc",
-  } = element.settings ?? {};
-  const where = readWhere(settings.filterBy, settings.where, boundWhere);
-  const searchValue = typeof boundSearch === "string" ? boundSearch : settings.search;
   // A .map() list renders the array its code computes and reads nothing itself.
-  const query = repeat
-    ? null
-    : normalizeCollectionQuery(contentTypeId, { where, search: searchValue, sortBy, sortOrder, limit }, Number(limit) || 10);
+  const query = listElementQuery(element, boundWhere, boundSearch);
   const { data: fetched, loading, error } = useCollectionQuery(query);
 
   const renderItem = (item: unknown, index: number): React.ReactNode => {

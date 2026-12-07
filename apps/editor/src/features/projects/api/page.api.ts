@@ -21,6 +21,7 @@ import {
   projectService,
   mapApiPageToPage,
 } from "@/features/projects/services/project.service";
+import { readPageProgram, type PageProgram } from "@webbuilder/site-runtime/program/types";
 
 export const createPage = createServerFn({ method: "POST" })
   .validator((data: CreatePageInput) => CreatePageSchema.parse(data))
@@ -59,6 +60,7 @@ const updatePageSchema = z.object({
       top: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
       body: z.string().max(MAX_CODE_PREAMBLE_PART_LENGTH),
       compiledJs: z.string().max(MAX_COMPILED_JS_LENGTH).optional(),
+      program: z.custom<PageProgram>((value) => readPageProgram(value) !== undefined).optional(),
     })
     .refine((value) => codePreambleByteLength(value) <= MAX_CODE_PREAMBLE_BYTES, {
       message: `codePreamble must be ${MAX_CODE_PREAMBLE_BYTES} bytes or fewer`,
