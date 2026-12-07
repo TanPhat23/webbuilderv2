@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
   PopoverAlign,
@@ -114,6 +114,25 @@ export default function PopoverView({
     };
   }, [isOpen, targetDoc, anchorId, side, align]);
 
+  const anchored = anchorPos !== null;
+
+  // An anchored popover is non-modal: its backdrop lets clicks through, so
+  // dismiss on a click that lands outside both the panel and the anchor.
+  // Bubble phase, so a trigger's own toggle handler has already run.
+  useEffect(() => {
+    if (mode !== "preview" || !isOpen || !anchored || !closeOnOutsideClick) return;
+    if (!targetDoc || !anchorId) return;
+    const onClick = (event: MouseEvent): void => {
+      const target = event.target as Node | null;
+      const el = target?.nodeType === 1 ? (target as Element) : target?.parentElement;
+      if (el?.closest(`[data-overlay-panel="${element.id}"]`)) return;
+      if (el?.closest(`[data-element-id="${anchorId}"]`)) return;
+      handleClose();
+    };
+    targetDoc.addEventListener("click", onClick);
+    return () => targetDoc.removeEventListener("click", onClick);
+  }, [mode, isOpen, anchored, closeOnOutsideClick, targetDoc, anchorId, element.id, handleClose]);
+
   if (!isOpen) {
     return null;
   }
@@ -129,6 +148,7 @@ export default function PopoverView({
         top: anchorPos.top,
         left: anchorPos.left,
         zIndex: 50,
+        pointerEvents: "auto",
         transform:
           (side === "bottom" || side === "top") && align === "center"
             ? "translateX(-50%)"
@@ -152,6 +172,7 @@ export default function PopoverView({
               inset: 0,
               zIndex: 9999,
               backgroundColor: "transparent",
+              pointerEvents: "none",
             }
           : {
               position: "fixed",
@@ -165,7 +186,7 @@ export default function PopoverView({
             }
       }
       onClick={
-        mode === "edit" || closeOnOutsideClick
+        !anchored && (mode === "edit" || closeOnOutsideClick)
           ? (event) => {
               if (event.target === event.currentTarget) {
                 handleClose();
@@ -176,6 +197,7 @@ export default function PopoverView({
     >
       <div
         {...(domProps as React.HTMLAttributes<HTMLDivElement>)}
+        data-overlay-panel={element.id}
         role="dialog"
         aria-label={element.settings?.title ?? element.name ?? "Popover"}
         className={panelClassName}
