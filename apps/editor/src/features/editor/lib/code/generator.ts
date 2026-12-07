@@ -9,6 +9,7 @@ import {
   toCode,
   type CodegenInput,
 } from "@/features/interactions/codegen/interactions";
+import { printJsxAttributesVerbatim } from "./astLiterals";
 import { EMPTY_COMPONENT_CATALOG, synthesizeComponentProps, type ComponentCatalog, type OverrideField } from "./catalog";
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
 import {
@@ -44,24 +45,6 @@ export interface GenerateToJsxOptions {
     readonly isComponentPage?: boolean;
     readonly componentName?: string;
   };
-}
-
-/**
- * JSX attribute strings have no escapes: the generator's \u1EA1 or \" would be
- * read back literally, so each round trip through the code would corrupt the
- * value. Print each one as written, or as an expression when it holds a quote
- * or backslash.
- */
-function printJsxAttributesVerbatim(node: t.Node): void {
-  t.traverseFast(node, (child) => {
-    if (!t.isJSXAttribute(child) || !t.isStringLiteral(child.value)) return;
-    const value = child.value.value;
-    if (/["\\]/.test(value)) {
-      child.value = t.jsxExpressionContainer(t.stringLiteral(value));
-    } else {
-      child.value.extra = { raw: `"${value}"`, rawValue: value };
-    }
-  });
 }
 
 /** Formats generated source; if Prettier cannot parse it, the raw source is still usable. */

@@ -1,4 +1,3 @@
-import { generate } from "@babel/generator";
 import * as t from "@babel/types";
 import { isEqual } from "lodash-es";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
@@ -14,6 +13,7 @@ import {
   attributeValue,
   CodeError,
   isTag,
+  printJsxAttribute,
   splitChildren,
   type SplitChildrenOptions,
   stringAttribute,
@@ -466,7 +466,7 @@ function collectCodeProps(
         continue;
       }
     }
-    props.push(generate(attr).code);
+    props.push(printJsxAttribute(attr));
   }
   return props;
 }

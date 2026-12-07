@@ -28,6 +28,21 @@ function values(elements: EditorElement[]) {
   return { placeholder: placeholder(first!), alt: image!.content, quoted: placeholder(last!) };
 }
 
+test('a code-only attribute holding a quote or backslash keeps its value and stays valid code', async () => {
+  const code = `export default function Page() {
+  return (
+    <div>
+      <p title={'say "hi"'} data-path={'a\\\\b'}>x</p>
+    </div>
+  );
+}`;
+  let state = await roundTrip(code, []);
+  for (let i = 0; i < 2; i++) state = await roundTrip(state.code, state.elements);
+  const p = (state.elements[0] as { elements: EditorElement[] }).elements[0]!;
+  assert.deepEqual((p.settings as { codeProps?: string[] }).codeProps, [`title={"say \\"hi\\""}`, `data-path={"a\\\\b"}`]);
+  assert.match(state.code, /title=\{['"]say \\?"hi\\?"['"]\}/);
+});
+
 test('non-ASCII attribute text survives repeated code round trips', async () => {
   let state = await roundTrip(source, []);
   assert.match(state.code, /placeholder="Bạn muốn mua gì hôm nay\?"/);

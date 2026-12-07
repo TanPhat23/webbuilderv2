@@ -1,4 +1,3 @@
-import { generate } from "@babel/generator";
 import * as t from "@babel/types";
 import { isEqual } from "lodash-es";
 import {
@@ -13,6 +12,7 @@ import {
   attributeValue,
   CodeError,
   isTag,
+  printJsxAttribute,
   stringAttributeValue,
   unparen,
 } from "../astLiterals";
@@ -552,20 +552,20 @@ export function parseComponentInstance(
 
   for (const attr of node.openingElement.attributes) {
     if (t.isJSXSpreadAttribute(attr)) {
-      codeProps.push(generate(attr).code);
+      codeProps.push(printJsxAttribute(attr));
       continue;
     }
     const name = attributeName(attr);
     if (name === "data-element-id" || name === "key") continue;
     if (name === "className") {
-      if (dynamicClassName) codeProps.push(generate(attr).code);
+      if (dynamicClassName) codeProps.push(printJsxAttribute(attr));
       continue;
     }
     if (Object.hasOwn(catalogEntry.props, name)) {
       const binding = catalogEntry.props[name];
       if (!binding) continue;
       if (isDynamicExprAttr(attr, consts)) {
-        codeProps.push(generate(attr).code);
+        codeProps.push(printJsxAttribute(attr));
         continue;
       }
       const val = attributeValue(attr, consts);
@@ -578,10 +578,10 @@ export function parseComponentInstance(
         }
         continue;
       }
-      codeProps.push(generate(attr).code);
+      codeProps.push(printJsxAttribute(attr));
       continue;
     }
-    codeProps.push(generate(attr).code);
+    codeProps.push(printJsxAttribute(attr));
   }
 
   const hasOverrides = Object.keys(overrides).length > 0;
