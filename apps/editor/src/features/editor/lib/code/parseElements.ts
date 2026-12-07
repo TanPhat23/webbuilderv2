@@ -356,6 +356,46 @@ function resolveElementType(
   return type;
 }
 
+function staticStringValue(node: t.Node | null | undefined): string | undefined {
+  if (!node) return undefined;
+  if (t.isStringLiteral(node)) return node.value;
+  if (t.isTemplateLiteral(node) && node.expressions.length === 0) {
+    return node.quasis.map((q) => q.value.cooked ?? q.value.raw).join("");
+  }
+  return undefined;
+}
+
+/**
+ * Extracts a safe static fallback class string for the visual editor canvas
+ * when `className` is a dynamic expression (e.g. a `useState` ternary).
+ * Keeps common layout/shape classes visible on canvas while Preview's
+ * `CodeBindingsProvider` applies the live branch via `runtimeCn`.
+ */
+function extractStaticFallbackClasses(attr: t.JSXAttribute | undefined): string | undefined {
+  if (!attr?.value || !t.isJSXExpressionContainer(attr.value)) return undefined;
+  const expr = attr.value.expression;
+  if (t.isConditionalExpression(expr)) {
+    const left = staticStringValue(expr.consequent)?.trim();
+    const right = staticStringValue(expr.alternate)?.trim();
+    if (left && (!right || right === "hidden")) return left;
+    if (right && (!left || left === "hidden")) return right;
+    if (left && right) {
+      const rightSet = new Set(splitClasses(right));
+      const shared = splitClasses(left).filter((cls) => rightSet.has(cls));
+      return shared.length > 0 ? shared.join(" ") : right;
+    }
+    return left ?? right;
+  }
+  if (t.isTemplateLiteral(expr)) {
+    const tokens: string[] = [];
+    for (const q of expr.quasis) {
+      tokens.push(...splitClasses(q.value.cooked ?? q.value.raw));
+    }
+    return tokens.length > 0 ? tokens.join(" ") : undefined;
+  }
+  return undefined;
+}
+
 function ownClasses(
   written: readonly string[],
   existing: EditorElement | undefined,
@@ -1123,11 +1163,17 @@ export function convertElement(
   }
 
   const id = existing ? existing.id : newEntityId();
-  const dynamicClassName = isDynamicBoundAttr(attrs.get("className"), consts);
+  const classNameAttr = attrs.get("className");
+  const dynamicClassName = isDynamicBoundAttr(classNameAttr, consts);
   const written = dynamicClassName
     ? []
     : splitClasses(stringAttributeValue(attrs, "className", true, consts) ?? "");
-  const tailwindStyles = dynamicClassName ? existing?.tailwindStyles : ownClasses(written, existing);
+  const dynamicFallback = dynamicClassName
+    ? extractStaticFallbackClasses(classNameAttr)
+    : undefined;
+  const tailwindStyles = dynamicClassName
+    ? (existing?.tailwindStyles || dynamicFallback)
+    : ownClasses(written, existing);
   const hasTailwindKey = tailwindStyles !== undefined || Boolean(existing);
 
   let content = existing?.content ?? "";

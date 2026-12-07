@@ -56,7 +56,7 @@ export const SITE_IFRAME_SRCDOC = [
   '<meta charset="utf-8" />',
   '<meta name="viewport" content="width=device-width, initial-scale=1" />',
   "<style>html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}",
-  "#wb-site-root{min-height:100vh;width:100%;margin:0;padding:0}</style>",
+  "#wb-site-root{min-height:100vh;width:100%;margin:0;padding:0;background-color:var(--background,#ffffff);color:var(--foreground,#0f172a);font-family:var(--font-sans,inherit);letter-spacing:var(--tracking-normal,normal)}</style>",
   `<style id="${TAILWIND_STYLE_ID}"></style>`,
   `<style id="${ELEMENT_STYLES_STYLE_ID}"></style>`,
   `<style id="${THEME_STYLE_ID}"></style>`,

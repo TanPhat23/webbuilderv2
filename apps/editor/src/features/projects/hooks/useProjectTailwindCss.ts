@@ -11,10 +11,15 @@ let builder: Promise<TailwindBuilder> | null = null;
 function getBuilder(): Promise<TailwindBuilder> {
   builder ??= Promise.all([
     import("tailwindcss/theme.css?raw"),
+    import("tailwindcss/preflight.css?raw"),
     import("tailwindcss/utilities.css?raw"),
   ])
-    .then(([theme, utilities]) =>
-      createTailwindBuilder({ theme: theme.default, utilities: utilities.default }),
+    .then(([theme, preflight, utilities]) =>
+      createTailwindBuilder({
+        theme: theme.default,
+        preflight: preflight.default,
+        utilities: utilities.default,
+      }),
     )
     .catch((err) => {
       builder = null; // allow a retry on the next change

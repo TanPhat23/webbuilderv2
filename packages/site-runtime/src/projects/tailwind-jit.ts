@@ -15,18 +15,23 @@ export interface TailwindSources {
   theme: string;
   /** Contents of `tailwindcss/utilities.css`. */
   utilities: string;
+  /** Optional contents of `tailwindcss/preflight.css` for isolated iframes. */
+  preflight?: string;
 }
 
 /** The minimal shape of an editor element this module reads. */
 export interface ClassNode {
   tailwindStyles?: string;
+  settings?: { codeProps?: unknown } | null;
   elements?: unknown;
   children?: unknown;
 }
 
-const ENTRY = `
+function buildEntry(hasPreflight: boolean): string {
+  return `
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+${hasPreflight ? '@import "tailwindcss/preflight.css" layer(base);' : ""}
 @import "tailwindcss/utilities.css" layer(utilities);
 @custom-variant dark (&:is(.dark *));
 @theme inline {
@@ -53,17 +58,32 @@ const ENTRY = `
   --font-mono: var(--font-mono);
 }
 `;
+}
+
+const STRING_LITERAL_RE = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
 
 /** Every distinct class used by the element tree, sorted. */
 export function collectClasses(elements: unknown): string[] {
   const found = new Set<string>();
-  const walk = (list: unknown) => {
+  const addTokens = (raw: string): void => {
+    for (const cls of raw.split(/\s+/)) {
+      if (cls) found.add(cls);
+    }
+  };
+  const walk = (list: unknown): void => {
     if (!Array.isArray(list)) return;
     for (const node of list as ClassNode[]) {
       if (!node || typeof node !== "object") continue;
       if (typeof node.tailwindStyles === "string") {
-        for (const cls of node.tailwindStyles.split(/\s+/)) {
-          if (cls) found.add(cls);
+        addTokens(node.tailwindStyles);
+      }
+      const codeProps = node.settings?.codeProps;
+      if (Array.isArray(codeProps)) {
+        for (const prop of codeProps) {
+          if (typeof prop !== "string" || !prop.startsWith("className=")) continue;
+          for (const match of prop.matchAll(STRING_LITERAL_RE)) {
+            if (match[2]) addTokens(match[2]);
+          }
         }
       }
       walk(node.elements ?? node.children);
@@ -76,17 +96,20 @@ export function collectClasses(elements: unknown): string[] {
 export type TailwindBuilder = (classes: readonly string[]) => string;
 
 /**
- * Compile once, then build for any class list. The result contains only the
- * theme variables and utilities those classes need (no preflight: the app
- * already ships its own).
+ * Compile once, then build for any class list. Includes preflight when
+ * `sources.preflight` is provided (e.g. for isolated editor iframes).
  */
 export async function createTailwindBuilder(
   sources: TailwindSources,
 ): Promise<TailwindBuilder> {
-  const compiler = await compile(ENTRY, {
+  const hasPreflight = typeof sources.preflight === "string" && sources.preflight.length > 0;
+  const compiler = await compile(buildEntry(hasPreflight), {
     loadStylesheet: async (id, base) => {
       if (id === "tailwindcss/theme.css") return { path: id, base, content: sources.theme };
       if (id === "tailwindcss/utilities.css") return { path: id, base, content: sources.utilities };
+      if (id === "tailwindcss/preflight.css" && hasPreflight) {
+        return { path: id, base, content: sources.preflight! };
+      }
       throw new Error(`Unsupported stylesheet import: ${id}`);
     },
   });
