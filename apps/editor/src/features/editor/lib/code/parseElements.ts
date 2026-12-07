@@ -411,12 +411,26 @@ function ownClasses(
   return own.join(" ");
 }
 
+/** Overlays read settings.title as their accessible name, so title stays a setting on them. */
+const TITLE_SETTING_TYPES: ReadonlySet<string> = new Set(["Dialog", "Drawer", "Popover"]);
+
+/**
+ * Plain HTML attributes no view reads from settings. They stay code props on every
+ * element type, so the runtime puts them on the DOM node instead of dropping them.
+ */
+function isPassthroughAttribute(name: string, type: ElementType | undefined): boolean {
+  if (name === "data-element-id") return false;
+  if (name.startsWith("aria-") || name.startsWith("data-") || name === "role") return true;
+  return name === "title" && !(type !== undefined && TITLE_SETTING_TYPES.has(type));
+}
+
 function settingsFromAttributes(
   attrs: ReadonlyMap<string, t.JSXAttribute>,
   existing: EditorElement | undefined,
   modeled: ReadonlySet<string>,
   renameMap?: Readonly<Record<string, string>>,
   staticConsts?: ReadonlyMap<string, StaticValue>,
+  type?: ElementType,
 ): LooseRecord | null {
   const before = isPlainRecord(existing?.settings) ? existing.settings : null;
   const next: LooseRecord = {};
@@ -428,7 +442,8 @@ function settingsFromAttributes(
       name === "className" ||
       name === "data-element-id" ||
       HIDDEN_SETTINGS_SET.has(name) ||
-      modeled.has(name)
+      modeled.has(name) ||
+      isPassthroughAttribute(name, type)
     ) {
       continue;
     }
@@ -462,7 +477,7 @@ function collectCodeProps(
         if (v.ok) continue;
       } else if (modeled.has(name)) {
         if (v.ok) continue;
-      } else if (SETTINGS_ATTRIBUTE_TYPES.has(type) && v.ok) {
+      } else if (SETTINGS_ATTRIBUTE_TYPES.has(type) && v.ok && !isPassthroughAttribute(name, type)) {
         continue;
       }
     }
@@ -560,10 +575,10 @@ function resolveSettings(
     : null;
 
   if (type === "Heading") {
-    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts) ?? {};
+    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts, type) ?? {};
     settings = mergeStabilizedSettings({ ...base, level: headingLevelFromTag(tag) }, existing);
   } else if (type === "Code") {
-    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts) ?? {};
+    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts, type) ?? {};
     const next: LooseRecord = { ...base };
     const lang =
       stringAttributeValue(attrs, "data-language", false, staticConsts) ??
@@ -576,12 +591,12 @@ function resolveSettings(
     }
     settings = mergeStabilizedSettings(next, existing);
   } else if (type === "Icon") {
-    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts) ?? {};
+    const base = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts, type) ?? {};
     const iconName =
       lucideIconName ?? stringAttributeValue(attrs, "iconName", false, staticConsts) ?? "star";
     settings = mergeStabilizedSettings({ ...base, iconName }, existing);
   } else if (SETTINGS_ATTRIBUTE_TYPES.has(type) && type !== "Table") {
-    settings = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts);
+    settings = settingsFromAttributes(attrs, existing, modeled, renameMap, staticConsts, type);
   } else if (tag === "ol" || tag === "ul") {
     if (tag === "ol" && !settings?.ordered) settings = { ...settings, ordered: true };
     else if (tag === "ul" && settings?.ordered) settings = { ...settings, ordered: false };

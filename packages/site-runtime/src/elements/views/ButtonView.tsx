@@ -25,7 +25,8 @@ export default function ButtonView({ element, rootProps, children, data, labelPr
       ? undefined
       : previewLinkProps(element, mode === "preview" ? siteNav : null, data);
   const resolvedText = resolveContent(element, data, false);
-  const label = resolvedText || (children == null ? "Button" : "");
+  // The placeholder keeps an empty button visible and selectable in the editor; the live site shows nothing.
+  const label = resolvedText || (children == null && mode !== "preview" ? "Button" : "");
   const html = { __html: sanitizeTextContent(label) };
 
   if (link) {
