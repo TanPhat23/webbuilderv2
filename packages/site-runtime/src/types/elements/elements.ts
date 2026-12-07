@@ -409,6 +409,19 @@ export interface CarouselElement extends Element<"Carousel", CarouselSettings> {
   elements: EditorElement[];
 }
 
+export interface DialogSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  closeOnOverlayClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+  description?: string;
+}
+
+export interface DialogElement extends Element<"Dialog", DialogSettings> {
+  elements: EditorElement[];
+}
+
 export type EditorElement = ElementTypeMap[ElementType];
 
 export type ElementTypeMap = {
@@ -442,6 +455,7 @@ export type ElementTypeMap = {
   Footer: FooterElement;
   Article: ArticleElement;
   Aside: AsideElement;
+  Dialog: DialogElement;
   CMSContentList: CMSContentListElement;
   CMSContentItem: CMSContentItemElement;
   CMSContentGrid: CMSContentGridElement;

@@ -26,7 +26,7 @@ const FIELD = new Set(["Input", "Textarea", "Select", "Checkbox", "Radio"]);
 const RULE = new Set(["Separator", "Progress"]);
 const CONTAINER = new Set([
   "Frame", "Form", "List", "Section", "CMSContentList", "CMSContentItem", "CMSContentGrid",
-  "Table", "Nav", "Header", "Footer", "Article", "Aside",
+  "Table", "Nav", "Header", "Footer", "Article", "Aside", "Dialog",
 ]);
 
 function tailwindTokens(tw?: string): string[] {

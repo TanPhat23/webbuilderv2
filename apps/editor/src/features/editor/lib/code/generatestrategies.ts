@@ -79,6 +79,8 @@ function invokeCodec(element: EditorElement, ctx: GenerateNodeContext): t.JSXEle
       return ELEMENT_CODECS.Article.generate(element, ctx);
     case "Aside":
       return ELEMENT_CODECS.Aside.generate(element, ctx);
+    case "Dialog":
+      return ELEMENT_CODECS.Dialog.generate(element, ctx);
     case "CMSContentList":
       return ELEMENT_CODECS.CMSContentList.generate(element, ctx);
     case "CMSContentItem":

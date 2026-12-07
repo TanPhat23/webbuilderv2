@@ -44,6 +44,17 @@ export const footerCodec: ElementCodec<"Footer"> = semanticContainerCodec("Foote
 export const articleCodec: ElementCodec<"Article"> = semanticContainerCodec("Article", "article");
 export const asideCodec: ElementCodec<"Aside"> = semanticContainerCodec("Aside", "aside");
 
+export const dialogCodec: ElementCodec<"Dialog"> = {
+  type: "Dialog",
+  generate(element, ctx) {
+    const attrs = [
+      classNameAttr(element),
+      ...settingsToAttributes(element.settings),
+    ];
+    return jsxEl("Dialog", attrs, buildContainerChildren(element, ctx));
+  },
+};
+
 export const cmsContentListCodec: ElementCodec<"CMSContentList"> =
   cmsContainerCodec("CMSContentList");
 export const cmsContentGridCodec: ElementCodec<"CMSContentGrid"> =
@@ -86,6 +97,7 @@ export type LayoutCodecElementType = Extract<
   | "Footer"
   | "Article"
   | "Aside"
+  | "Dialog"
   | "CMSContentList"
   | "CMSContentGrid"
   | "CMSContentItem"

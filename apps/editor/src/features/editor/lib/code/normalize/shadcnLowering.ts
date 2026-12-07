@@ -203,6 +203,41 @@ const SHADCN_SPECS: Readonly<Record<string, ShadcnTagSpec>> = {
     baseClasses: "text-muted-foreground mt-4 text-sm",
     consumedProps: EMPTY_PROPS,
   },
+  DialogContent: {
+    htmlTag: "div",
+    baseClasses: "flex flex-col gap-4",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogHeader: {
+    htmlTag: "div",
+    baseClasses: "flex flex-col gap-2 text-center sm:text-left",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogTitle: {
+    htmlTag: "h2",
+    baseClasses: "text-lg leading-none font-semibold",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogDescription: {
+    htmlTag: "p",
+    baseClasses: "text-muted-foreground text-sm",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogFooter: {
+    htmlTag: "div",
+    baseClasses: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogTrigger: {
+    htmlTag: "button",
+    baseClasses: "inline-flex items-center justify-center",
+    consumedProps: EMPTY_PROPS,
+  },
+  DialogClose: {
+    htmlTag: "button",
+    baseClasses: "inline-flex items-center justify-center",
+    consumedProps: EMPTY_PROPS,
+  },
 };
 
 export const SHADCN_UI_TAG_NAMES: ReadonlySet<string> = new Set(Object.keys(SHADCN_SPECS));

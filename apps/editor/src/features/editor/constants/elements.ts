@@ -47,6 +47,7 @@ const ELEMENT_METADATA: Record<ElementType, { icon: IconName; label: string }> =
   Footer: { icon: "PanelBottom", label: "Footer" },
   Article: { icon: "FileText", label: "Article" },
   Aside: { icon: "PanelRight", label: "Aside" },
+  Dialog: { icon: "Frame", label: "Dialog" },
   Carousel: { icon: "SlidersHorizontal", label: "Carousel" },
   List: { icon: "List", label: "List" },
   CMSContentList: { icon: "ListTree", label: "CMS List" },

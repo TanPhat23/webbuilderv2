@@ -732,6 +732,20 @@ export class AsideElementCreateStrategy implements ElementCreateStrategy {
   }
 }
 
+export class DialogElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        defaultOpen: false,
+        closeOnOverlayClick: true,
+        closeOnEscape: true,
+      },
+      tailwindStyles:
+        "bg-card text-card-foreground rounded-xl border border-border shadow-xl w-full max-w-lg p-6",
+    });
+  }
+}
+
 
 export class CarouselElementCreateStrategy implements ElementCreateStrategy {
   buildElement(state: BuilderState): CarouselElement {

@@ -8,6 +8,7 @@ import type {
   CheckboxSettings,
   CMSContentSettings,
   CodeSettings,
+  DialogSettings,
   ElementEvents,
   FormSettings,
   HeadingSettings,
@@ -252,6 +253,13 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
         ...common,
         type: "Carousel",
         settings: wrapSettings<CarouselSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Dialog":
+      return {
+        ...common,
+        type: "Dialog",
+        settings: wrapSettings<DialogSettings>({}, f.settings),
         elements: children,
       };
   }

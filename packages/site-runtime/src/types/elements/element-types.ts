@@ -15,6 +15,7 @@ export const CONTAINER_ELEMENT_TYPES = [
   "Footer",
   "Article",
   "Aside",
+  "Dialog",
 ] as const;
 
 export const EDITABLE_ELEMENT_TYPES = [

@@ -22,6 +22,7 @@ export const ELEMENT_CATEGORIES = [
       "Header",
       "Footer",
       "Nav",
+      "Dialog",
     ],
   },
   {
