@@ -403,7 +403,8 @@ export interface CarouselSettings extends EmblaOptionsType {
   autoplaySpeed?: number;
   slidesToShow?: number;
   slidesToScroll?: number;
-  breakpoints?: Record<string, Partial<EmblaOptionsType>>;
+  /** Keyed by a media query such as "(max-width: 768px)", or a bare min-width such as "640". */
+  breakpoints?: Record<string, Partial<EmblaOptionsType> & { slidesToShow?: number }>;
 }
 
 export interface CarouselElement extends Element<"Carousel", CarouselSettings> {
