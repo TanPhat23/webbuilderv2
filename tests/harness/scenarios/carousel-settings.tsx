@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import CarouselView from '@webbuilder/site-runtime/elements/views/CarouselView';
 import type { CarouselElement } from '@webbuilder/site-runtime/types/elements';
 import { seedEditor } from '../seed';
@@ -17,6 +18,35 @@ function Slides() {
   ));
 }
 
+/** A gallery whose slide follows page state, with thumbnails that set it, as page code would bind index/onIndexChange. */
+function ControlledGallery() {
+  const [index, setIndex] = useState(0);
+  return (
+    <div data-testid="gallery">
+      <CarouselView
+        element={carousel('controlled', { loop: false, withNavigation: true })}
+        rootProps={{ id: 'controlled', 'data-element-id': 'controlled', index, onIndexChange: setIndex }}
+        mode="preview"
+      >
+        {Slides()}
+      </CarouselView>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        {COLORS.map((color, i) => (
+          <button
+            key={color}
+            type="button"
+            data-thumb={i}
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+            style={{ width: 40, height: 28, background: color, outline: index === i ? '2px solid #d70018' : 'none' }}
+          />
+        ))}
+      </div>
+      <output data-testid="gallery-index">{index}</output>
+    </div>
+  );
+}
+
 /** The live-site Carousel view: three per view (one below 600px) with a fast autoplay, and a plain one beside it. */
 function CarouselSettingsStage() {
   return (
@@ -34,6 +64,7 @@ function CarouselSettingsStage() {
       >
         {Slides()}
       </CarouselView>
+      <ControlledGallery />
       <CarouselView
         element={carousel('plain', {})}
         rootProps={{ id: 'plain', 'data-element-id': 'plain' }}

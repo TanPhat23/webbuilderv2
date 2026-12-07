@@ -19,12 +19,22 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
+/** A slide index from code, or undefined when the carousel is not controlled. */
+function readIndex(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
 export default function CarouselView({
   element,
-  rootProps,
+  rootProps: allRootProps,
   children,
   mode,
 }: ViewProps<CarouselElement>): React.JSX.Element {
+  // index and onIndexChange come from page code (index={i} onIndexChange={setI}); they are not DOM attributes.
+  const { index: rawIndex, onIndexChange: rawOnIndexChange, ...rootProps } = allRootProps;
+  const controlledIndex = readIndex(rawIndex);
+  const onIndexChange = useRef<((index: number) => void) | undefined>(undefined);
+  onIndexChange.current = typeof rawOnIndexChange === "function" ? (rawOnIndexChange as (index: number) => void) : undefined;
   const settings = element.settings ?? {};
   const options = useMemo(() => emblaOptions(element.settings), [element.settings]);
   const [carouselRef, api] = useEmblaCarousel(options);
@@ -55,6 +65,23 @@ export default function CarouselView({
       api.off("select", onSelect);
     };
   }, [api, onSelect]);
+
+  // Follow the code's index, and tell the code when the visitor moves the carousel.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!api || controlledIndex === undefined) return;
+    const jump = !synced.current;
+    synced.current = true;
+    if (api.selectedScrollSnap() !== controlledIndex) api.scrollTo(controlledIndex, jump);
+  }, [api, controlledIndex]);
+  useEffect(() => {
+    if (!api) return;
+    const report = (): void => onIndexChange.current?.(api.selectedScrollSnap());
+    api.on("select", report);
+    return () => {
+      api.off("select", report);
+    };
+  }, [api]);
 
   // Autoplay runs on the live site only, waits while the visitor hovers or focuses it, and respects reduced motion.
   const autoplay = mode === "preview" && settings.autoplay === true;

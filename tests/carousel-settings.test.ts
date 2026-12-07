@@ -13,6 +13,7 @@ import {
 } from '../packages/site-runtime/src/elements/views/carouselSettings';
 import CarouselView from '../packages/site-runtime/src/elements/views/CarouselView';
 import type { CarouselElement } from '../packages/site-runtime/src/types/elements';
+import { mergeRuntimeElementProps } from '../packages/site-runtime/src/preview/runtimeElementProps';
 
 test('slide counts are whole numbers from 1 to 12', () => {
   assert.equal(slideCount(3), 3);
@@ -110,6 +111,22 @@ test('the server markup sizes slides by slidesToShow and scopes breakpoint rules
   assert.match(html, /^<div id="car-1" class="px-12" style="color:red" data-wb-carousel="car-1">/);
   assert.match(html, /<style>@media \(max-width: 768px\)\{\[data-wb-carousel="car-1"\]\{--wb-carousel-slides:1\}\}<\/style>/);
   assert.equal(html.match(/style="flex:0 0 calc\(100% \/ var\(--wb-carousel-slides, 3\)\)"/g)?.length, 2);
+});
+
+test('page code can control the slide: index and onIndexChange reach the view, not the DOM', async () => {
+  const onIndexChange = () => {};
+  const merged = mergeRuntimeElementProps({ id: 'car-1' }, { index: 2, onIndexChange });
+  assert.equal(merged.index, 2);
+  assert.equal(merged.onIndexChange, onIndexChange);
+  const view = createElement(CarouselView, {
+    element: carousel({}),
+    rootProps: merged,
+    mode: 'preview',
+    children: [createElement('span', { key: 'a' }, 'A')],
+  });
+  const { prelude } = await prerenderToNodeStream(view);
+  for await (const chunk of prelude) void chunk;
+  assert.doesNotMatch(renderToStaticMarkup(view), /\bindex=|onindexchange/i);
 });
 
 test('a carousel without slidesToShow shows one slide and no style tag', async () => {
