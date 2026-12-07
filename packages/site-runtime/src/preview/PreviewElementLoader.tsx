@@ -14,6 +14,7 @@ import { PreviewCMSCollection, PreviewCMSItem } from "./PreviewCMSContent";
 import { CodeBindingsProvider, useElementCodeBindings } from "./CodeBindingsContext";
 import { useComponentRuntimes, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
+import { resolveElementBindings } from "./codeRuntime";
 import { useInteractionVariables } from "../interactions/components/InteractionHost";
 import { resolveElementConditions } from "../interactions/conditions";
 import { runtimeCn } from "./runtimeCn";
@@ -35,7 +36,7 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
 }) {
   const showMissing = useContext(MissingComponentContext);
   const siteNav = useSiteNavigationOptional();
-  const binding = useElementCodeBindings(sourceElement.id);
+  const binding = resolveElementBindings(useElementCodeBindings(sourceElement.id), data);
   const vars = useInteractionVariables();
   const condResult = vars
     ? resolveElementConditions(sourceElement, (name) => vars.get(name))
@@ -82,7 +83,15 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
   ) => <PreviewElementLoader elements={nestedElements} data={nestedData} />;
 
   if (element.type === "CMSContentList" || element.type === "CMSContentGrid") {
-    return <PreviewCMSCollection {...props} element={element} renderElements={renderElements} />;
+    return (
+      <PreviewCMSCollection
+        {...props}
+        element={element}
+        renderElements={renderElements}
+        where={binding?.props?.where}
+        search={binding?.props?.search}
+      />
+    );
   }
   if (element.type === "CMSContentItem") {
     return <PreviewCMSItem {...props} element={element} renderElements={renderElements} />;

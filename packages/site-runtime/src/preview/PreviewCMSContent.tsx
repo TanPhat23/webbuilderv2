@@ -6,6 +6,18 @@ import type { ViewProps } from "../elements/view-props";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
 import { usePublicCMSQuery, useCMSItemList } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
+import { filterCmsItems, hasCmsFilter } from "./cmsFilter";
+
+/** The most items the CMS API returns at once; a filtering list fetches this many and filters them. */
+const MAX_FETCH = 100;
+
+function readWhere(...sources: unknown[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const source of sources) {
+    if (source !== null && typeof source === "object" && !Array.isArray(source)) Object.assign(out, source);
+  }
+  return out;
+}
 
 const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -21,24 +33,38 @@ export function PreviewCMSCollection({
   element,
   rootProps,
   renderElements,
+  where: boundWhere,
+  search: boundSearch,
 }: ViewProps<CMSContentGridElement | CMSContentListElement> & {
   renderElements: RenderElements;
+  /** Field values the items must match, from page code (where={{ brand }}). */
+  where?: unknown;
+  /** Text the items must contain, from page code (search={query}). */
+  search?: unknown;
 }): React.JSX.Element | null {
   const siteNav = useSiteNavigationOptional();
+  const settings: Record<string, unknown> = { ...(element.settings ?? {}) };
   const {
     contentTypeId,
     limit = element.type === "CMSContentGrid" ? 6 : 10,
     sortBy = "createdAt",
     sortOrder = "desc",
   } = element.settings ?? {};
+  const where = readWhere(settings.filterBy, settings.where, boundWhere);
+  const searchValue = typeof boundSearch === "string" ? boundSearch : settings.search;
+  const search = typeof searchValue === "string" ? searchValue : undefined;
+  const filtering = hasCmsFilter(where, search);
   const projectId = siteNav?.projectId;
-  const { data: items, loading, error } = useCMSItemList({
+  const { data: fetched, loading, error } = useCMSItemList({
     contentTypeId,
-    limit,
+    limit: filtering ? MAX_FETCH : limit,
     sortBy,
     sortOrder,
     projectId,
   });
+  const items = filtering
+    ? filterCmsItems(fetched.map((item) => toRecord(item) ?? {}), where, search).slice(0, limit)
+    : fetched;
 
   if (PreviewCMSFeedback.isActive(loading, error)) {
     return (

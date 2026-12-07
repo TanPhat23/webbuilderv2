@@ -347,7 +347,39 @@ function compileProps(entries: readonly string[]): string {
   return `{ ${parts.join(", ")} }`;
 }
 
-function compileBinding(element: BoundElement): string {
+/** Whether code refers to a variable named `name` (not a property or key of that name). */
+function referencesName(node: t.Node | null | undefined, name: string): boolean {
+  if (!node) return false;
+  if (t.isIdentifier(node)) return node.name === name;
+  if (t.isMemberExpression(node) || t.isOptionalMemberExpression(node)) {
+    return referencesName(node.object, name) || (node.computed && referencesName(node.property, name));
+  }
+  if (t.isObjectProperty(node) || t.isObjectMethod(node)) {
+    if (node.computed && referencesName(node.key, name)) return true;
+    return t.isObjectProperty(node) ? referencesName(node.value, name) : referencesName(node.body, name);
+  }
+  for (const key of t.VISITOR_KEYS[node.type] ?? []) {
+    const child: unknown = Reflect.get(node, key);
+    if (Array.isArray(child)) {
+      if (child.some((c) => isNode(c) && referencesName(c, name))) return true;
+    } else if (isNode(child) && referencesName(child, name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether an element's bindings read the implicit CMS `item`. */
+function readsItem(element: BoundElement): boolean {
+  const sources: string[] = [];
+  if (element.visible !== undefined) sources.push(element.visible);
+  for (const segment of element.text ?? []) if (typeof segment !== "string") sources.push(segment.expr);
+  if (sources.some((source) => referencesName(parseExpr(source), "item"))) return true;
+  if (element.props === undefined) return false;
+  return referencesName(parseExpr(`<x ${element.props.join(" ")} />`), "item");
+}
+
+function compileBinding(element: BoundElement, itemIsImplicit = false): string {
   const fields: string[] = [];
   if (element.visible !== undefined) fields.push(`visible: Boolean(${stripExpression(element.visible)})`);
   if (element.text !== undefined) {
@@ -358,6 +390,10 @@ function compileBinding(element: BoundElement): string {
   }
   if (element.props !== undefined) fields.push(`props: ${compileProps(element.props)}`);
   const id = JSON.stringify(element.id);
+  if (itemIsImplicit && readsItem(element)) {
+    // Computed by the runtime for each CMS item the element renders.
+    return `__wbBindings[${id}] = { item: (item) => ({ ${fields.join(", ")} }) };`;
+  }
   return [
     "try {",
     `  __wbBindings[${id}] = { ${fields.join(", ")} };`,
@@ -413,7 +449,8 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   lines.push("return function useCompiledPageBindings(__wbProps) {");
   if (body.length > 0) lines.push(body.map(emit).join("\n"));
   lines.push("const __wbBindings = Object.create(null);");
-  for (const element of bound) lines.push(compileBinding(element));
+  const itemIsImplicit = !declared.has("item") && !topLevelNames(body).has("item");
+  for (const element of bound) lines.push(compileBinding(element, itemIsImplicit));
   lines.push("return __wbBindings;", "};");
   const compiledJs = lines.join("\n");
 

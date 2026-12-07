@@ -162,7 +162,8 @@ export function analyzeModuleScope(
   pageFn: t.Function | null,
 ): ModuleScope {
   const staticConsts = new Map<string, StaticValue>();
-  const boundIdentifiers = new Set<string>(STANDARD_GLOBALS);
+  // `item` is the CMS item a binding renders (a list's current item, or a dynamic page's item).
+  const boundIdentifiers = new Set<string>([...STANDARD_GLOBALS, "item"]);
   const pureStaticStatements = new Set<t.Statement>();
   const initialStateValues = new Map<string, string>();
 

@@ -4,6 +4,8 @@ export interface RuntimeElementBindings {
   readonly visible?: boolean;
   readonly text?: string;
   readonly props?: Readonly<Record<string, unknown>>;
+  /** Set instead of the fields above when the code reads `item`: computes them from one CMS item. */
+  readonly item?: (item: Readonly<Record<string, unknown>>) => unknown;
 }
 export type RuntimeBindingsMap = Readonly<Record<string, RuntimeElementBindings>>;
 export type CompiledBindingsHook = (props?: Readonly<Record<string, unknown>>) => RuntimeBindingsMap;
@@ -17,6 +19,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function toElementBindings(value: unknown): RuntimeElementBindings | null {
   if (!isRecord(value)) return null;
+  if (typeof value.item === "function") {
+    const item = value.item;
+    return { item: (data) => item(data) };
+  }
   return {
     ...(typeof value.visible === "boolean" ? { visible: value.visible } : {}),
     ...(typeof value.text === "string" ? { text: value.text } : {}),
@@ -71,4 +77,21 @@ export function loadCompiledBindingsHook(
     if (!oldest.done) factoryCache.delete(oldest.value);
   }
   return hook;
+}
+
+/**
+ * An element's bindings for the CMS item it renders: bindings that read `item` are computed
+ * from it (an empty item outside a CMS list or page). A binding that throws is skipped.
+ */
+export function resolveElementBindings(
+  raw: RuntimeElementBindings | undefined,
+  data: Readonly<Record<string, unknown>> | undefined,
+): RuntimeElementBindings | undefined {
+  if (!raw?.item) return raw;
+  try {
+    return toElementBindings(raw.item(data ?? {})) ?? undefined;
+  } catch (error) {
+    if (typeof console !== "undefined") console.warn("[code-runtime] binding for a CMS item failed", error);
+    return undefined;
+  }
 }
