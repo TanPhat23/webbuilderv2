@@ -8,7 +8,12 @@ import { resolveContent } from "../lib/resolveContent";
 import { sanitizeTextContent } from "./TextView";
 import type { ViewProps } from "../view-props";
 
-export default function ButtonView({ element, rootProps, children, data, mode }: ViewProps<ButtonElement>): React.JSX.Element {
+interface ButtonViewProps extends ViewProps<ButtonElement> {
+  /** Props for the label span when the button also has child elements, so the editor can edit the label in place. */
+  labelProps?: React.HTMLAttributes<HTMLElement>;
+}
+
+export default function ButtonView({ element, rootProps, children, data, labelProps, mode }: ButtonViewProps): React.JSX.Element {
   const siteNav = useSiteNavigationOptional();
   const authAction = element.settings?.authAction;
   const oauthProvider = element.settings?.oauthProvider;
@@ -28,7 +33,7 @@ export default function ButtonView({ element, rootProps, children, data, mode }:
       <a {...rootProps} {...link} dangerouslySetInnerHTML={html} />
     ) : (
       <a {...rootProps} {...link}>
-        {html.__html && <span dangerouslySetInnerHTML={html} />}
+        {(html.__html || labelProps) && <span {...labelProps} dangerouslySetInnerHTML={html} />}
         {children}
       </a>
     );
@@ -102,7 +107,7 @@ export default function ButtonView({ element, rootProps, children, data, mode }:
     />
   ) : (
     <button {...rootProps} type={buttonType} onClick={onClick}>
-      {html.__html && <span dangerouslySetInnerHTML={html} />}
+      {(html.__html || labelProps) && <span {...labelProps} dangerouslySetInnerHTML={html} />}
       {children}
     </button>
   );
