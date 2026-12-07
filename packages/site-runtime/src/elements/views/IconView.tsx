@@ -12,7 +12,7 @@ export default function IconView({ element, rootProps, fallback }: IconViewProps
   return <span {...rootProps}><DynamicIcon
     name={(element.settings?.iconName ?? "star") as IconName}
     size={element.settings?.size ?? 24} strokeWidth={element.settings?.strokeWidth ?? 2}
-    color={element.settings?.color} fill={element.settings?.fill}
+    color={element.settings?.color || "currentColor"} fill={element.settings?.fill || "none"}
     absoluteStrokeWidth={element.settings?.absoluteStrokeWidth}
     fallback={fallback}
   /></span>;
