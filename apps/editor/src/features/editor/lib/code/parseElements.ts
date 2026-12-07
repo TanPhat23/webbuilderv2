@@ -136,6 +136,7 @@ export interface ParseContext {
   readonly pendingInstances?: PendingComponentInstance[];
   readonly componentPropSlots?: ComponentPropSlots;
   readonly boundIdentifiers?: ReadonlySet<string>;
+  readonly initialStateValues?: ReadonlyMap<string, string>;
   readonly staticConsts?: ReadonlyMap<string, StaticValue>;
 }
 
@@ -167,6 +168,7 @@ function constsMap(ctx: ParseContext): ReadonlyMap<string, StaticValue> {
 function splitOpts(ctx: ParseContext, allowDynamicText: boolean): SplitChildrenOptions {
   return {
     boundIdentifiers: boundSet(ctx),
+    initialStateValues: ctx.initialStateValues,
     staticConsts: constsMap(ctx),
     allowDynamicText,
   };

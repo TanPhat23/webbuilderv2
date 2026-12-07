@@ -130,6 +130,7 @@ export function isTag(node: t.Node, name: string): boolean {
 
 export interface SplitChildrenOptions {
   readonly boundIdentifiers: ReadonlySet<string>;
+  readonly initialStateValues?: ReadonlyMap<string, string>;
   readonly staticConsts: ReadonlyMap<string, StaticValue>;
   readonly allowDynamicText?: boolean;
 }
@@ -218,7 +219,10 @@ export function splitChildren(
       }
       const exprCode = generate(child.expression).code;
       hasDynamicExpr = true;
-      text.push(`{${exprCode}}`);
+      const initialVal = t.isIdentifier(child.expression)
+        ? opts.initialStateValues?.get(child.expression.name)
+        : undefined;
+      text.push(initialVal ?? `{${exprCode}}`);
       segments.push({ expr: exprCode });
     } else {
       throw new CodeError("Nested fragments and spread children aren't supported here.", child.loc);

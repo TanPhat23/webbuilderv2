@@ -5,6 +5,7 @@ export interface ModuleScope {
   readonly staticConsts: ReadonlyMap<string, StaticValue>;
   readonly boundIdentifiers: ReadonlySet<string>;
   readonly pureStaticStatements: ReadonlySet<t.Statement>;
+  readonly initialStateValues: ReadonlyMap<string, string>;
 }
 
 const STANDARD_GLOBALS: readonly string[] = [
@@ -86,11 +87,21 @@ export function collectPatternNames(pattern: t.Node, into: Set<string>): void {
   }
 }
 
+function isUseStateCallee(callee: t.Expression | t.V8IntrinsicIdentifier): boolean {
+  if (t.isIdentifier(callee, { name: "useState" })) return true;
+  return (
+    t.isMemberExpression(callee) &&
+    !callee.computed &&
+    t.isIdentifier(callee.property, { name: "useState" })
+  );
+}
+
 function processDeclarationStatement(
   stmt: t.Statement,
   boundIdentifiers: Set<string>,
   staticConsts: Map<string, StaticValue>,
   pureStaticStatements: Set<t.Statement>,
+  initialStateValues: Map<string, string>,
 ): void {
   const inner = t.isExportNamedDeclaration(stmt) && stmt.declaration ? stmt.declaration : stmt;
 
@@ -107,6 +118,21 @@ function processDeclarationStatement(
         }
       } else {
         allStatic = false;
+        if (
+          t.isArrayPattern(decl.id) &&
+          decl.id.elements.length > 0 &&
+          t.isIdentifier(decl.id.elements[0]) &&
+          decl.init &&
+          t.isCallExpression(decl.init) &&
+          isUseStateCallee(decl.init.callee) &&
+          decl.init.arguments.length > 0 &&
+          t.isExpression(decl.init.arguments[0])
+        ) {
+          const initRes = evaluateStaticExpression(decl.init.arguments[0], staticConsts);
+          if (initRes.ok && (typeof initRes.value === "string" || typeof initRes.value === "number")) {
+            initialStateValues.set(decl.id.elements[0].name, String(initRes.value));
+          }
+        }
       }
     }
     if (allStatic) pureStaticStatements.add(stmt);
@@ -138,6 +164,7 @@ export function analyzeModuleScope(
   const staticConsts = new Map<string, StaticValue>();
   const boundIdentifiers = new Set<string>(STANDARD_GLOBALS);
   const pureStaticStatements = new Set<t.Statement>();
+  const initialStateValues = new Map<string, string>();
 
   for (const stmt of program.body) {
     if (t.isImportDeclaration(stmt)) {
@@ -157,7 +184,7 @@ export function analyzeModuleScope(
       continue;
     }
 
-    processDeclarationStatement(stmt, boundIdentifiers, staticConsts, pureStaticStatements);
+    processDeclarationStatement(stmt, boundIdentifiers, staticConsts, pureStaticStatements, initialStateValues);
   }
 
   if (pageFn) {
@@ -166,7 +193,7 @@ export function analyzeModuleScope(
     }
     if (t.isBlockStatement(pageFn.body)) {
       for (const stmt of pageFn.body.body) {
-        processDeclarationStatement(stmt, boundIdentifiers, staticConsts, pureStaticStatements);
+        processDeclarationStatement(stmt, boundIdentifiers, staticConsts, pureStaticStatements, initialStateValues);
       }
     }
   }
@@ -175,5 +202,6 @@ export function analyzeModuleScope(
     staticConsts,
     boundIdentifiers,
     pureStaticStatements,
+    initialStateValues,
   };
 }

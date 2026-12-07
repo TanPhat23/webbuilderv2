@@ -480,6 +480,7 @@ export function parseCode(
         projectImportAliases,
         componentPropSlots,
         boundIdentifiers: scope.boundIdentifiers,
+        initialStateValues: scope.initialStateValues,
         staticConsts: scope.staticConsts,
       };
 
