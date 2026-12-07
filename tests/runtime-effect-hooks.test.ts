@@ -9,7 +9,8 @@ import {
   TINY_CURSOR_DELTA_PX,
 } from '../apps/editor/src/features/collaboration/lib/presenceSync';
 import { useScrollReveal } from '../packages/site-runtime/src/preview/useScrollReveal';
-import { useCMSItemList, type CMSFetchState } from '../packages/site-runtime/src/preview/useCMSFetch';
+import { CollectionCacheProvider, useCollectionQuery, type CollectionResult, type CollectionSeed } from '../packages/site-runtime/src/preview/collectionCache';
+import { collectionQueryKey, normalizeCollectionQuery } from '../packages/site-runtime/src/preview/collectionQuery';
 import { REVEALED_CLASS } from '../packages/site-runtime/src/preview/reveal';
 import { useVisibleInteractions } from '../packages/site-runtime/src/interactions/hooks/useVisibleInteractions';
 import { createVisibleTracker, indexInteractions } from '../packages/site-runtime/src/interactions/runtime/dispatch';
@@ -251,34 +252,61 @@ test('scroll reveal does nothing when disabled or without targets', async () => 
   assert.equal(FakeIntersectionObserver.all.length, 0);
 });
 
-// ------------------------------------------------------------ useCMSItemList
+// ------------------------------------------------------------ useCollectionQuery
 
-const query = { contentTypeId: 'blog posts', limit: 3, sortBy: 'title', sortOrder: 'asc' };
+const query = normalizeCollectionQuery('blog posts', { limit: 3, sortBy: 'title', sortOrder: 'asc', where: { tag: 'news' }, search: ' hà nội ' });
 
-test('useCMSItemList requests the encoded preview endpoint and exposes the items', async () => {
+/** Mounts hooks under one page cache, optionally seeded as the server would. */
+async function runInCache<T>(hooks: (() => T)[], seed?: CollectionSeed) {
+  const sinks = hooks.map(() => ({} as { value: T }));
+  const probes = hooks.map((hook, i) => createElement(() => { sinks[i]!.value = hook(); return null; }, { key: i }));
+  const m = await mount(createElement(CollectionCacheProvider, { seed }, ...probes));
+  mounted.push(m);
+  return sinks;
+}
+
+test('useCollectionQuery requests the data route with the whole query and exposes the items', async () => {
   const urls: string[] = [];
   globalThis.fetch = (async (url: string) => { urls.push(url); return Response.json([{ id: 1 }]); }) as never;
-  const { sink } = await run(() => useCMSItemList({ ...query, projectId: 'p/1' }));
+  const [sink] = await runInCache([() => useCollectionQuery(query)]);
   await settle();
-  assert.deepEqual(urls, ['/api/cms/blog%20posts?limit=3&sortBy=title&sortOrder=asc&projectId=p%2F1']);
-  assert.deepEqual(sink.value, { data: [{ id: 1 }], loading: false, error: null });
+  assert.deepEqual(urls, ['/api/data/blog%20posts?limit=3&sortBy=title&sortOrder=asc&where=%7B%22tag%22%3A%22news%22%7D&search=h%C3%A0+n%E1%BB%99i']);
+  assert.deepEqual(sink!.value, { data: [{ id: 1 }], loading: false, error: null });
 });
 
-test('useCMSItemList does not fetch without a content type', async () => {
+test('lists reading the same query share one request', async () => {
+  let calls = 0;
+  globalThis.fetch = (async () => { calls++; return Response.json([{ id: 1 }]); }) as never;
+  const sinks = await runInCache([() => useCollectionQuery(query), () => useCollectionQuery(normalizeCollectionQuery('blog posts', { limit: 3, sortBy: 'title', sortOrder: 'asc', search: 'hà nội', where: { tag: 'news', empty: '' } }))]);
+  await settle();
+  assert.equal(calls, 1, 'equal queries (empty filters dropped, search trimmed) are one request');
+  assert.deepEqual(sinks.map((s) => s.value.data), [[{ id: 1 }], [{ id: 1 }]]);
+});
+
+test('items the server loaded render at once, without a request', async () => {
   let calls = 0;
   globalThis.fetch = (async () => { calls++; return Response.json([]); }) as never;
-  const { sink } = await run(() => useCMSItemList({ ...query, contentTypeId: undefined }));
+  const [sink] = await runInCache([() => useCollectionQuery(query)], { [collectionQueryKey(query!)]: [{ id: 'seeded' }] });
+  assert.deepEqual(sink!.value, { data: [{ id: 'seeded' }], loading: false, error: null });
   await settle();
   assert.equal(calls, 0);
-  assert.deepEqual(sink.value, { data: [], loading: false, error: null });
 });
 
-test('useCMSItemList turns bad bodies into an empty list and failures into messages', async () => {
-  const outcome = async (impl: () => Promise<Response>): Promise<CMSFetchState<unknown[]>> => {
+test('useCollectionQuery does not fetch without a collection', async () => {
+  let calls = 0;
+  globalThis.fetch = (async () => { calls++; return Response.json([]); }) as never;
+  const [sink] = await runInCache([() => useCollectionQuery(normalizeCollectionQuery(undefined))]);
+  await settle();
+  assert.equal(calls, 0);
+  assert.deepEqual(sink!.value, { data: [], loading: false, error: null });
+});
+
+test('useCollectionQuery turns bad bodies into an empty list and failures into messages', async () => {
+  const outcome = async (impl: () => Promise<Response>): Promise<CollectionResult> => {
     globalThis.fetch = impl as never;
-    const { sink } = await run(() => useCMSItemList(query));
+    const [sink] = await runInCache([() => useCollectionQuery(query)]);
     await settle();
-    return sink.value;
+    return sink!.value;
   };
   assert.deepEqual((await outcome(async () => Response.json({ not: 'a list' }))).data, []);
   assert.equal((await outcome(async () => new Response('', { status: 503 }))).error, 'HTTP error! status: 503');

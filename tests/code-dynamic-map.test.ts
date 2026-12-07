@@ -106,13 +106,13 @@ test('bindings inside the card are computed from each value and index', () => {
   const list = root(r).elements![0]!;
   const [indexSpan, link, badge, button] = list.elements![0]!.elements!;
   assert.deepEqual(bindings[list.id]?.props?.items, [], 'records are empty until they load');
-  const scope = [{ value: { id: '1', slug: 'x', title: 'Phone X', badge: 'Hot' }, index: 2 }];
+  const scope = { p: { id: '1', slug: 'x', title: 'Phone X', badge: 'Hot' }, i: 2 };
   assert.equal(resolveElementBindings(bindings[indexSpan!.id], {}, scope)?.text, '3');
   const linkBinding = resolveElementBindings(bindings[link!.id], {}, scope);
   assert.equal(linkBinding?.text, 'Phone X');
   assert.equal(linkBinding?.props?.href, '/san-pham/x');
   assert.equal(resolveElementBindings(bindings[badge!.id], {}, scope)?.visible, true);
-  assert.equal(resolveElementBindings(bindings[badge!.id], {}, [{ value: { slug: 'y' }, index: 0 }])?.visible, false);
+  assert.equal(resolveElementBindings(bindings[badge!.id], {}, { p: { slug: 'y' }, i: 0 })?.visible, false);
   assert.equal(resolveElementBindings(bindings[button!.id], {}, scope)?.text, 'Thích');
   assert.equal(typeof resolveElementBindings(bindings[button!.id], {}, scope)?.props?.onClick, 'function');
 });
@@ -127,20 +127,19 @@ test('nested .map()s read the outer value too', () => {
   const outer = root(r).elements![0]!;
   const inner = outer.elements![0]!.elements![0]!;
   const span = inner.elements![0]!;
-  const outerScope = [{ value: { name: 'A', items: ['p', 'q'] }, index: 0 }];
+  const outerScope = { g: { name: 'A', items: ['p', 'q'] } };
   assert.deepEqual(resolveElementBindings(bindings[inner.id], {}, outerScope)?.props?.items, ['p', 'q']);
-  assert.equal(resolveElementBindings(bindings[span.id], {}, [...outerScope, { value: 'q', index: 1 }])?.text, 'A: q');
+  assert.equal(resolveElementBindings(bindings[span.id], {}, { ...outerScope, x: 'q' })?.text, 'A: q');
 });
 
 test('a .map() list renders its children once per value, with no element of its own', () => {
   const list = { id: 'l', type: 'CMSContentList', settings: { repeat: { items: 'xs', params: ['x'] } }, elements: [] } as unknown as CMSContentListElement;
   const Item = () => {
     const scope = useCmsItemScope();
-    const last = scope[scope.length - 1];
-    return createElement('i', null, `${String(last?.value)}#${last?.index}`);
+    return createElement('i', null, `${String(scope.x)}#${String(scope.n)}`);
   };
   const html = renderToStaticMarkup(createElement(PreviewCMSCollection, {
-    element: list,
+    element: { ...list, settings: { repeat: { items: 'xs', params: ['x', 'n'] } } } as CMSContentListElement,
     rootProps: { id: 'l', 'data-element-id': 'l', className: '' },
     mode: 'preview',
     items: ['a', 'b'],

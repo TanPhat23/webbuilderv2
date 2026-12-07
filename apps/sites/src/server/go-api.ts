@@ -180,6 +180,7 @@ export function fetchPublicElements(
 
 export interface CmsListOptions {
   readonly limit?: number;
+  readonly offset?: number;
   readonly sortBy?: "title" | "createdAt" | "updatedAt";
   readonly sortOrder?: "asc" | "desc";
 }
@@ -214,6 +215,7 @@ export async function fetchProjectCmsList(
 ): Promise<Record<string, unknown>[]> {
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
   const query = params.size > 0 ? `?${params.toString()}` : "";
@@ -315,6 +317,7 @@ export function fetchPreviewCmsList(
 ): Promise<Record<string, unknown>[]> {
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
   const query = params.size > 0 ? `?${params.toString()}` : "";

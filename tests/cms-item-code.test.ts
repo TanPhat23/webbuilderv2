@@ -46,19 +46,23 @@ test('code that reads item compiles to a binding computed per CMS item', () => {
       <span>{'{{title}}'}</span>
     </div>
   </CMSContentList>`, 'const [wished, setWished] = useState({});');
-  assert.equal((js.match(/item: \(__wbItem, __wbItems\) =>/g) ?? []).length, 2);
-  assert.equal((js.match(/const item = __wbItem;/g) ?? []).length, 2);
+  assert.equal((js.match(/scoped: \(__wbScope\) =>/g) ?? []).length, 2);
+  assert.equal((js.match(/const item = __wbScope\["item"\];/g) ?? []).length, 2);
 });
 
 test('a page that declares its own item keeps ordinary bindings', () => {
   const js = compile("<div>{item.name}</div>", "const [item, setItem] = useState({ name: 'x' });");
-  assert.doesNotMatch(js, /__wbItem/);
+  assert.doesNotMatch(js, /__wbScope/);
 });
 
 test('item bindings run with the item data, and a failing one is skipped', () => {
-  const raw = { item: (item: Record<string, unknown>) => ({ visible: Boolean(item.flag), text: String(item.title) }) };
+  const raw = { scoped: (scope: Readonly<Record<string, unknown>>) => {
+    const item = scope.item as Record<string, unknown>;
+    return { visible: Boolean(item.flag), text: String(item.title) };
+  } };
   assert.deepEqual(resolveElementBindings(raw, { flag: 1, title: 'T' }), { visible: true, text: 'T' });
-  const broken = { item: () => { throw new Error('boom'); } };
+  assert.deepEqual(resolveElementBindings(raw, { flag: 1, title: 'page' }, { item: { flag: 0, title: 'list' } }), { visible: false, text: 'list' }, 'a list record hides the page record');
+  const broken = { scoped: () => { throw new Error('boom'); } };
   assert.equal(resolveElementBindings(broken, {}), undefined);
   const plain = { text: 'x' };
   assert.equal(resolveElementBindings(plain, undefined), plain);

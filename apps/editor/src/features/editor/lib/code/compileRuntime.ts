@@ -34,23 +34,14 @@ class RuntimeCompileError extends Error {
   }
 }
 
-/** A `.map()` parameter an element can read: the value (or index) of the list at `depth`. */
-interface ScopeName {
-  readonly name: string;
-  readonly depth: number;
-  readonly field: "value" | "index";
-}
-
 interface BoundElement {
   readonly id: string;
   readonly visible: string | undefined;
   readonly text: readonly CodeTextSegment[] | undefined;
   readonly props: readonly string[] | undefined;
-  /** Parameters of the enclosing `.map()`s, outermost first. */
-  readonly scope: readonly ScopeName[];
+  /** Parameter names of the enclosing `.map()`s, outermost first. */
+  readonly scope: readonly string[];
 }
-
-const COLLECTION_TYPES: ReadonlySet<string> = new Set(["CMSContentList", "CMSContentGrid"]);
 
 const REMOVE = Symbol("remove");
 
@@ -92,15 +83,11 @@ function readCodeProps(id: string, settings: unknown): readonly string[] | undef
   return props.length > 0 ? props.slice(0, MAX_CODE_PROPS) : undefined;
 }
 
-/**
- * Elements with code bindings. Each CMS list an element is inside adds one level of runtime scope;
- * a `.map()` list also names its value and index for the elements inside it.
- */
+/** Elements with code bindings, with the `.map()` parameter names each one can read. */
 function collectBoundElements(
   elements: readonly EditorElement[],
   out: BoundElement[],
-  scope: readonly ScopeName[] = [],
-  depth = 0,
+  scope: readonly string[] = [],
 ): BoundElement[] {
   for (const element of elements) {
     const visible = readCodeVisible(element.settings);
@@ -112,15 +99,7 @@ function collectBoundElements(
       out.push({ id: element.id, visible, text, props, scope });
     }
     if (!("elements" in element) || !Array.isArray(element.elements)) continue;
-    if (!COLLECTION_TYPES.has(element.type)) {
-      collectBoundElements(element.elements, out, scope, depth);
-      continue;
-    }
-    const inner: ScopeName[] = [...scope];
-    const [valueName, indexName] = repeat?.params ?? [];
-    if (valueName) inner.push({ name: valueName, depth, field: "value" });
-    if (indexName) inner.push({ name: indexName, depth, field: "index" });
-    collectBoundElements(element.elements, out, inner, depth + 1);
+    collectBoundElements(element.elements, out, repeat ? [...scope, ...repeat.params] : scope);
   }
   return out;
 }
@@ -321,7 +300,7 @@ function compileImports(source: string): CompiledImports {
 }
 
 const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set([
-  "__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps", "__wbItem", "__wbItems",
+  "__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps", "__wbScope",
 ]);
 
 function assertNotReserved(section: Section, identifier: t.Identifier): void {
@@ -415,24 +394,15 @@ function namesRead(element: BoundElement, names: ReadonlySet<string>): Set<strin
 }
 
 /**
- * Declarations of the list values an element reads, from the runtime's `__wbItem` (the CMS item)
- * and `__wbItems` (the enclosing lists' values, outermost first). An inner parameter hides an
- * outer one of the same name; the implicit `item` is the CMS item unless a parameter is named so.
+ * Declarations of the list names an element reads, from the runtime's `__wbScope`: the
+ * enclosing `.map()` parameters, and `item` (the CMS record) unless the page declares its own.
  */
 function scopeDeclarations(element: BoundElement, itemIsImplicit: boolean): string[] {
-  const candidates = new Set(element.scope.map((entry) => entry.name));
+  const candidates = new Set(element.scope);
   if (itemIsImplicit) candidates.add("item");
   if (candidates.size === 0) return [];
   const read = namesRead(element, candidates);
-  const declarations: string[] = [];
-  const declared = new Set<string>();
-  for (const entry of [...element.scope].reverse()) {
-    if (!read.has(entry.name) || declared.has(entry.name)) continue;
-    declared.add(entry.name);
-    declarations.push(`const ${entry.name} = __wbItems[${entry.depth}]?.${entry.field};`);
-  }
-  if (itemIsImplicit && read.has("item") && !declared.has("item")) declarations.push("const item = __wbItem;");
-  return declarations;
+  return [...read].map((name) => `const ${name} = __wbScope[${JSON.stringify(name)}];`);
 }
 
 function compileBinding(element: BoundElement, itemIsImplicit = false): string {
@@ -449,7 +419,7 @@ function compileBinding(element: BoundElement, itemIsImplicit = false): string {
   const declarations = scopeDeclarations(element, itemIsImplicit);
   if (declarations.length > 0) {
     // Computed by the runtime for each list value the element renders.
-    return `__wbBindings[${id}] = { item: (__wbItem, __wbItems) => { ${declarations.join(" ")} return { ${fields.join(", ")} }; } };`;
+    return `__wbBindings[${id}] = { scoped: (__wbScope) => { ${declarations.join(" ")} return { ${fields.join(", ")} }; } };`;
   }
   return [
     "try {",

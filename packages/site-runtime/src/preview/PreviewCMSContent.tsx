@@ -4,14 +4,12 @@ import type { CMSContentGridElement, CMSContentItemElement, CMSContentListElemen
 import { getView } from "../elements/registry";
 import type { ViewProps } from "../elements/view-props";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
-import { usePublicCMSQuery, useCMSItemList } from "./useCMSFetch";
+import { usePublicCMSQuery } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
-import { filterCmsItems, hasCmsFilter } from "./cmsFilter";
-import { CmsItemScopeProvider, useCmsItemScope, type CmsScopeEntry } from "./cmsItemScope";
+import { useCollectionQuery } from "./collectionCache";
+import { normalizeCollectionQuery } from "./collectionQuery";
+import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "./cmsItemScope";
 import { readRepeat } from "../elements/lib/repeat";
-
-/** The most items the CMS API returns at once; a filtering list fetches this many and filters them. */
-const MAX_FETCH = 100;
 
 function readWhere(...sources: unknown[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -47,7 +45,6 @@ export function PreviewCMSCollection({
   /** The array a `.map()` in page code renders; only read for such a list. */
   items?: unknown;
 }): React.JSX.Element | null {
-  const siteNav = useSiteNavigationOptional();
   const scope = useCmsItemScope();
   const repeat = readRepeat(element.settings);
   const settings: Record<string, unknown> = { ...(element.settings ?? {}) };
@@ -59,26 +56,20 @@ export function PreviewCMSCollection({
   } = element.settings ?? {};
   const where = readWhere(settings.filterBy, settings.where, boundWhere);
   const searchValue = typeof boundSearch === "string" ? boundSearch : settings.search;
-  const search = typeof searchValue === "string" ? searchValue : undefined;
-  const filtering = hasCmsFilter(where, search);
-  const projectId = siteNav?.projectId;
-  const { data: fetched, loading, error } = useCMSItemList({
-    // A .map() list renders the array its code computes and fetches nothing itself.
-    contentTypeId: repeat ? undefined : contentTypeId,
-    limit: filtering ? MAX_FETCH : limit,
-    sortBy,
-    sortOrder,
-    projectId,
-  });
+  // A .map() list renders the array its code computes and reads nothing itself.
+  const query = repeat
+    ? null
+    : normalizeCollectionQuery(contentTypeId, { where, search: searchValue, sortBy, sortOrder, limit }, Number(limit) || 10);
+  const { data: fetched, loading, error } = useCollectionQuery(query);
+
   const renderItem = (item: unknown, index: number): React.ReactNode => {
     const record = toRecord(item) ?? {};
     const key =
       typeof record.id === "string" || typeof record.id === "number"
         ? record.id
         : index;
-    const itemScope: readonly CmsScopeEntry[] = [...scope, { value: item, index }];
     return (
-      <CmsItemScopeProvider key={key} value={itemScope}>
+      <CmsItemScopeProvider key={key} value={scopeForItem(scope, item, index, record, repeat?.params)}>
         {renderElements(element.elements, record)}
       </CmsItemScopeProvider>
     );
@@ -88,9 +79,7 @@ export function PreviewCMSCollection({
     return <>{Array.isArray(boundItems) ? boundItems.map(renderItem) : null}</>;
   }
 
-  const items = filtering
-    ? filterCmsItems(fetched.map((item) => toRecord(item) ?? {}), where, search).slice(0, limit)
-    : fetched;
+  const items = fetched;
 
   if (PreviewCMSFeedback.isActive(loading, error)) {
     return (
