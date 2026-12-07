@@ -13,6 +13,9 @@ import {
 import { PreviewCMSCollection, PreviewCMSItem } from "./PreviewCMSContent";
 import { useElementCodeBindings } from "./CodeBindingsContext";
 import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
+import { useInteractionVariables } from "../interactions/components/InteractionHost";
+import { resolveElementConditions } from "../interactions/conditions";
+import { runtimeCn } from "./runtimeCn";
 
 const MissingComponentContext = createContext(false);
 
@@ -32,6 +35,10 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
   const showMissing = useContext(MissingComponentContext);
   const siteNav = useSiteNavigationOptional();
   const binding = useElementCodeBindings(sourceElement.id);
+  const vars = useInteractionVariables();
+  const condResult = vars
+    ? resolveElementConditions(sourceElement, (name) => vars.get(name))
+    : null;
   if (
     siteNav &&
     !shouldRenderForAuthVisibility(
@@ -43,6 +50,7 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
     return null;
   }
   if (binding?.visible === false) return null;
+  if (condResult && !condResult.visible) return null;
   const element = binding?.text !== undefined ? applyRuntimeText(sourceElement, binding.text) : sourceElement;
   if (isMissingComponent(element)) {
     return showMissing ? <div data-element-id={element.id} draggable={draggableRoot} className="min-h-10 rounded border border-dashed border-border bg-muted px-2 py-1.5 text-xs text-muted-foreground">Missing component</div> : null;
@@ -51,12 +59,16 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
   const View = getView(element.type);
   if (!View) return null;
   const safeStyles = elementUtils.getSafeStyles(element);
+  const combinedStyle =
+    Object.keys(safeStyles).length > 0 || condResult?.extraStyle
+      ? { ...safeStyles, ...(condResult?.extraStyle ?? {}) }
+      : undefined;
   const rootProps = mergeRuntimeElementProps(
     {
       id: element.id,
       "data-element-id": element.id,
-      className: element.tailwindStyles,
-      style: Object.keys(safeStyles).length > 0 ? safeStyles : undefined,
+      className: runtimeCn(element.tailwindStyles, condResult?.extraClassName),
+      style: combinedStyle,
       draggable: draggableRoot,
     },
     binding?.props,

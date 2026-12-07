@@ -22,7 +22,7 @@ export interface TailwindSources {
 /** The minimal shape of an editor element this module reads. */
 export interface ClassNode {
   tailwindStyles?: string;
-  settings?: { codeProps?: unknown } | null;
+  settings?: { codeProps?: unknown; conditions?: { styleWhen?: unknown } } | null;
   elements?: unknown;
   children?: unknown;
 }
@@ -83,6 +83,14 @@ export function collectClasses(elements: unknown): string[] {
           if (typeof prop !== "string" || !prop.startsWith("className=")) continue;
           for (const match of prop.matchAll(STRING_LITERAL_RE)) {
             if (match[2]) addTokens(match[2]);
+          }
+        }
+      }
+      const styleWhen = node.settings?.conditions?.styleWhen;
+      if (Array.isArray(styleWhen)) {
+        for (const rule of styleWhen) {
+          if (rule && typeof rule === "object" && "tailwindStyles" in rule && typeof rule.tailwindStyles === "string") {
+            addTokens(rule.tailwindStyles);
           }
         }
       }

@@ -13,6 +13,7 @@ import { getInteractions, type OpResult } from "../ops";
 import { createOperations } from "../ops-store";
 import { menuVerbs } from "../editing/fields";
 import { InteractionCard } from "./InteractionCard";
+import { ConditionsPanel } from "./ConditionsPanel";
 import { useActiveLogic } from "../logic-hooks";
 
 const operations = createOperations();
@@ -38,6 +39,24 @@ function readCodeProps(element: EditorElement): readonly string[] {
   const raw = (settings as { codeProps?: unknown }).codeProps;
   if (!Array.isArray(raw)) return [];
   return raw.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+function describeCodeProp(prop: string): string {
+  const setMatch = /^onClick=\{\(\)\s*=>\s*set([A-Za-z0-9_]+)\((['"`]?)(.*?)\2\)\}$/.exec(prop.trim());
+  if (setMatch) {
+    const varName = setMatch[1].charAt(0).toLowerCase() + setMatch[1].slice(1);
+    return `When clicked → set "${varName}" to "${setMatch[3]}"`;
+  }
+  if (prop.startsWith("className=")) {
+    const cmpMatch = /([A-Za-z0-9_]+)\s*===\s*['"`]([^'"`]+)['"`]/.exec(prop);
+    if (cmpMatch) {
+      return `Changes style when "${cmpMatch[1]}" is "${cmpMatch[2]}"`;
+    }
+    return "Dynamic style controlled by page state";
+  }
+  if (prop.startsWith("onClick=")) return "Runs an action when clicked";
+  if (prop.startsWith("open=")) return "Controls dialog open/closed state";
+  return prop;
 }
 
 export default function InteractTab() {
@@ -97,13 +116,13 @@ export default function InteractTab() {
           </div>
           <div className="flex flex-col gap-1">
             {codeProps.map((prop, index) => (
-              <code
+              <div
                 key={`${index}-${prop.slice(0, 24)}`}
-                className="block truncate rounded bg-background px-2 py-1 font-mono text-[10px] text-foreground border border-border/70"
+                className="rounded bg-background px-2 py-1 text-[11px] text-foreground border border-border/70"
                 title={prop}
               >
-                {prop}
-              </code>
+                {describeCodeProp(prop)}
+              </div>
             ))}
           </div>
           <div className="flex items-center gap-1.5 pt-0.5">
@@ -152,6 +171,7 @@ export default function InteractTab() {
       >
         <Plus className="h-3 w-3" /> Add interaction
       </Button>
+      <ConditionsPanel element={selected} variableNames={variableNames} />
     </div>
   );
 }

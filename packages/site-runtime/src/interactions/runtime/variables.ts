@@ -69,12 +69,15 @@ export function createVariableStore(
     values.set(name, value);
   }
 
+  let cachedSnapshot: Record<string, unknown> = Object.fromEntries(values);
+
   return {
     has: declared,
     get: (name) => values.get(name),
     set(name, value) {
       if (!declared(name)) return false;
       values.set(name, value);
+      cachedSnapshot = Object.fromEntries(values);
       const storage = storageFor(name);
       if (storage) {
         try {
@@ -86,7 +89,7 @@ export function createVariableStore(
       for (const fn of listeners) fn();
       return true;
     },
-    snapshot: () => Object.fromEntries(values),
+    snapshot: () => cachedSnapshot,
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
