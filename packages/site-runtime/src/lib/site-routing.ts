@@ -743,7 +743,7 @@ export function resolveSiteHref(
 
   return {
     kind: "internal",
-    href: `${buildSiteHref(ctx.mode, resolvedPath)}${hash}`,
+    href: `${buildSiteHref(ctx.mode, resolvedPath)}${parsed.search}${hash}`,
     ...(matched ? { pageId: matched.page.id } : {}),
   };
 }
