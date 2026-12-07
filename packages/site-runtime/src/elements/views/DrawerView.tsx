@@ -9,18 +9,18 @@ import {
   useOverlayPortalTarget,
 } from "./overlayRuntime";
 
-const SIDE_CONTAINER_CLASS: Readonly<Record<DrawerSide, string>> = {
-  left: "justify-start items-stretch",
-  right: "justify-end items-stretch",
-  bottom: "items-end justify-stretch",
-  top: "items-start justify-stretch",
+const SIDE_CONTAINER_STYLE: Readonly<Record<DrawerSide, React.CSSProperties>> = {
+  left: { justifyContent: "flex-start", alignItems: "stretch" },
+  right: { justifyContent: "flex-end", alignItems: "stretch" },
+  bottom: { alignItems: "flex-end", justifyContent: "stretch" },
+  top: { alignItems: "flex-start", justifyContent: "stretch" },
 };
 
-const SIDE_PANEL_CLASS: Readonly<Record<DrawerSide, string>> = {
-  left: "h-full w-full max-w-sm border-r border-border",
-  right: "h-full w-full max-w-sm border-l border-border",
-  bottom: "w-full max-h-[85vh] rounded-t-2xl border-t border-border",
-  top: "w-full max-h-[85vh] rounded-b-2xl border-b border-border",
+const SIDE_PANEL_STYLE: Readonly<Record<DrawerSide, React.CSSProperties>> = {
+  left: { height: "100%", width: "100%", maxWidth: "24rem" },
+  right: { height: "100%", width: "100%", maxWidth: "24rem" },
+  bottom: { width: "100%", maxHeight: "85vh", borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  top: { width: "100%", maxHeight: "85vh", borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
 };
 
 export default function DrawerView({
@@ -64,17 +64,21 @@ export default function DrawerView({
 
   const panelClassName = runtimeCn(
     "bg-card text-card-foreground shadow-2xl p-6 relative overflow-y-auto",
-    SIDE_PANEL_CLASS[side],
     typeof domProps.className === "string" ? domProps.className : undefined,
   );
 
   const overlay = (
     <div
       data-overlay-backdrop={element.id}
-      className={runtimeCn(
-        "fixed inset-0 z-50 flex bg-black/45 backdrop-blur-[1px]",
-        SIDE_CONTAINER_CLASS[side],
-      )}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 9999,
+        display: "flex",
+        backgroundColor: "rgba(0, 0, 0, 0.45)",
+        backdropFilter: "blur(2px)",
+        ...SIDE_CONTAINER_STYLE[side],
+      }}
       onClick={
         mode === "edit" || closeOnOverlayClick
           ? (event) => {
@@ -91,6 +95,16 @@ export default function DrawerView({
         aria-modal="true"
         aria-label={element.settings?.title ?? element.name ?? "Drawer"}
         className={panelClassName}
+        style={{
+          position: "relative",
+          overflowY: "auto",
+          backgroundColor: "var(--card, #ffffff)",
+          color: "var(--card-foreground, #0f172a)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.28)",
+          padding: 24,
+          ...SIDE_PANEL_STYLE[side],
+          ...(domProps.style as React.CSSProperties | undefined),
+        }}
         onClick={(event) => {
           event.stopPropagation();
           if (typeof domProps.onClick === "function") {
@@ -98,7 +112,11 @@ export default function DrawerView({
           }
         }}
       >
-        {children}
+        {children ?? (mode === "edit" ? (
+          <div style={{ padding: 24, textAlign: "center", fontSize: 13, opacity: 0.6 }}>
+            Empty Drawer — drag elements here to design it
+          </div>
+        ) : null)}
       </div>
     </div>
   );

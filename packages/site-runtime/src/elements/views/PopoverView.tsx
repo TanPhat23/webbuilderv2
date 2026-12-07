@@ -141,12 +141,25 @@ export default function PopoverView({
   const overlay = (
     <div
       data-overlay-backdrop={element.id}
-      className={runtimeCn(
-        "fixed inset-0 z-50",
+      style={
         anchorPos
-          ? "bg-transparent"
-          : "flex items-center justify-center bg-black/25 p-4",
-      )}
+          ? {
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              backgroundColor: "transparent",
+            }
+          : {
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(0, 0, 0, 0.25)",
+              padding: 16,
+            }
+      }
       onClick={
         mode === "edit" || closeOnOutsideClick
           ? (event) => {
@@ -163,6 +176,14 @@ export default function PopoverView({
         aria-label={element.settings?.title ?? element.name ?? "Popover"}
         className={panelClassName}
         style={{
+          minWidth: 220,
+          maxWidth: "24rem",
+          borderRadius: 12,
+          backgroundColor: "var(--card, #ffffff)",
+          color: "var(--card-foreground, #0f172a)",
+          border: "1px solid var(--border, #e2e8f0)",
+          boxShadow: "0 16px 40px rgba(0, 0, 0, 0.2)",
+          padding: 12,
           ...(domProps.style as React.CSSProperties | undefined),
           ...positionedStyle,
         }}
@@ -173,7 +194,11 @@ export default function PopoverView({
           }
         }}
       >
-        {children}
+        {children ?? (mode === "edit" ? (
+          <div style={{ padding: 16, textAlign: "center", fontSize: 12, opacity: 0.6 }}>
+            Empty Popover — drag elements here
+          </div>
+        ) : null)}
       </div>
     </div>
   );

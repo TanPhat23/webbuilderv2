@@ -55,7 +55,17 @@ export default function DialogView({
   const content = (
     <div
       data-overlay-backdrop={element.id}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 9999,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(0, 0, 0, 0.5)",
+        padding: 16,
+        backdropFilter: "blur(2px)",
+      }}
       onClick={
         mode === "edit" || closeOnOverlayClick
           ? (event) => {
@@ -72,6 +82,18 @@ export default function DialogView({
         aria-modal="true"
         aria-label={element.settings?.title ?? element.name ?? "Dialog"}
         className={panelClassName}
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: "32rem",
+          maxHeight: "90vh",
+          overflowY: "auto",
+          borderRadius: 12,
+          backgroundColor: "var(--card, #ffffff)",
+          color: "var(--card-foreground, #0f172a)",
+          boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
+          ...(domProps.style as React.CSSProperties | undefined),
+        }}
         onClick={(event) => {
           event.stopPropagation();
           if (typeof domProps.onClick === "function") {
@@ -79,7 +101,11 @@ export default function DialogView({
           }
         }}
       >
-        {children}
+        {children ?? (mode === "edit" ? (
+          <div style={{ padding: 24, textAlign: "center", fontSize: 13, opacity: 0.6 }}>
+            Empty Dialog — drag elements here to design it
+          </div>
+        ) : null)}
       </div>
     </div>
   );

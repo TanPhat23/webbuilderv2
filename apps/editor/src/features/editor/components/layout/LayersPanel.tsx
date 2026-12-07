@@ -10,6 +10,24 @@ import {
   isOverlayElement,
   type OverlayElementType,
 } from "@webbuilder/site-runtime/types/elements/element-types";
+import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+
+function collectOverlays(elements: readonly EditorElement[]): EditorElement[] {
+  const found: EditorElement[] = [];
+  const walk = (nodes: readonly EditorElement[]): void => {
+    for (const node of nodes) {
+      if (isOverlayElement(node.type)) {
+        found.push(node);
+      } else {
+        const children = getViewChildren(node);
+        if (children?.length) walk(children);
+      }
+    }
+  };
+  walk(elements);
+  return found;
+}
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -55,7 +73,7 @@ export default function LayersPanel() {
   const setSelectedElement = useSetSelectedElement();
 
   const pageElements = elements.filter((el) => !isOverlayElement(el.type));
-  const overlayElements = elements.filter((el) => isOverlayElement(el.type));
+  const overlayElements = collectOverlays(elements);
 
   const canAddOverlay =
     role !== CollaboratorRole.VIEWER &&
@@ -103,7 +121,7 @@ export default function LayersPanel() {
         </p>
       ) : (
         pageElements.map((element) => (
-          <ElementTreeItem key={element.id} element={element} />
+          <ElementTreeItem key={element.id} element={element} excludeOverlays />
         ))
       )}
 
