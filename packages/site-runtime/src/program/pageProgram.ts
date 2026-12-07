@@ -156,12 +156,18 @@ function elementBindings(evaluator: Evaluator, binding: ProgramBinding, scope: S
   const names = Array.isArray(binding.s) ? binding.s.filter((name): name is string => typeof name === "string") : [];
   if (names.length > 0) {
     return {
-      scoped: (listScope) =>
-        withBudget(() => {
-          const inner = scope.child();
-          for (const name of names) inner.declare(name, listScope[name]);
-          return bindingFields(evaluator, binding, inner);
-        }),
+      // A list value the program cannot compute for renders as if unbound; not an error.
+      scoped: (listScope) => {
+        try {
+          return withBudget(() => {
+            const inner = scope.child();
+            for (const name of names) inner.declare(name, listScope[name]);
+            return bindingFields(evaluator, binding, inner);
+          });
+        } catch {
+          return null;
+        }
+      },
     };
   }
   try {

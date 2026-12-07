@@ -1,4 +1,4 @@
-import type { CmsScope } from "./cmsItemScope";
+import { LEGACY_SCOPE_ENTRIES, type CmsScope } from "./cmsItemScope";
 
 export interface RuntimeElementBindings {
   readonly visible?: boolean;
@@ -18,6 +18,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function toElementBindings(value: unknown): RuntimeElementBindings | null {
   if (!isRecord(value)) return null;
+  if (typeof value.item === "function") {
+    // Compiled before scopes were named: (the list's record, the lists' values outermost first).
+    const legacy = value.item;
+    return {
+      scoped: (scope) => legacy(scope.item ?? {}, Array.isArray(scope[LEGACY_SCOPE_ENTRIES]) ? scope[LEGACY_SCOPE_ENTRIES] : []),
+    };
+  }
   if (typeof value.scoped === "function") {
     const scoped = value.scoped;
     return { scoped: (scope) => scoped(scope) };

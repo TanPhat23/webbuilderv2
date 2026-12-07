@@ -13,6 +13,9 @@ import { evaluatePageProgram } from '../packages/site-runtime/src/program/pagePr
 import { prefetchCollections } from '../packages/site-runtime/src/preview/prefetchCollections';
 import type { PageProgram } from '../packages/site-runtime/src/program/types';
 import type { EditorElement } from '../packages/site-runtime/src/types/global.type';
+import PreviewElementLoader from '../packages/site-runtime/src/preview/PreviewElementLoader';
+import { toElementBindings } from '../packages/site-runtime/src/preview/elementBindings';
+import { scopeForItem } from '../packages/site-runtime/src/preview/cmsItemScope';
 
 type Node = EditorElement & { elements?: Node[]; settings?: Record<string, unknown> };
 
@@ -220,4 +223,28 @@ test('the server renders the first frame from the program and the loaded items',
   assert.equal(html, '2 điện thoại');
   const without = renderToStaticMarkup(createElement(CodeBindingsProvider, { pageId: 'p', compiledJs, isPreview: false }, createElement(Probe)));
   assert.equal(without, 'static', 'pages saved before programs render as before');
+});
+
+test('before its value is known, code text shows nothing and code-shown elements wait', () => {
+  const elements = [
+    { id: 't', type: 'Text', content: "{'Giảm ' + off + '%'}", settings: { codeText: [{ expr: "'Giảm ' + off + '%'" }] } },
+    { id: 'v', type: 'Text', content: 'Sale', settings: { codeVisible: 'off > 0' } },
+    { id: 's', type: 'Text', content: 'Static', settings: {} },
+  ] as unknown as EditorElement[];
+  const html = renderToStaticMarkup(createElement(PreviewElementLoader, { elements }));
+  assert.doesNotMatch(html, /Giảm|\{/, 'no source text');
+  assert.doesNotMatch(html, /Sale/);
+  assert.match(html, /Static/);
+});
+
+test('pages compiled before named scopes still read their list values', () => {
+  // The shape the compiler emitted before: item: (__wbItem, __wbItems) => ...
+  const legacy = toElementBindings({
+    item: (item: Record<string, unknown>, items: { value: { slug: string }; index: number }[]) => ({
+      text: String(item.title) + '#' + items[0]!.index + '/' + items[1]!.value.slug,
+    }),
+  });
+  const outer = scopeForItem({}, { slug: 'group' }, 3, { title: 'G' }, ['g']);
+  const inner = scopeForItem(outer, { slug: 'phone' }, 1, { title: 'Phone' }, ['p', 'i']);
+  assert.equal(resolveElementBindings(legacy ?? undefined, {}, inner)?.text, 'Phone#3/phone');
 });

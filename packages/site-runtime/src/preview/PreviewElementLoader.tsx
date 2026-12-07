@@ -53,8 +53,15 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
     return null;
   }
   if (binding?.visible === false) return null;
+  // Shown by code whose value is not known yet (on the server, or before the code loads): wait
+  // for it rather than show the element by mistake; code text likewise shows nothing, not source.
+  const codeSettings = sourceElement.settings as Readonly<Record<string, unknown>> | null | undefined;
+  if (binding?.visible === undefined && typeof codeSettings?.codeVisible === "string") return null;
   if (condResult && !condResult.visible) return null;
-  const element = binding?.text !== undefined ? applyRuntimeText(sourceElement, binding.text) : sourceElement;
+  const pendingText = binding?.text === undefined && Array.isArray(codeSettings?.codeText);
+  const element = binding?.text !== undefined
+    ? applyRuntimeText(sourceElement, binding.text)
+    : pendingText ? applyRuntimeText(sourceElement, "") : sourceElement;
   if (isMissingComponent(element)) {
     return showMissing ? <div data-element-id={element.id} draggable={draggableRoot} className="min-h-10 rounded border border-dashed border-border bg-muted px-2 py-1.5 text-xs text-muted-foreground">Missing component</div> : null;
   }
