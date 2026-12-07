@@ -52,6 +52,9 @@ export default function DialogView({
     typeof domProps.className === "string" ? domProps.className : undefined,
   );
 
+  const classStr = typeof domProps.className === "string" ? domProps.className : "";
+  const hasWidthClass = /\b(?:w-|max-w-)/.test(classStr);
+
   const content = (
     <div
       data-overlay-backdrop={element.id}
@@ -84,8 +87,7 @@ export default function DialogView({
         className={panelClassName}
         style={{
           position: "relative",
-          width: "100%",
-          maxWidth: "32rem",
+          ...(hasWidthClass ? {} : { width: "100%", maxWidth: "32rem" }),
           maxHeight: "90vh",
           overflowY: "auto",
           borderRadius: 12,

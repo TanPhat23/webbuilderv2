@@ -138,6 +138,10 @@ export default function PopoverView({
       }
     : undefined;
 
+  const classStr = typeof domProps.className === "string" ? domProps.className : "";
+  const hasWidthClass = /\b(?:w-|max-w-)/.test(classStr);
+  const hasPaddingClass = /\b(?:p-|px-|py-)/.test(classStr);
+
   const overlay = (
     <div
       data-overlay-backdrop={element.id}
@@ -177,13 +181,13 @@ export default function PopoverView({
         className={panelClassName}
         style={{
           minWidth: 220,
-          maxWidth: "24rem",
+          ...(hasWidthClass ? {} : { maxWidth: "24rem" }),
           borderRadius: 12,
           backgroundColor: "var(--card, #ffffff)",
           color: "var(--card-foreground, #0f172a)",
           border: "1px solid var(--border, #e2e8f0)",
           boxShadow: "0 16px 40px rgba(0, 0, 0, 0.2)",
-          padding: 12,
+          ...(hasPaddingClass ? {} : { padding: 12 }),
           ...(domProps.style as React.CSSProperties | undefined),
           ...positionedStyle,
         }}
