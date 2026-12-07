@@ -126,12 +126,42 @@ export function useCanvasElement(
     [isEditing, element.id, element.content, updateElement],
   );
 
+const CODE_PROP_STRING_RE = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+
+function fallbackClassNameFromCodeProps(element: EditorElement): string | undefined {
+  const settings = element.settings;
+  if (!settings || typeof settings !== "object" || !("codeProps" in settings)) {
+    return undefined;
+  }
+  const codeProps = (settings as { codeProps?: unknown }).codeProps;
+  if (!Array.isArray(codeProps)) return undefined;
+  for (const prop of codeProps) {
+    if (typeof prop !== "string" || !prop.startsWith("className=")) continue;
+    const qIdx = prop.indexOf("?");
+    const searchRegion = qIdx >= 0 ? prop.slice(qIdx + 1) : prop.slice("className=".length);
+    const literals: string[] = [];
+    for (const m of searchRegion.matchAll(CODE_PROP_STRING_RE)) {
+      const val = m[2]?.trim();
+      if (val) literals.push(val);
+    }
+    if (literals.length === 0) continue;
+    // For a ternary like `cond ? "active-classes" : "inactive-classes"`, pick the
+    // non-hidden branch or the last (default/inactive) branch so the element is
+    // cleanly styled on the static editor canvas.
+    const visible = literals.filter((s) => s !== "hidden");
+    if (visible.length === 0) continue;
+    if (visible.length === 1) return visible[0];
+    return visible[visible.length - 1];
+  }
+  return undefined;
+}
+
   const rootProps: CanvasElementRootProps = {
     id: element.id,
     ref: setNode,
     "data-element-id": element.id,
     "data-element-type": element.type,
-    className: element.tailwindStyles,
+    className: element.tailwindStyles || fallbackClassNameFromCodeProps(element),
     contentEditable: isEditing || undefined,
     suppressContentEditableWarning: true,
     onBlur,
