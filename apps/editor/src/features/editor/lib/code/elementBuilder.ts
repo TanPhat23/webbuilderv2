@@ -142,7 +142,12 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
     case "IFrame":
       return { ...common, type: "IFrame", settings: wrapSettings<IFrameSettings>({}, f.settings) };
     case "Button":
-      return { ...common, type: "Button", settings: wrapSettings<ButtonSettings>({}, f.settings) };
+      return {
+        ...common,
+        type: "Button",
+        settings: wrapSettings<ButtonSettings>({}, f.settings),
+        ...(f.elements !== undefined ? { elements: f.elements } : {}),
+      };
     case "Link":
       return {
         ...common,

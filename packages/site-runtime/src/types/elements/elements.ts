@@ -177,6 +177,7 @@ export interface ButtonSettings {
 
 export interface ButtonElement extends Element<"Button", ButtonSettings> {
   href?: string;
+  elements?: EditorElement[];
 }
 
 export interface InputSettings {

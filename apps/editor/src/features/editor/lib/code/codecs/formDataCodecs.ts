@@ -28,7 +28,7 @@ const TABLE_SKIP: ReadonlySet<string> = new Set([
 
 export const buttonCodec: ElementCodec<"Button"> = {
   type: "Button",
-  generate(element) {
+  generate(element, ctx) {
     const overridden = codePropNames(element.settings);
     const attrs: t.JSXAttribute[] = [classNameAttr(element)];
     if (element.href && !overridden.has("data-href")) {
@@ -40,7 +40,9 @@ export const buttonCodec: ElementCodec<"Button"> = {
     return jsxEl(
       "button",
       attrs,
-      elementTextChildren(element),
+      element.elements?.length
+        ? buildContainerChildren(element, ctx)
+        : elementTextChildren(element),
     );
   },
 };
