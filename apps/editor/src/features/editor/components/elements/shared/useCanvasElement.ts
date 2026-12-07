@@ -1,10 +1,11 @@
 import type React from "react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { useEventModeStore, useIsEditingElement, useUpdateElement } from "@/features/editor";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
+import { staticStyleFromCodeProps } from "@/features/editor/lib/code/codePropsStyle";
 import { eventsStyle } from "./eventsStyle";
 import { takeCaretRequest, type CaretPoint } from "./caretRequest";
 
@@ -156,6 +157,9 @@ function fallbackClassNameFromCodeProps(element: EditorElement): string | undefi
   return undefined;
 }
 
+  const codeProps = (element.settings as { codeProps?: unknown } | null | undefined)?.codeProps;
+  const codeStyle = useMemo(() => staticStyleFromCodeProps(codeProps), [codeProps]);
+
   const rootProps: CanvasElementRootProps = {
     id: element.id,
     ref: setNode,
@@ -166,6 +170,7 @@ function fallbackClassNameFromCodeProps(element: EditorElement): string | undefi
     suppressContentEditableWarning: true,
     onBlur,
     style: {
+      ...codeStyle,
       ...style,
       ...eventsStyle(eventsActive),
     } as React.CSSProperties,
