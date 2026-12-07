@@ -242,7 +242,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         const trimmedCt = args.contentTypeId.trim();
         if (trimmedCt.length > 0) {
           if (!isDynamic) {
-            return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: "binding a CMS collection requires type 'dp'" }]);
+            return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: "binding a collection requires type 'dp'" }]);
           }
           if (trimmedCt.length > MAX_PAGE_NAME) {
             return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: `longer than ${MAX_PAGE_NAME} characters` }]);
@@ -426,6 +426,26 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         outcome: error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component page can have only one root" }]),
       };
     }
+    // Babel loads on first use, so it stays out of the editor's initial chunk. Load it before changing
+    // anything: in a tab opened before a deploy the chunk is gone, and a half-applied page is worse than none.
+    let compilePageRuntime: (typeof import("@/features/editor/lib/code/compileRuntime"))["compilePageRuntime"];
+    try {
+      ({ compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime"));
+    } catch {
+      return {
+        ok: false,
+        outcome: error(
+          "editor_outdated",
+          "Nothing was applied: the editor was updated since this tab was opened. Ask the user to reload the editor tab, then try again.",
+        ),
+      };
+    }
+    if (host.getPageId() !== pageId || !host.isReady()) {
+      return { ok: false, outcome: error("page_not_open", "The open page changed.") };
+    }
+    if (!host.canEdit()) {
+      return { ok: false, outcome: error("forbidden", "The open page is no longer editable.") };
+    }
     let finalElements = parsed.elements;
     if (parsed.extractedComponents.length > 0) {
       if (!host.canCreatePages()) {
@@ -471,8 +491,6 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       host.replaceTree(finalElements);
       host.notifyChanged("code updated");
     }
-    // Babel loads on first use, so it stays out of the editor's initial chunk.
-    const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
     const runtime = compilePageRuntime(parsed.runtimePreamble, finalElements);
     // Code that cannot run still saves its source, with the last compiled code that worked, as the code view does.
     host.persistCodeRuntime?.(
