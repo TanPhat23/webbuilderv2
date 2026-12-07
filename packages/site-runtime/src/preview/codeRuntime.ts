@@ -6,7 +6,7 @@ export interface RuntimeElementBindings {
   readonly props?: Readonly<Record<string, unknown>>;
 }
 export type RuntimeBindingsMap = Readonly<Record<string, RuntimeElementBindings>>;
-export type CompiledBindingsHook = () => RuntimeBindingsMap;
+export type CompiledBindingsHook = (props?: Readonly<Record<string, unknown>>) => RuntimeBindingsMap;
 
 const CACHE_LIMIT = 32;
 const factoryCache = new Map<string, CompiledBindingsHook>();
@@ -64,7 +64,7 @@ export function loadCompiledBindingsHook(
   if (typeof produced !== "function") {
     throw new Error("Compiled page code did not produce a bindings hook.");
   }
-  const hook: CompiledBindingsHook = () => toBindingsMap(produced());
+  const hook: CompiledBindingsHook = (props) => toBindingsMap(produced(props));
   factoryCache.set(key, hook);
   if (factoryCache.size > CACHE_LIMIT) {
     const oldest = factoryCache.keys().next();

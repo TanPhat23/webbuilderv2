@@ -10,6 +10,7 @@ import {
 import { resolveElements } from "../projects/resolve-elements";
 import { ApiError, isApiError } from "../lib/api-error";
 import { resolveRoutePage } from "../lib/site-routing";
+import { readPersistedCodePreamble } from "./codeRuntimeContract";
 
 export type { SiteApiPage, Project };
 
@@ -86,6 +87,8 @@ export interface LoadedSitePageData {
   readonly matchedPath?: string;
   readonly cmsItem?: Record<string, unknown>;
   readonly user?: SiteAuthUser | null;
+  /** Compiled code of component masters, by component page id; only those that have code. */
+  readonly componentCode?: Readonly<Record<string, string>>;
 }
 
 async function readProjectWithDraftFallback(
@@ -139,6 +142,16 @@ function collectComponentIds(
     }
   }
   return componentIds;
+}
+
+function collectComponentCode(allPages: readonly SiteApiPage[]): Record<string, string> {
+  const code: Record<string, string> = {};
+  for (const page of allPages) {
+    if (page.deletedAt || page.type !== "cp") continue;
+    const compiledJs = readPersistedCodePreamble(page.codePreamble)?.compiledJs;
+    if (compiledJs?.trim()) code[page.id] = compiledJs;
+  }
+  return code;
 }
 
 function filterElementsByAuthVisibility(
@@ -196,11 +209,13 @@ function resolvePageTree(
     !hasToken && user !== undefined
       ? filterElementsByAuthVisibility(resolved, user)
       : resolved;
+  const componentCode = collectComponentCode(allPages);
   return {
     project,
     page,
     pages,
     elements,
+    ...(Object.keys(componentCode).length > 0 ? { componentCode } : {}),
     ...(generatedCss !== undefined ? { generatedCss } : {}),
     ...(Object.keys(params).length > 0 ? { params } : {}),
     ...(itemSlug ? { itemSlug } : {}),

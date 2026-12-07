@@ -6,6 +6,7 @@ import { compileProjectThemeCss } from "../projects/theme-css";
 import { compileElementStyleEntries } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
 import { CodeBindingsProvider } from "./CodeBindingsContext";
+import { ComponentRuntimesProvider, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { readPersistedCodePreamble } from "./codeRuntimeContract";
 import { InteractionHost } from "../interactions/components/InteractionHost";
 import { mergedLogic, snapshotFromServer } from "../interactions/logicSnapshot";
@@ -67,11 +68,17 @@ export function SitePageView({
     matchedPath,
     cmsItem,
     user,
+    componentCode,
   } = data;
   const projectId = project.id ?? "";
   const compiledJs = useMemo(
     () => readPersistedCodePreamble(page.codePreamble)?.compiledJs,
     [page.codePreamble],
+  );
+
+  const componentRuntimes = useMemo<ComponentRuntimes>(
+    () => ({ compiled: componentCode ?? {}, theme: project.styles, isPreview: mode.kind === "preview" }),
+    [componentCode, project.styles, mode.kind],
   );
 
   const previewQuery =
@@ -312,7 +319,9 @@ export function SitePageView({
               theme={project.styles}
               isPreview={mode.kind === "preview"}
             >
-              <PreviewElementLoader elements={elements} data={pageRootData} />
+              <ComponentRuntimesProvider value={componentRuntimes}>
+                <PreviewElementLoader elements={elements} data={pageRootData} />
+              </ComponentRuntimesProvider>
             </CodeBindingsProvider>
           )}
         </InteractionHost>

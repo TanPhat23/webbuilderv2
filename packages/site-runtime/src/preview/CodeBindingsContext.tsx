@@ -130,11 +130,20 @@ function CodeRuntimeErrorBanner({ message, onDismiss }: {
   );
 }
 
-function CodeBindingsRunner({ run, store }: {
+function remapBindings(bindings: RuntimeBindingsMap, mapId: (id: string) => string): RuntimeBindingsMap {
+  const out: Record<string, RuntimeElementBindings> = {};
+  for (const [id, entry] of Object.entries(bindings)) out[mapId(id)] = entry;
+  return out;
+}
+
+function CodeBindingsRunner({ run, store, props, mapId }: {
   readonly run: CompiledBindingsHook;
   readonly store: BindingsStore;
+  readonly props?: Readonly<Record<string, unknown>>;
+  readonly mapId?: (id: string) => string;
 }): null {
-  const bindings = run();
+  const produced = run(props);
+  const bindings = mapId ? remapBindings(produced, mapId) : produced;
   useEffect(() => {
     store.set(bindings);
   });
@@ -148,6 +157,10 @@ export interface CodeBindingsProviderProps {
   readonly theme?: unknown;
   readonly isPreview: boolean;
   readonly children?: React.ReactNode;
+  /** Passed to the compiled hook; a component instance's prop values. */
+  readonly props?: Readonly<Record<string, unknown>>;
+  /** Rewrites the ids the code binds, e.g. a master's node ids to an instance's copies. */
+  readonly mapId?: (id: string) => string;
 }
 
 interface LoadedHook {
@@ -171,6 +184,8 @@ export function CodeBindingsProvider({
   theme,
   isPreview,
   children,
+  props,
+  mapId,
 }: CodeBindingsProviderProps): React.JSX.Element {
   const store = useMemo(() => createBindingsStore(), []);
   // Keyed by content, so an equal but new theme object does not reload the code or clear its bindings.
@@ -224,7 +239,7 @@ export function CodeBindingsProvider({
       {children}
       {loaded && loaded.key === runKey ? (
         <CodeRuntimeErrorBoundary key={runKey} onError={(error) => report(runKey, error)}>
-          <CodeBindingsRunner run={loaded.run} store={store} />
+          <CodeBindingsRunner run={loaded.run} store={store} props={props} mapId={mapId} />
         </CodeRuntimeErrorBoundary>
       ) : null}
       {failure && failure.key === runKey ? (

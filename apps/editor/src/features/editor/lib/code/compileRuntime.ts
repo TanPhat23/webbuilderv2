@@ -288,7 +288,7 @@ function compileImports(source: string): CompiledImports {
   return { code: out.map(emit).join("\n"), bound };
 }
 
-const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set(["__wbBindings", "__wbText", "__wbWarn", "__require", "__cn"]);
+const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set(["__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps"]);
 
 function assertNotReserved(section: Section, identifier: t.Identifier): void {
   if (RESERVED_IDENTIFIERS.has(identifier.name)) {
@@ -410,7 +410,7 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   if (!declared.has("React")) lines.push('const React = __require("react");');
   if (imports.code) lines.push(imports.code);
   if (top.length > 0) lines.push(top.map(emit).join("\n"));
-  lines.push("return function useCompiledPageBindings() {");
+  lines.push("return function useCompiledPageBindings(__wbProps) {");
   if (body.length > 0) lines.push(body.map(emit).join("\n"));
   lines.push("const __wbBindings = Object.create(null);");
   for (const element of bound) lines.push(compileBinding(element));

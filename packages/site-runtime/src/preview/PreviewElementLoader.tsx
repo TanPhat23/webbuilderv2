@@ -1,9 +1,9 @@
 import type { EditorElement } from "../types/global.type";
-import React, { createContext, useContext } from "react";
+import React, { createContext, useCallback, useContext } from "react";
 import { getView } from "../elements/registry";
 import { getViewChildren } from "../elements/element-children";
 import { elementUtils } from "../elements/lib/elementhelper";
-import { isMissingComponent } from "../projects/components";
+import { isMissingComponent, readComponentInstance, type ComponentInstanceRef } from "../projects/components";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
 import {
   readElementAuthRoles,
@@ -11,7 +11,8 @@ import {
   shouldRenderForAuthVisibility,
 } from "../lib/site-auth";
 import { PreviewCMSCollection, PreviewCMSItem } from "./PreviewCMSContent";
-import { useElementCodeBindings } from "./CodeBindingsContext";
+import { CodeBindingsProvider, useElementCodeBindings } from "./CodeBindingsContext";
+import { useComponentRuntimes, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { applyRuntimeText, mergeRuntimeElementProps } from "./runtimeElementProps";
 import { useInteractionVariables } from "../interactions/components/InteractionHost";
 import { resolveElementConditions } from "../interactions/conditions";
@@ -104,8 +105,44 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
   return <View {...props} element={element} data={data}>{children}</View>;
 }
 
+type PreviewElementProps = React.ComponentProps<typeof PreviewElement>;
+
+/** Runs the master's code for one instance, with its own state, bound to the instance's copied nodes. */
+function ComponentInstanceScope({ instance, compiledJs, runtimes, ...props }: PreviewElementProps & {
+  readonly instance: ComponentInstanceRef;
+  readonly compiledJs: string;
+  readonly runtimes: ComponentRuntimes;
+}) {
+  const instanceId = props.element.id;
+  const { rootId } = instance;
+  const mapId = useCallback(
+    (id: string) => (id === rootId ? instanceId : `${instanceId}~${id}`),
+    [rootId, instanceId],
+  );
+  return (
+    <CodeBindingsProvider
+      pageId={`${instance.pageId}@${instanceId}`}
+      compiledJs={compiledJs}
+      theme={runtimes.theme}
+      isPreview={runtimes.isPreview}
+      props={instance.props}
+      mapId={mapId}
+    >
+      <PreviewElement {...props} />
+    </CodeBindingsProvider>
+  );
+}
+
+function PreviewNode(props: PreviewElementProps) {
+  const runtimes = useComponentRuntimes();
+  const instance = readComponentInstance(props.element);
+  const compiledJs = instance ? runtimes?.compiled[instance.pageId] : undefined;
+  if (!instance || !runtimes || !compiledJs) return <PreviewElement {...props} />;
+  return <ComponentInstanceScope {...props} instance={instance} compiledJs={compiledJs} runtimes={runtimes} />;
+}
+
 export default function PreviewElementLoader({ elements, data, showMissing, draggableRoot }: PreviewElementLoaderProps) {
-  const content = elements?.map((element) => <PreviewElement key={element.id} element={element} data={data} draggableRoot={draggableRoot} />);
+  const content = elements?.map((element) => <PreviewNode key={element.id} element={element} data={data} draggableRoot={draggableRoot} />);
   return showMissing === undefined ? <>{content}</> : (
     <MissingComponentContext.Provider value={showMissing}>{content}</MissingComponentContext.Provider>
   );
