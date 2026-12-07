@@ -105,6 +105,16 @@ function instanceProps(master: EditorElement, overrides?: ComponentOverrides): R
   return props;
 }
 
+/** A popover anchored to a node of the master anchors to that node's copy. */
+function remapAnchor(
+  settings: unknown, masterIds: ReadonlySet<string>, instanceIdOf: (id: string) => string,
+): EditorElement["settings"] {
+  if (!isRecord(settings) || typeof settings.anchorId !== "string" || !masterIds.has(settings.anchorId)) {
+    return settings as EditorElement["settings"];
+  }
+  return { ...settings, anchorId: instanceIdOf(settings.anchorId) } as EditorElement["settings"];
+}
+
 const missingComponent = Symbol("missing component");
 type MissingComponent = EditorElement & { [missingComponent]?: true };
 
@@ -153,8 +163,11 @@ export function resolveComponents(
 
     const nextPath = new Set([...path, setting.pageId]);
     const overrides = setting.overrides;
+    const masterIds = new Set<string>();
+    visitComponentTree([master], (node) => { masterIds.add(node.id); });
+    const instanceIdOf = (id: string) => (id === master.id ? instance.id : `${instance.id}~${id}`);
     function copy(node: EditorElement, id: string, parentId?: string, isRoot = false): EditorElement | undefined {
-      const clone = { ...node, id, pageId: instance.pageId, parentId } as EditorElement;
+      const clone = { ...node, id, pageId: instance.pageId, parentId, settings: remapAnchor(node.settings, masterIds, instanceIdOf) } as EditorElement;
       if (isRoot) {
         clone.order = instance.order;
         clone.orderKey = instance.orderKey;

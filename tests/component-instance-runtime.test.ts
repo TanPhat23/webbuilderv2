@@ -99,6 +99,21 @@ test('each instance keeps its own state and props', async () => {
   assert.deepEqual(panels(), ['Menu is open', 'Cart is open']);
 });
 
+test('a popover in a component anchors to its own instance copy', () => {
+  const master = {
+    id: 'm-root', pageId: CP, type: 'Frame', content: '', styles: {}, settings: null,
+    elements: [
+      { id: 'm-btn', pageId: CP, parentId: 'm-root', type: 'Button', content: 'Open', styles: {}, settings: null },
+      { id: 'm-pop', pageId: CP, parentId: 'm-root', type: 'Popover', content: '', styles: {}, settings: { anchorId: 'm-btn', side: 'right' }, elements: [] },
+      { id: 'm-pop2', pageId: CP, parentId: 'm-root', type: 'Popover', content: '', styles: {}, settings: { anchorId: 'outside' }, elements: [] },
+    ],
+  } as unknown as EditorElement;
+  const [resolved] = resolveComponents([instance('i-9', master)], [master], new Set([CP]));
+  const [, pop, pop2] = (resolved as { elements: EditorElement[] }).elements;
+  assert.deepEqual(pop!.settings, { anchorId: 'i-9~m-btn', side: 'right' });
+  assert.deepEqual(pop2!.settings, { anchorId: 'outside' });
+});
+
 test('detaching an instance does not keep the runtime marker', () => {
   const { master } = compileComponent();
   const [resolved] = resolveComponents([instance('i-1', master)], [master], new Set([CP]));
