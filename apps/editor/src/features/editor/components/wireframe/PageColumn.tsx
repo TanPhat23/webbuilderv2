@@ -31,7 +31,7 @@ export const PageColumn = forwardRef<HTMLDivElement, {
       <div className="mb-2 flex h-6 items-center gap-1.5 px-0.5 text-[11px]">
         <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 truncate font-semibold">{page.Name}</span>
-        {page.Type === "dp" && <span className="rounded bg-muted px-1 text-[9px] uppercase tracking-wide text-muted-foreground">CMS</span>}
+        {page.Type === "dp" && <span className="rounded bg-muted px-1 text-[9px] uppercase tracking-wide text-muted-foreground">Data</span>}
         {state === "ready" && (
           <span className="shrink-0 text-muted-foreground">
             {list.length} {list.length === 1 ? "section" : "sections"}

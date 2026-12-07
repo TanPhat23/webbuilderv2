@@ -34,8 +34,8 @@ const CMSContentItemComponent = ({ element, data }: EditorComponentProps) => {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="CMS Content Item"
-        description="Configure content type and slug in settings"
+        title="Collection Item"
+        description="Choose a collection and an item slug in settings"
       />
     );
   }
@@ -44,7 +44,7 @@ const CMSContentItemComponent = ({ element, data }: EditorComponentProps) => {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="CMS Content Item"
+        title="Collection Item"
         description="Select an item in settings"
       />
     );

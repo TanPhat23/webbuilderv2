@@ -240,7 +240,7 @@ export default function ButtonConfiguration() {
           <ConfigField
             label="Button Type"
             htmlFor="button-type"
-            hint="Use Submit for buttons inside Login, Sign Up, or CMS Forms."
+            hint="Use Submit for buttons inside Login, Sign Up, or collection forms."
           >
             <Select
               value={buttonType}

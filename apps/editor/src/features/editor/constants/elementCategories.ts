@@ -70,7 +70,7 @@ export const ELEMENT_CATEGORIES = [
   },
   {
     id: "data",
-    label: "Data & CMS",
+    label: "Data",
     elements: [
       "CMSContentGrid",
       "CMSContentItem",

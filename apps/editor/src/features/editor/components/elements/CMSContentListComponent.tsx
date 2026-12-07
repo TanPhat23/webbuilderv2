@@ -8,7 +8,7 @@ import { getFieldValue } from "@/features/cms/hooks/useCMSContent";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 
-/** Values a `.map()` over data that is not a CMS collection shows on the canvas: its card, once. */
+/** Values a `.map()` shows on the canvas when it has no collection items to show: its card, once. */
 const ONE_SAMPLE: ReadonlyArray<Record<string, unknown>> = [{}];
 
 const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
@@ -33,7 +33,8 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
   const repeat = readRepeat(settings);
   if (repeat) {
     // Written as items.map(...) in page code: the cards sit directly in the parent's layout.
-    const samples: ReadonlyArray<Record<string, unknown>> = contentTypeId
+    // A collection the canvas cannot load (or an empty one) still shows its card once to edit.
+    const samples: ReadonlyArray<Record<string, unknown>> = contentTypeId && limitedItems.length > 0
       ? (limitedItems as unknown as Record<string, unknown>[])
       : ONE_SAMPLE;
     return (
@@ -53,8 +54,8 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="CMS Content List"
-        description="Configure content type in settings"
+        title="Collection List"
+        description="Choose a collection in settings"
       />
     );
   }

@@ -24,8 +24,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The records of a CMS collection, for page code:
- * `const products = useCollection("<collectionId>", { where: { brand }, search: query, limit: 12 })`.
- * Empty until they load. Matching ignores case and accents.
+ * `const products = useCollection("<collection id or slug>", { where: { brand }, search: query, limit: 12 })`.
+ * Empty until they load. Matching ignores case and accents. A slug is resolved within the site's project.
  */
 export function useCollection(collectionId: unknown, query?: CollectionQuery): readonly Record<string, unknown>[] {
   const siteNav = useSiteNavigationOptional();

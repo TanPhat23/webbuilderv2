@@ -72,7 +72,7 @@ export default function PagesPanel() {
             const slug = effectivePageSlug({ name: page.Name, slug: page.Slug });
             const routePath = pageRoutePath({ name: page.Name, slug: page.Slug });
             const dynamicBadge = page.ContentTypeId
-              ? "CMS"
+              ? "DATA"
               : hasCatchAllSegment(slug)
                 ? "*"
                 : "DYN";

@@ -34,8 +34,8 @@ const CMSContentGridComponent = ({ element, data }: EditorComponentProps) => {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="CMS Content Grid"
-        description="Configure content type in settings"
+        title="Collection Grid"
+        description="Choose a collection in settings"
       />
     );
   }

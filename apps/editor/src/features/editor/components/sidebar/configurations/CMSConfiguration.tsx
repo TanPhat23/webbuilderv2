@@ -68,7 +68,7 @@ const CMSConfiguration: React.FC = () => {
     <ConfigPanel
       value="cms-config"
       icon={<Database className="h-3.5 w-3.5" />}
-      title="CMS Content"
+      title="Collection"
       trailing={
         selectedContentType && (
           <Badge

@@ -15,8 +15,8 @@ export default function CmsPanel() {
   return (
     <PanelIntro
       icon={Database}
-      title="Content collections"
-      description="Define content types and items, then bind them to CMS lists and dynamic pages."
+      title="Data"
+      description="Keep items in collections, then show them with collection lists, dynamic pages and page code (useCollection), or read and write them over the API."
     >
       <CMSManagerDialog
         projectId={projectId}
