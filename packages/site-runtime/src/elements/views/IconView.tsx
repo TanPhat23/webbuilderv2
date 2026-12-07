@@ -10,11 +10,30 @@ interface IconViewProps extends ViewProps<IconElement> {
 }
 
 export default function IconView({ element, rootProps, fallback }: IconViewProps) {
-  return <span {...rootProps} className={runtimeCn("inline-flex items-center justify-center shrink-0", rootProps.className)}><DynamicIcon
-    name={(element.settings?.iconName ?? "star") as IconName}
-    size={element.settings?.size ?? 24} strokeWidth={element.settings?.strokeWidth ?? 2}
-    color={element.settings?.color || "currentColor"} fill={element.settings?.fill || "none"}
-    absoluteStrokeWidth={element.settings?.absoluteStrokeWidth}
-    fallback={fallback}
-  /></span>;
+  const size = element.settings?.size ?? 24;
+  return (
+    <span
+      {...rootProps}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        flexShrink: 0,
+        ...rootProps.style,
+      }}
+      className={runtimeCn("inline-flex items-center justify-center shrink-0", rootProps.className)}
+    >
+      <DynamicIcon
+        name={(element.settings?.iconName ?? "star") as IconName}
+        size={size}
+        strokeWidth={element.settings?.strokeWidth ?? 2}
+        color={element.settings?.color || "currentColor"}
+        fill={element.settings?.fill || "none"}
+        absoluteStrokeWidth={element.settings?.absoluteStrokeWidth}
+        fallback={fallback}
+      />
+    </span>
+  );
 }
