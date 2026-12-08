@@ -39,7 +39,7 @@ export interface AiElementContext {
 
 export interface AiCanvasContext {
   readonly viewport: "desktop" | "tablet" | "mobile";
-  readonly mode: "editor" | "wireframe";
+  readonly mode: "editor" | "wireframe" | "cms";
   readonly sectionCount: number;
   readonly totalNodeCount: number;
 }

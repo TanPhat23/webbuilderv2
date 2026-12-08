@@ -35,7 +35,7 @@ export default function EditorLayout({
 
   useChromeShortcuts({ onShowShortcuts: () => setShortcutsOpen(true) });
 
-  const showChrome = editingMode !== "code";
+  const showChrome = editingMode !== "code" && mode !== "cms";
   // Wireframe is about structure, not styling: the inspector stays hidden.
   const showInspector = showChrome && mode !== "wireframe";
 

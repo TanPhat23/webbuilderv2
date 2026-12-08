@@ -16,6 +16,10 @@ export function resolveFieldFromData(field: string, data: unknown): unknown {
   }
   if (value !== undefined) return value;
 
+  if (isPlainRecord(data.data) && field in data.data) {
+    return data.data[field];
+  }
+
   const rawFieldValues = data.fieldValues;
   if (Array.isArray(rawFieldValues)) {
     for (const entry of rawFieldValues) {
@@ -50,6 +54,10 @@ export const replacePlaceholders = (text: string, data: unknown): string => {
       } catch {
         // Keep original value when date parsing fails.
       }
+    }
+
+    if (Array.isArray(value)) {
+      return value.map((item) => String(item)).join(", ");
     }
 
     return String(value);

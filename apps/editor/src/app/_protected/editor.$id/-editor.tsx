@@ -8,6 +8,10 @@ const WireframeBoard = React.lazy(
   () => import("@/features/editor/components/wireframe/WireframeBoard"),
 );
 
+const CMSWorkspace = React.lazy(
+  () => import("@/features/cms/components/CMSWorkspace"),
+);
+
 type EditorProps = {
   id: string;
 };
@@ -24,9 +28,13 @@ export default function Editor(_props: EditorProps) {
 
   return (
     <div className="flex-1 w-full h-full flex flex-col bg-background text-foreground relative">
-      {mode !== "wireframe" && <DynamicPagePreviewBar />}
+      {mode !== "wireframe" && mode !== "cms" && <DynamicPagePreviewBar />}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {mode === "wireframe" ? (
+        {mode === "cms" ? (
+          <React.Suspense fallback={null}>
+            <CMSWorkspace />
+          </React.Suspense>
+        ) : mode === "wireframe" ? (
           <React.Suspense fallback={null}>
             <WireframeBoard />
           </React.Suspense>

@@ -10,6 +10,7 @@ const SURFACES: { id: EditorSurface; label: string }[] = [
   { id: "design", label: "Design" },
   { id: "wireframe", label: "Wireframe" },
   { id: "code", label: "Code" },
+  { id: "cms", label: "CMS" },
 ];
 
 export default function ModeSwitch() {

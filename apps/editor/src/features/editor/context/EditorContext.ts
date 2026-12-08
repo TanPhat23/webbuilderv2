@@ -30,8 +30,8 @@ export interface EditorContextType {
   projectId: string | null;
   userId: string | null;
   editor: UseEditorReturn;
-  mode: "editor" | "wireframe";
-  setMode: (mode: "editor" | "wireframe") => void;
+  mode: "editor" | "wireframe" | "cms";
+  setMode: (mode: "editor" | "wireframe" | "cms") => void;
   editingMode: "visual" | "code";
   setEditingMode: (mode: "visual" | "code") => void;
   pageId: string;

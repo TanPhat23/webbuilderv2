@@ -479,6 +479,12 @@ function lookupBindingValue(
     if (typeof cur === "string" || typeof cur === "number") {
       return String(cur);
     }
+    if (isRecord(data.data) && key in data.data) {
+      const dv = data.data[key];
+      if (typeof dv === "string" || typeof dv === "number") {
+        return String(dv);
+      }
+    }
     const rawFieldValues = data.fieldValues;
     if (Array.isArray(rawFieldValues)) {
       for (const entry of rawFieldValues) {

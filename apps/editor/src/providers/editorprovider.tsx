@@ -37,7 +37,7 @@ export default function EditorProvider({
 }: EditorProviderProps) {
   const search = useSearch({ strict: false }) as { page?: string };
   const pageId = search.page || "";
-  const [mode, setMode] = useState<"editor" | "wireframe">("editor");
+  const [mode, setMode] = useState<"editor" | "wireframe" | "cms">("editor");
   const [editingMode, setEditingMode] = useState<"visual" | "code">("visual");
   const settingsOpen = useEditorChromeStore((s) => s.settingsOpen);
   const setSettingsOpen = useEditorChromeStore((s) => s.setSettingsOpen);

@@ -1,12 +1,16 @@
 import {
   AlignLeft,
+  Braces,
   Calendar,
   FileText,
   Hash,
+  Image as ImageIcon,
+  Images,
   Link2,
   List,
   ListChecks,
   Mail,
+  Network,
   ToggleLeft,
   Type,
   type LucideIcon,
@@ -32,12 +36,12 @@ export const FIELD_TYPE_META: Readonly<Record<FieldType, FieldTypeMeta>> = {
   },
   richtext: {
     label: "Rich Text",
-    description: "Formatted text with headings",
+    description: "Formatted text with headings and links",
     icon: FileText,
   },
   number: {
     label: "Number",
-    description: "Numeric values and counts",
+    description: "Numeric values, prices, and counts",
     icon: Hash,
   },
   boolean: {
@@ -57,18 +61,38 @@ export const FIELD_TYPE_META: Readonly<Record<FieldType, FieldTypeMeta>> = {
   },
   url: {
     label: "URL",
-    description: "Web link or image URL",
+    description: "Web link",
     icon: Link2,
+  },
+  image: {
+    label: "Image",
+    description: "Single image URL with preview",
+    icon: ImageIcon,
+  },
+  gallery: {
+    label: "Gallery",
+    description: "Multiple image URLs",
+    icon: Images,
   },
   select: {
     label: "Select",
-    description: "Single option value",
+    description: "Single option from configured choices",
     icon: List,
   },
   multiselect: {
     label: "Multi-Select",
-    description: "Comma-separated tag list",
+    description: "Multiple tags from configured choices",
     icon: ListChecks,
+  },
+  relation: {
+    label: "Relation",
+    description: "Reference item(s) in another collection",
+    icon: Network,
+  },
+  json: {
+    label: "JSON",
+    description: "Structured JSON object or array",
+    icon: Braces,
   },
 };
 

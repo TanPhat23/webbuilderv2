@@ -9,7 +9,32 @@ import { Switch } from "@/components/ui/switch";
 import { normalizeAllowedRoles } from "@webbuilder/site-runtime/auth";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useCMSContext } from "../provider/CMSProvider";
+import type {
+  AccessMode,
+  ContentAccessPolicy,
+} from "../interfaces/cms.interface";
 import { buildPublicCollectionEndpoint } from "../services/webhook.service";
+
+const POLICY_OPS: ReadonlyArray<{
+  readonly key: keyof ContentAccessPolicy;
+  readonly label: string;
+  readonly hint: string;
+}> = [
+  { key: "read", label: "Read", hint: "Who can list and view items" },
+  { key: "create", label: "Create", hint: "Who can submit new items" },
+  { key: "update", label: "Update", hint: "Who can edit existing items" },
+  { key: "delete", label: "Delete", hint: "Who can remove items" },
+];
+
+const POLICY_MODES: ReadonlyArray<{
+  readonly value: AccessMode;
+  readonly label: string;
+}> = [
+  { value: "none", label: "Private (Editor only)" },
+  { value: "public", label: "Public (Anyone)" },
+  { value: "authenticated", label: "Signed-in users" },
+  { value: "owner", label: "Record owner only" },
+];
 
 type McpPayloadMode = "list_items" | "upsert_items";
 
@@ -179,13 +204,86 @@ export function CMSAccessView({
     }
   };
 
+  const effectivePolicy: ContentAccessPolicy = selectedType.accessPolicy ?? {
+    read: {
+      mode: publicRead
+        ? "public"
+        : authRead && ownerScoped
+          ? "owner"
+          : authRead
+            ? "authenticated"
+            : "none",
+    },
+    create: {
+      mode: publicCreate ? "public" : authCreate ? "authenticated" : "none",
+    },
+    update: { mode: ownerScoped ? "owner" : "none" },
+    delete: { mode: ownerScoped ? "owner" : "none" },
+  };
+
+  const handlePolicyModeChange = (
+    op: keyof ContentAccessPolicy,
+    mode: AccessMode,
+  ): void => {
+    const nextPolicy: ContentAccessPolicy = {
+      ...effectivePolicy,
+      [op]: { mode },
+    };
+    updateTypeMutation.mutate(
+      { id: selectedType.id, data: { accessPolicy: nextPolicy } },
+      {
+        onSuccess: () => toast.success(`Updated ${op} access policy`),
+        onError: () => toast.error("Failed to update access policy"),
+      },
+    );
+  };
+
   return (
     <div className="flex-1 overflow-y-auto p-6">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <Lock className="size-4 text-muted-foreground" />
+            4-Operation Access Matrix
+          </h3>
+          <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-card/40">
+            {POLICY_OPS.map((op) => (
+              <div
+                key={op.key}
+                className="flex items-center justify-between gap-4 px-4 py-3"
+              >
+                <div>
+                  <div className="text-xs font-medium text-foreground">
+                    {op.label}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {op.hint}
+                  </div>
+                </div>
+                <select
+                  aria-label={`${op.label} access mode`}
+                  value={effectivePolicy[op.key].mode}
+                  disabled={updateTypeMutation.isPending}
+                  onChange={(e) =>
+                    handlePolicyModeChange(op.key, e.target.value as AccessMode)
+                  }
+                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+                >
+                  {POLICY_MODES.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Globe className="size-4 text-muted-foreground" />
-            Access Policy
+            Advanced &amp; Legacy Flags
           </h3>
           <div className="divide-y divide-border/50 rounded-xl border border-border/60 bg-card/40">
             <div className="flex items-center justify-between gap-4 px-5 py-4">

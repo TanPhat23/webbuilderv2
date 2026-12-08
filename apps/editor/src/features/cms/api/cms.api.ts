@@ -329,3 +329,41 @@ export const getPublicContentItem = createServerFn({ method: "GET" })
       token,
     );
   });
+
+const ReorderContentFieldsSchema = z.object({
+  contentTypeId: z.string().min(1),
+  fieldIds: z.array(z.string().min(1)).min(1),
+});
+
+export const reorderContentFields = createServerFn({ method: "POST" })
+  .validator((data: z.infer<typeof ReorderContentFieldsSchema>) =>
+    ReorderContentFieldsSchema.parse(data),
+  )
+  .handler(async ({ data }): Promise<ContentField[]> => {
+    const { token } = await getAuthToken();
+    return cmsService.reorderContentFields(
+      data.contentTypeId,
+      data.fieldIds,
+      token,
+    );
+  });
+
+const BulkContentItemsSchema = z.object({
+  contentTypeId: z.string().min(1),
+  action: z.enum(["publish", "unpublish", "archive", "delete"]),
+  ids: z.array(z.string().min(1)).min(1),
+});
+
+export const bulkContentItems = createServerFn({ method: "POST" })
+  .validator((data: z.infer<typeof BulkContentItemsSchema>) =>
+    BulkContentItemsSchema.parse(data),
+  )
+  .handler(async ({ data }): Promise<{ action: string; processed: number }> => {
+    const { token } = await getAuthToken();
+    return cmsService.bulkContentItems(
+      data.contentTypeId,
+      data.action,
+      data.ids,
+      token,
+    );
+  });
