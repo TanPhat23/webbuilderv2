@@ -10,6 +10,7 @@ import { useCollectionQuery } from "./collectionCache";
 import { listElementQuery } from "./collectionQuery";
 import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "./cmsItemScope";
 import { readRepeat } from "../elements/lib/repeat";
+import { useApiDataSource } from "./useApiItems";
 
 const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -39,9 +40,19 @@ export function PreviewCMSCollection({
 }): React.JSX.Element | null {
   const scope = useCmsItemScope();
   const repeat = readRepeat(element.settings);
+  const isApiSource = element.settings?.sourceType === "api";
   // A .map() list renders the array its code computes and reads nothing itself.
-  const query = listElementQuery(element, boundWhere, boundSearch);
-  const { data: fetched, loading, error } = useCollectionQuery(query);
+  const query = isApiSource ? null : listElementQuery(element, boundWhere, boundSearch);
+  const collectionResult = useCollectionQuery(query);
+  const apiResult = useApiDataSource({
+    enabled: !repeat && isApiSource,
+    url: element.settings?.apiUrl,
+    dataPath: element.settings?.apiDataPath,
+    limit: element.settings?.limit,
+  });
+  const fetched = isApiSource ? apiResult.items : collectionResult.data;
+  const loading = isApiSource ? apiResult.loading : collectionResult.loading;
+  const error = isApiSource ? apiResult.error : collectionResult.error;
 
   const renderItem = (item: unknown, index: number): React.ReactNode => {
     const record = toRecord(item) ?? {};

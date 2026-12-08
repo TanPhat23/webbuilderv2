@@ -12,6 +12,7 @@ import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionType
 import type { ContentItem } from "@/features/cms/interfaces/cms.interface";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
+import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
 
 /** Values a `.map()` shows on the canvas when it has no collection items to show: its card, once. */
 const ONE_SAMPLE: ReadonlyArray<Record<string, unknown>> = [{}];
@@ -38,9 +39,17 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
     sortOrder = "desc",
   } = settings;
 
+  const isApiSource = settings.sourceType === "api";
+  const apiResult = useApiDataSource({
+    enabled: isApiSource,
+    url: settings.apiUrl,
+    dataPath: settings.apiDataPath,
+    limit,
+  });
+
   const limitedItems = useCMSItems({
     data,
-    contentTypeId,
+    contentTypeId: isApiSource ? undefined : contentTypeId,
     limit,
     sortBy,
     sortOrder,
@@ -67,12 +76,41 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
     );
   }
 
+  if (isApiSource) {
+    if (!settings.apiUrl?.trim()) {
+      return (
+        <CMSEmptyState
+          {...rootProps}
+          title="Data List"
+          description="Enter an API URL in settings"
+        />
+      );
+    }
+    return (
+      <LayoutGroup>
+        <CMSCollectionView element={cmsElement} rootProps={rootProps} mode="edit">
+          {apiResult.items.map((item, index) => (
+            <React.Fragment key={String(item.id ?? index)}>
+              {cmsElement.elements?.length ? (
+                <ChildElements elements={cmsElement.elements} data={item} />
+              ) : (
+                <div className="border rounded-lg p-4 bg-white shadow-sm text-xs">
+                  {String(item.title ?? item.name ?? `Item ${index + 1}`)}
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </CMSCollectionView>
+      </LayoutGroup>
+    );
+  }
+
   if (!contentTypeId) {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="Collection List"
-        description="Choose a collection in settings"
+        title="Data List"
+        description="Choose a collection or API URL in settings"
       />
     );
   }

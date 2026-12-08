@@ -366,6 +366,9 @@ export interface AsideElement extends Element<"Aside"> {
 }
 
 export interface CMSContentSettings {
+  sourceType?: "collection" | "api";
+  apiUrl?: string;
+  apiDataPath?: string;
   contentTypeId?: string;
   displayMode?: "list" | "grid" | "single";
   limit?: number;

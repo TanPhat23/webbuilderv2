@@ -52,9 +52,9 @@ const ELEMENT_METADATA: Record<ElementType, { icon: IconName; label: string }> =
   Popover: { icon: "Frame", label: "Popover" },
   Carousel: { icon: "SlidersHorizontal", label: "Carousel" },
   List: { icon: "List", label: "List" },
-  CMSContentList: { icon: "ListTree", label: "Collection List" },
-  CMSContentItem: { icon: "Database", label: "Collection Item" },
-  CMSContentGrid: { icon: "LayoutGrid", label: "Collection Grid" },
+  CMSContentList: { icon: "ListTree", label: "Data List" },
+  CMSContentItem: { icon: "Database", label: "Data Item" },
+  CMSContentGrid: { icon: "LayoutGrid", label: "Data Grid" },
 };
 
 interface ElementHolder {
