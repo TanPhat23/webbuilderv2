@@ -6,12 +6,12 @@ import { SiteNavigationProvider, type SiteNavigationContextValue } from "../pack
 import { useTable } from "../packages/site-runtime/src/preview/useTable";
 
 const navigation = (projectId?: string): SiteNavigationContextValue => ({
-  mode: "subdomain",
+  mode: { kind: "domain", subdomain: "shop" },
   projectId,
   pages: [],
   currentPath: "/",
   navigate: () => undefined,
-}) as SiteNavigationContextValue;
+});
 
 function Probe({ table }: { table: unknown }): ReactElement {
   const t = useTable(table, { limit: 5 });

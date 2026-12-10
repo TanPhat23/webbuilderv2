@@ -47,9 +47,10 @@ const IDLE_STORE = new TableStore(createAppDataClient({ projectId: "" }));
 export function useTable(table: unknown, options?: TableOptions): TableHandle {
   const projectId = useSiteNavigationOptional()?.projectId ?? "";
   const name = typeof table === "string" ? table : "";
-  const browser = typeof window !== "undefined";
-  const store = browser && projectId !== "" ? storeFor(projectId) : IDLE_STORE;
-  const active = browser && projectId !== "" && name !== "";
+  // Whether the table can be read depends only on what the page says, never on `window`: the
+  // server and the browser's first render must agree (both loading), or hydration would mismatch.
+  const active = projectId !== "" && name !== "";
+  const store = active && typeof window !== "undefined" ? storeFor(projectId) : IDLE_STORE;
   const key = active ? TableStore.key(name, options) : null;
   // Options arrive as a new object every render; the key says whether they changed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
