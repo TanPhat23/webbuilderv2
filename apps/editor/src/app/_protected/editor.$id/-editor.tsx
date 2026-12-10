@@ -9,7 +9,7 @@ const WireframeBoard = React.lazy(
 );
 
 const CMSWorkspace = React.lazy(
-  () => import("@/features/cms/components/CMSWorkspace"),
+  () => import("@/features/editor/components/CMSWorkspaceHost"),
 );
 
 type EditorProps = {

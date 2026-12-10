@@ -327,10 +327,7 @@ test("boundary rule 5: zero top-level layer cycles across src/*", () => {
   );
 });
 
-// Known failure: cms and interactions import editor hooks (CMSWorkspace, ConditionsPanel,
-// InteractTab), which closes the cycle cms <-> editor <-> interactions. Passing those hooks in as
-// props would break it. `todo` keeps the failure listed in every run without failing CI.
-test("boundary rule 6: zero cross-feature cycles across src/features/*", { todo: "cms <-> editor <-> interactions" }, () => {
+test("boundary rule 6: zero cross-feature cycles across src/features/*", () => {
   const { features } = buildSourceGraphs();
   const cycles = findStronglyConnectedComponents(features);
   assert.deepEqual(

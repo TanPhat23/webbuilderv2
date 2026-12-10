@@ -14,9 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useEditorContext } from "@/features/editor/context/EditorContext";
-import { useAddElement } from "@/features/editor/store/selectors/element-selectors";
-import { useSetSelectedElement } from "@/features/editor/store/selectors/selection-selectors";
+import type { CMSEditorHost } from "../editor-host";
 import { createPage } from "@/features/projects/api/page.api";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
 import type { Page } from "@/features/pages/interfaces/page.interface";
@@ -44,11 +42,8 @@ import { WebhooksTab } from "./WebhooksTab";
 
 type WorkspaceTab = "spreadsheet" | "fields" | "access";
 
-function CMSWorkspaceInner(): React.ReactElement {
-  const { projectId, pageId, setMode, setEditingMode, renderMcpConnectPanel } =
-    useEditorContext();
-  const addElement = useAddElement();
-  const setSelectedElement = useSetSelectedElement();
+function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.ReactElement {
+  const { projectId, pageId, setMode, setEditingMode, renderMcpConnectPanel, addElement, setSelectedElement } = host;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -427,11 +422,10 @@ function CMSWorkspaceInner(): React.ReactElement {
   );
 }
 
-export default function CMSWorkspace(): React.ReactElement {
-  const { projectId } = useEditorContext();
+export default function CMSWorkspace({ host }: { readonly host: CMSEditorHost }): React.ReactElement {
   return (
-    <CMSProvider projectId={projectId ?? undefined}>
-      <CMSWorkspaceInner />
+    <CMSProvider projectId={host.projectId ?? undefined}>
+      <CMSWorkspaceInner host={host} />
     </CMSProvider>
   );
 }

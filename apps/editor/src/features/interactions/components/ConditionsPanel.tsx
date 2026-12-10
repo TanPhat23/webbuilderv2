@@ -10,7 +10,7 @@ import {
   type StyleConditionRule,
   type VisibilityCondition,
 } from "@webbuilder/site-runtime/interactions/conditions";
-import { useUpdateElement } from "@/features/editor";
+import { getInteractionsEditorAdapter } from "../editor-bridge";
 
 interface ConditionsPanelProps {
   readonly element: EditorElement;
@@ -43,7 +43,7 @@ export function ConditionsPanel({
   element,
   variableNames,
 }: ConditionsPanelProps): React.JSX.Element {
-  const updateElement = useUpdateElement();
+  const updateElement = getInteractionsEditorAdapter().useUpdateElement();
   const conditions = readElementConditions(element);
   const visibleWhen = conditions?.visibleWhen ?? null;
   const styleWhen = conditions?.styleWhen ?? [];
