@@ -72,3 +72,21 @@ test('server error codes map to actions', () => {
   assert.equal(classifyServerError('VALIDATION_ERROR', 'bad').message, 'bad');
   assert.equal(classifyServerError('PROCESS_ERROR').blocking, false);
 });
+
+test('client errors keep the machine-readable code and body so callers can act on them', () => {
+  const body = { code: 'needs_confirmation', error: 'destructive changes need confirmation', plan: { highest: 'destructive' } };
+  const e = parseErrorResponse(409, JSON.stringify(body));
+  assert.equal(e.code, 'needs_confirmation');
+  assert.deepEqual(e.body, body);
+  assert.equal(e.message, 'destructive changes need confirmation');
+});
+
+test('server errors never expose their body or code', () => {
+  const e = parseErrorResponse(500, JSON.stringify({ code: 'x', error: 'boom', message: 'ERROR: relation "t" does not exist' }));
+  assert.equal(e.code, undefined);
+  assert.equal(e.body, undefined);
+});
+
+test('an error without a code has none', () => {
+  assert.equal(parseErrorResponse(404, JSON.stringify({ error: 'nope' })).code, undefined);
+});

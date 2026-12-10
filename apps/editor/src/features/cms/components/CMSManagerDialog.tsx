@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppDataWorkspace } from "@/features/appdata";
 import { CMSProvider, useCMSContext } from "../provider/CMSProvider";
 import { CMSAccessView } from "./CMSAccessView";
 import {
@@ -121,6 +122,7 @@ function CMSStudioShell({
       <CMSNavigationRail
         activeSection={activeSection}
         onSelectCollections={() => setActiveSection("collections")}
+        onSelectTables={() => setActiveSection("tables")}
         onSelectWebhooks={() => setActiveSection("webhooks")}
         onSelectMcp={() => setActiveSection("mcp")}
         isAdding={isAddingType}
@@ -128,7 +130,13 @@ function CMSStudioShell({
       />
 
       <main className="relative flex flex-1 min-w-0 flex-col overflow-hidden bg-background">
-        {activeSection === "webhooks" ? (
+        {activeSection === "tables" ? (
+          projectId ? (
+            <AppDataWorkspace projectId={projectId} />
+          ) : (
+            <p className="p-6 text-xs text-muted-foreground">No project selected.</p>
+          )
+        ) : activeSection === "webhooks" ? (
           <>
             <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6">
               <div className="flex min-w-0 items-center gap-2.5">

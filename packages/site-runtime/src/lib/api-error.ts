@@ -24,6 +24,10 @@ export class ApiError extends Error {
     readonly kind: ApiErrorKind,
     readonly details: {
       fields?: FieldError[];
+      /** The server's machine-readable reason, such as "version_conflict". Never set for 5xx. */
+      code?: string;
+      /** The parsed response body, for callers that act on extra data. Never set for 5xx. */
+      body?: Record<string, unknown>;
       requestId?: string;
       method?: string;
       url?: string;
@@ -34,6 +38,14 @@ export class ApiError extends Error {
 
   get fields(): FieldError[] {
     return this.details.fields ?? [];
+  }
+
+  get code(): string | undefined {
+    return this.details.code;
+  }
+
+  get body(): Record<string, unknown> | undefined {
+    return this.details.body;
   }
 
   get requestId(): string | undefined {
@@ -103,6 +115,9 @@ export function parseErrorResponse(
 
   return new ApiError(message, status, kind, {
     fields,
+    // 5xx bodies hold internals, so they never reach callers (see above).
+    code: kind === "server" ? undefined : readNonEmptyString(body.code),
+    body: kind === "server" || Object.keys(body).length === 0 ? undefined : body,
     requestId: readNonEmptyString(body.requestId),
     method: context.method,
     url: context.url,
