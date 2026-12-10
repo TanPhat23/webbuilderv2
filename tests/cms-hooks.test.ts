@@ -204,7 +204,7 @@ test('createContentItem ignores calls without a type and rejects invalid items',
 
   await act(async () => m.current.selectType('t1'));
   await dom.settle();
-  assert.throws(() => m.current.createContentItem({ title: '', slug: 'b', published: false }), /Title is required/);
+  assert.throws(() => m.current.createContentItem({ title: 'a', slug: 'b', published: 'yes' as unknown as boolean }), /boolean/);
   assert.equal(backend.writes().length, 0);
 });
 
