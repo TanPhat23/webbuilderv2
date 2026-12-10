@@ -7,6 +7,10 @@ import { ALL_ELEMENT_TYPES } from "../apps/editor/src/features/editor/constants/
 import { getView } from "@webbuilder/site-runtime/elements/registry";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
+// Overlays render nothing while closed, and an open one renders into a portal
+// that only exists in the browser, so their root is never in static markup.
+const OVERLAY_TYPES = new Set<string>(["Dialog", "Drawer", "Popover"]);
+
 for (const type of ALL_ELEMENT_TYPES) {
   test(`${type} shares markup across edit and preview`, async () => {
     const element = {
@@ -36,7 +40,7 @@ for (const type of ALL_ELEMENT_TYPES) {
         style: { ...rootProps.style, cursor: "inherit", userSelect: "auto" },
       },
     }));
-    assert.ok(preview.includes('id="sample"'));
+    if (!OVERLAY_TYPES.has(type)) assert.ok(preview.includes('id="sample"'));
     assert.equal(edit.replace(/ (?:draggable|contentEditable|data-element-type)="[^"]*"/gi, "")
       .replace(/;cursor:inherit;user-select:auto/g, ""), preview);
   });

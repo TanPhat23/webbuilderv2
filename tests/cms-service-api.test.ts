@@ -52,14 +52,15 @@ const route = (r: Recorded) => [r.method, r.url.pathname];
 
 // ------------------------------------------------------------------ schema
 
-test('schemas require non-empty names, titles, slugs and types', () => {
+test('schemas require non-empty names and types, while an item needs no title or slug', () => {
   assert.equal(schema.ContentTypeFormSchema.safeParse({ name: '' }).success, false);
   assert.equal(schema.ContentTypeFormSchema.safeParse({ name: 'Post' }).success, true);
   assert.equal(schema.ContentFieldFormSchema.safeParse({ name: 'a', type: '', required: false }).success, false);
   assert.equal(schema.ContentFieldFormSchema.safeParse({ name: 'a', type: 'text', required: true }).success, true);
-  const bad = schema.ContentItemFormSchema.safeParse({ title: '', slug: '', published: false });
-  assert.equal(bad.success, false);
-  if (!bad.success) assert.deepEqual(bad.error.issues.map((i) => i.message).sort(), ['Slug is required', 'Title is required']);
+  // CMS v2 derives an item's title and slug from its data, so neither is required.
+  assert.equal(schema.ContentItemFormSchema.safeParse({ title: '', slug: '', published: false }).success, true);
+  assert.equal(schema.ContentItemFormSchema.safeParse({ status: 'archived' }).success, true);
+  assert.equal(schema.ContentItemFormSchema.safeParse({ status: 'bogus' }).success, false);
 });
 
 test('the cms barrel re-exports the service and api', () => {
@@ -255,7 +256,7 @@ test('server function validators reject malformed input before any request', asy
     () => api.getContentTypeById({ data: { id: '' } }),
     () => api.createContentType({ data: { name: '' } }),
     () => api.getContentFieldById({ data: { contentTypeId: 't', fieldId: '' } }),
-    () => api.createContentItem({ data: { contentTypeId: 't', data: { title: '', slug: 's', published: true } } }),
+    () => api.createContentItem({ data: { contentTypeId: '', data: { title: 'a', slug: 's', published: true } } }),
     () => api.getPublicContentItem({ data: { contentTypeId: 't', slug: '' } }),
     () => api.listPublicContent({ data: { limit: -1 } }),
   ];

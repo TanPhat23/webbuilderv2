@@ -82,6 +82,9 @@ function sampleFor(type: ElementType): EditorElement {
     case "Footer":
     case "Article":
     case "Aside":
+    case "Dialog":
+    case "Drawer":
+    case "Popover":
     case "CMSContentList":
     case "CMSContentGrid":
     case "CMSContentItem":
@@ -90,11 +93,13 @@ function sampleFor(type: ElementType): EditorElement {
         ...(type.startsWith("CMS") ? { settings: { contentTypeId: "posts", limit: 6 } } : {}),
         elements: [{ id: `child_${type}`, type: "Span", pageId: PAGE, parentId: `el_${type}`, content: "Inner", styles: {}, settings: null }],
       } as unknown as EditorElement;
+    default:
+      throw new Error(`no sample element for ${type}; add a case to sampleFor`);
   }
 }
 
 test("every ElementType in ALL_ELEMENT_TYPES has a codec and round-trips with zero diff", async () => {
-  assert.equal(ALL_ELEMENT_TYPES.length, 34);
+  assert.equal(ALL_ELEMENT_TYPES.length, 37);
   for (const type of ALL_ELEMENT_TYPES) {
     assert.ok(ELEMENT_CODECS[type], `missing codec for ${type}`);
     const tree = [sampleFor(type)];

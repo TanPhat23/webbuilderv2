@@ -51,7 +51,7 @@ test('flattenContentItemRecord lifts named field values to top-level keys', () =
     ],
   }));
   assert.deepEqual(out, {
-    id: 'i1', contentTypeId: 't1', slug: 'hello', title: 'Hello', published: true,
+    id: 'i1', contentTypeId: 't1', slug: 'hello', title: 'Hello', published: true, status: 'published',
     createdAt: '2026-01-01', updatedAt: '2026-01-02',
     contentType: { id: 't1' }, body: 'text', rating: 0,
   });
@@ -60,7 +60,13 @@ test('flattenContentItemRecord lifts named field values to top-level keys', () =
 test('flattenContentItemRecord omits contentType when absent and tolerates no field values', () => {
   const out = flattenContentItemRecord(item());
   assert.equal('contentType' in out, false);
-  assert.equal(Object.keys(out).length, 7);
+  assert.equal(Object.keys(out).length, 8);
+});
+
+test('flattenContentItemRecord takes status from the item, else derives it from published', () => {
+  assert.equal(flattenContentItemRecord(item({ published: false })).status, 'draft');
+  assert.equal(flattenContentItemRecord(item({ published: true })).status, 'published');
+  assert.equal(flattenContentItemRecord(item({ published: true, status: 'archived' })).status, 'archived');
 });
 
 // ------------------------------------------------------------ public reads

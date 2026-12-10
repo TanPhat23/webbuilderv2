@@ -1,106 +1,17 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { CompiledBindingsHook } from "./codeRuntime";
 import type { RuntimeBindingsMap, RuntimeElementBindings } from "./elementBindings";
 import type { PageProgram } from "../program/types";
-import { evaluatePageProgram } from "../program/pageProgram";
-import { useCollectionCache } from "./collectionCache";
-import { collectionQueryKey } from "./collectionQuery";
+import {
+  CodeBindingsStoreContext,
+  createBindingsStore,
+  useElementCodeBindings,
+  readThemeTokens,
+  useProgramBindings,
+  type BindingsStore,
+} from "./ProgramBindings";
 
-const EMPTY_BINDINGS: RuntimeBindingsMap = {};
-
-interface BindingsStore {
-  get(): RuntimeBindingsMap;
-  /** What the page shows before its code runs: the program's first frame, or nothing. */
-  initial(): RuntimeBindingsMap;
-  set(next: RuntimeBindingsMap): void;
-  /** Back to the initial bindings, e.g. when the code changes or fails. */
-  reset(): void;
-  setInitial(next: RuntimeBindingsMap): void;
-  subscribe(listener: () => void): () => void;
-}
-
-function createBindingsStore(initial: RuntimeBindingsMap): BindingsStore {
-  let base = initial;
-  let current: RuntimeBindingsMap | null = null;
-  const listeners = new Set<() => void>();
-  const notify = (): void => {
-    for (const listener of listeners) listener();
-  };
-  return {
-    get: () => current ?? base,
-    initial: () => base,
-    set(next) {
-      if (next === current) return;
-      current = next;
-      notify();
-    },
-    reset() {
-      if (current === null) return;
-      current = null;
-      notify();
-    },
-    setInitial(next) {
-      if (next === base) return;
-      base = next;
-      if (current === null) notify();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
-const CodeBindingsContext = createContext<BindingsStore | null>(null);
-
-const noSubscription = (): (() => void) => () => {};
-
-/**
- * One element's code bindings: the page program's first frame on the server and until the code
- * loads, then the live ones; undefined without page code or when the program cannot compute them.
- */
-export function useElementCodeBindings(elementId: string): RuntimeElementBindings | undefined {
-  const store = useContext(CodeBindingsContext);
-  return useSyncExternalStore(
-    store ? store.subscribe : noSubscription,
-    () => store?.get()[elementId],
-    () => store?.initial()[elementId],
-  );
-}
-
-/** The bindings a page program computes with the collection items this page has loaded. */
-function useProgramBindings(program: PageProgram | undefined, theme: Readonly<Record<string, unknown>>): RuntimeBindingsMap {
-  const cache = useCollectionCache();
-  // Recomputed as the page's collections load.
-  const version = useSyncExternalStore(cache.subscribe, cache.getVersion, cache.getVersion);
-  return useMemo(
-    () =>
-      program
-        ? evaluatePageProgram(program, {
-            collection: (query) => cache.read(collectionQueryKey(query))?.data ?? [],
-            theme,
-          })
-        : EMPTY_BINDINGS,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- version stands for the cache's contents
-    [program, cache, theme, version],
-  );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Flat primitive entries of the project's styles, exposed to page code as `@/theme`. */
-export function readThemeTokens(theme: unknown): Readonly<Record<string, string | number | boolean>> {
-  const tokens: Record<string, string | number | boolean> = {};
-  if (!isRecord(theme)) return tokens;
-  for (const [key, value] of Object.entries(theme)) {
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") tokens[key] = value;
-  }
-  return tokens;
-}
+export { readThemeTokens, useElementCodeBindings };
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -288,7 +199,7 @@ export function CodeBindingsProvider({
   }, [code, runKey, report, store, themeTokens]);
 
   return (
-    <CodeBindingsContext.Provider value={store}>
+    <CodeBindingsStoreContext.Provider value={store}>
       {children}
       {loaded && loaded.key === runKey ? (
         <CodeRuntimeErrorBoundary key={runKey} onError={(error) => report(runKey, error)}>
@@ -298,6 +209,6 @@ export function CodeBindingsProvider({
       {failure && failure.key === runKey ? (
         <CodeRuntimeErrorBanner message={failure.message} onDismiss={() => setFailure(null)} />
       ) : null}
-    </CodeBindingsContext.Provider>
+    </CodeBindingsStoreContext.Provider>
   );
 }

@@ -46,40 +46,68 @@ after(cleanup);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('useFrameThrottledValue commits once per frame with the latest value, and null at once', async () => {
-  let renders = 0;
-  let setter!: (value: number | null) => void;
-  let current: number | null = null;
-  function Probe(): null {
-    const [value, set] = useFrameThrottledValue();
-    renders += 1;
-    setter = set;
-    current = value;
-    return null;
+  // The harness fakes rAF with setTimeout(0), which races the awaits below on a slow machine.
+  // Drive the frames by hand so "before the frame" and "after the frame" are exact.
+  const g = globalThis as unknown as {
+    requestAnimationFrame: (cb: FrameRequestCallback) => number;
+    cancelAnimationFrame: (id: number) => void;
+  };
+  const realRaf = g.requestAnimationFrame;
+  const realCancel = g.cancelAnimationFrame;
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextId = 1;
+  g.requestAnimationFrame = (cb) => {
+    frames.set(nextId, cb);
+    return nextId++;
+  };
+  g.cancelAnimationFrame = (id) => {
+    frames.delete(id);
+  };
+  const runFrame = async (): Promise<void> => {
+    const due = [...frames.values()];
+    frames.clear();
+    await act(() => {
+      for (const cb of due) cb(0);
+    });
+  };
+
+  try {
+    let renders = 0;
+    let setter!: (value: number | null) => void;
+    let current: number | null = null;
+    function Probe(): null {
+      const [value, set] = useFrameThrottledValue();
+      renders += 1;
+      setter = set;
+      current = value;
+      return null;
+    }
+    await render(h(Probe));
+    const base = renders;
+
+    await act(() => {
+      for (let y = 1; y <= 50; y++) setter(y);
+    });
+    assert.equal(renders, base, 'no state commit per pointer event');
+    assert.equal(current, null);
+    assert.equal(frames.size, 1, 'fifty events schedule one frame');
+
+    await runFrame();
+    assert.equal(current, 50, 'the frame commits the latest value');
+    assert.equal(renders, base + 1, 'one render for fifty events');
+
+    await act(() => {
+      setter(70);
+      setter(null);
+    });
+    assert.equal(current, null, 'null commits immediately');
+    assert.equal(frames.size, 0, 'null cancels the pending frame');
+    await runFrame();
+    assert.equal(current, null, 'the cancelled frame does not resurrect the value');
+  } finally {
+    g.requestAnimationFrame = realRaf;
+    g.cancelAnimationFrame = realCancel;
   }
-  await render(h(Probe));
-  const base = renders;
-
-  await act(() => {
-    for (let y = 1; y <= 50; y++) setter(y);
-  });
-  assert.equal(renders, base, 'no state commit per pointer event');
-  assert.equal(current, null);
-
-  await act(async () => {
-    await sleep(30);
-  });
-  assert.equal(current, 50, 'the frame commits the latest value');
-  assert.equal(renders, base + 1, 'one render for fifty events');
-
-  await act(() => {
-    setter(70);
-    setter(null);
-  });
-  assert.equal(current, null, 'null commits immediately');
-  await act(async () => {
-    await sleep(30);
-  });
-  assert.equal(current, null, 'the cancelled frame does not resurrect the value');
 });
 
 test('CanvasStage memoizes the site content so pointer-frame state does not re-render it', () => {

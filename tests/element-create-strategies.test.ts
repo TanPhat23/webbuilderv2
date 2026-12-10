@@ -17,7 +17,7 @@ const build = (type: ElementType, extra: Record<string, unknown> = {}) =>
   } as never) as Record<string, any>;
 
 test('every element type has a strategy that preserves identity fields', () => {
-  assert.equal(ALL_TYPES.length, 34);
+  assert.equal(ALL_TYPES.length, 37);
   for (const type of ALL_TYPES) {
     const el = build(type, { src: '/a.png', href: '/b' });
     assert.equal(el.id, `id-${type}`, type);
