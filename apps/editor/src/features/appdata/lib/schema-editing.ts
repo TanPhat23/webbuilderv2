@@ -150,6 +150,11 @@ export function removeColumn(schema: AppSchema, tableId: string, columnId: strin
   }));
 }
 
+/** Modes that carry a list of roles. */
+export function usesRoles(mode: AccessMode | undefined): boolean {
+  return mode === "roles" || mode === "owner_or_roles";
+}
+
 export function setAccess(
   schema: AppSchema,
   tableId: string,
@@ -159,7 +164,7 @@ export function setAccess(
 ): AppSchema {
   return mapTable(schema, tableId, (t) => ({
     ...t,
-    access: { ...t.access, [operation]: mode === "roles" ? { mode, roles } : { mode } },
+    access: { ...t.access, [operation]: usesRoles(mode) ? { mode, roles } : { mode } },
   }));
 }
 
@@ -171,6 +176,12 @@ export function validateSchema(schema: AppSchema): string[] {
     const tp = nameProblem(t.name, tableNames, "table");
     if (tp) problems.push(`Table "${t.name}": ${tp}`);
     tableNames.push(t.name);
+    for (const op of ["read", "create", "update", "delete"] as const) {
+      const rule = t.access[op];
+      if (usesRoles(rule.mode) && (rule.roles ?? []).length === 0) {
+        problems.push(`${t.name}: list at least one role for "${op}", or choose who else may do it`);
+      }
+    }
     const columnNames: string[] = [];
     for (const c of t.columns) {
       const cp = nameProblem(c.name, columnNames, "column");

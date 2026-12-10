@@ -2,7 +2,7 @@ import React from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AccessMode, AppSchema, AppTable, TableAccess } from "../interfaces/appdata.interface";
-import { setAccess } from "../lib/schema-editing";
+import { setAccess, usesRoles } from "../lib/schema-editing";
 
 const MODES: ReadonlyArray<{ value: AccessMode; label: string; hint: string }> = [
   { value: "none", label: "Only me (builders)", hint: "Visitors and signed-in users cannot do this." },
@@ -10,6 +10,7 @@ const MODES: ReadonlyArray<{ value: AccessMode; label: string; hint: string }> =
   { value: "authenticated", label: "Signed-in users", hint: "Any user who is signed in to this site." },
   { value: "owner", label: "The row's owner", hint: "A user can only reach rows they created." },
   { value: "roles", label: "Users with a role", hint: "Signed-in users that hold one of the listed roles." },
+  { value: "owner_or_roles", label: "Owner, or users with a role", hint: "The row's owner, plus signed-in users that hold one of the listed roles." },
 ];
 
 const OPERATIONS: ReadonlyArray<{ key: keyof TableAccess; label: string }> = [
@@ -53,7 +54,7 @@ export function AccessEditor({ table, onEdit, disabled }: Props): React.ReactEle
                 ))}
               </SelectContent>
             </Select>
-            {mode === "roles" ? (
+            {usesRoles(mode) ? (
               <Input
                 disabled={disabled}
                 value={(rule.roles ?? []).join(", ")}
@@ -61,7 +62,7 @@ export function AccessEditor({ table, onEdit, disabled }: Props): React.ReactEle
                 aria-label="Roles"
                 onChange={(e) =>
                   onEdit((s) =>
-                    setAccess(s, table.id, key, "roles", e.target.value.split(",").map((r) => r.trim()).filter((r) => r !== "")),
+                    setAccess(s, table.id, key, mode, e.target.value.split(",").map((r) => r.trim()).filter((r) => r !== "")),
                   )
                 }
                 className="h-8 min-w-40 flex-1 text-xs"

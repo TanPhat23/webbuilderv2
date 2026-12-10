@@ -50,7 +50,7 @@ export interface AppIndex {
   unique?: boolean;
 }
 
-export type AccessMode = "none" | "public" | "authenticated" | "owner" | "roles";
+export type AccessMode = "none" | "public" | "authenticated" | "owner" | "roles" | "owner_or_roles";
 
 export interface AccessRule {
   mode?: AccessMode;

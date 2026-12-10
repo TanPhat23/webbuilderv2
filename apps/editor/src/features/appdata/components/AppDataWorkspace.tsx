@@ -19,6 +19,7 @@ import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type { SchemaPlan } from "../interfaces/appdata.interface";
 import { useAppSchema, type SaveOutcome } from "../hooks/useAppSchema";
 import { addTable, nameProblem, removeTable, renameTable, toName } from "../lib/schema-editing";
+import { TEMPLATES } from "../lib/templates";
 import { AccessEditor } from "./AccessEditor";
 import { ColumnsEditor } from "./ColumnsEditor";
 import { RowsView } from "./RowsView";
@@ -141,8 +142,19 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {!table ? (
-          <div className="flex flex-1 items-center justify-center p-8 text-center text-xs text-muted-foreground">
-            No tables yet. Create one to start storing products, orders, bookings or anything else your app needs.
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-xs text-muted-foreground">
+            <p>No tables yet. Create one to start storing products, orders, bookings or anything else your app needs.</p>
+            {canEdit &&
+              TEMPLATES.map((template) => (
+                <div key={template.id} className="flex max-w-sm flex-col items-center gap-2 rounded-lg border border-border/70 bg-card/40 p-4">
+                  <span className="text-sm font-semibold text-foreground">{template.title}</span>
+                  <span>{template.description}</span>
+                  <span className="text-[11px]">{template.notIncluded}</span>
+                  <Button type="button" size="sm" onClick={() => s.edit(() => template.create())}>
+                    Start with this
+                  </Button>
+                </div>
+              ))}
           </div>
         ) : (
           <>
