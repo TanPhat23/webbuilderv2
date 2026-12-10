@@ -531,9 +531,13 @@ test("boundary rule 10: legacy portal-in-iframe canvas modules are gone and the 
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const callee = node.expression;
       const receiver = callee.expression.getText(sourceFile);
+      // SiteFrame may find the style tags it created itself (tagged ELEMENT_STYLE_ATTR) in the
+      // iframe's own document. Any other head query could be copying Editor stylesheets.
+      const queriesOwnStyleTags = node.arguments.some((arg) => arg.getText(sourceFile).includes("ELEMENT_STYLE_ATTR"));
       if (
         (callee.name.text === "querySelectorAll" || callee.name.text === "querySelector") &&
-        /(^|\.)head$/.test(receiver)
+        /(^|\.)head$/.test(receiver) &&
+        !queriesOwnStyleTags
       ) {
         headQueries.push(node.getText(sourceFile));
       }
