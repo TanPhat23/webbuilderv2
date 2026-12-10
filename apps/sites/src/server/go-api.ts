@@ -522,3 +522,33 @@ export async function loadProjectAuthConfigForRequest(
     previewToken ? () => fetchPreviewProject(projectId, previewToken) : undefined,
   );
 }
+
+/** Sends a table request to the API's visitor routes. */
+export async function forwardAppData(call: {
+  readonly method: "POST" | "PATCH" | "DELETE";
+  readonly path: string;
+  readonly body: string | undefined;
+  readonly headers: Readonly<Record<string, string>>;
+}): Promise<{ readonly status: number; readonly body: unknown }> {
+  const response = await fetch(`${goServerBaseUrl()}${call.path}`, {
+    method: call.method,
+    headers: {
+      Accept: "application/json",
+      ...(call.body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...call.headers,
+    },
+    body: call.body,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (response.status === 204) return { status: 204, body: null };
+  const text = await response.text().catch(() => "");
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { error: "Something went wrong" };
+    }
+  }
+  return { status: response.status, body };
+}

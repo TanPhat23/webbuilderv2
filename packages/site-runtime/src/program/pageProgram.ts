@@ -81,12 +81,31 @@ const REACT = namespace({
 const TEXT = (value: unknown): string =>
   value === null || value === undefined || typeof value === "boolean" ? "" : String(value);
 
+/**
+ * `useTable` where page code is read but not run (the editor canvas, server-side reads): the table
+ * is empty and changes do nothing, so code that uses it still compiles and shows its empty state.
+ */
+const INERT_TABLE_RESULT = Object.freeze({ ok: false, error: "Tables are not available while editing." });
+const useTable = safe(() =>
+  Object.freeze({
+    rows: Object.freeze([]),
+    total: null,
+    loading: false,
+    error: null,
+    insert: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    update: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    remove: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    refresh: noop,
+  }),
+);
+
 function moduleTable(env: ProgramEnv, useCollection: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
   const theme = env.theme ?? {};
   const clsxFn = safe((...args: unknown[]) => clsx(...(args as never[])));
   return {
     react: { ...REACT, default: REACT, "*": REACT },
     "@/cms": { useCollection, "*": namespace({ useCollection }) },
+    "@/data": { useTable, "*": namespace({ useTable }) },
     clsx: { clsx: clsxFn, default: clsxFn, "*": namespace({ clsx: clsxFn, default: clsxFn }) },
     "tailwind-merge": { twMerge: safe((...args: unknown[]) => twMerge(...(args as never[]))) },
     "@/theme": { theme, default: theme, "*": namespace({ theme, default: theme }) },
@@ -120,6 +139,7 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     cn: safe((...args: unknown[]) => runtimeCn(...(args as never[]))),
     React: REACT,
     useCollection,
+    useTable,
   };
 }
 

@@ -254,3 +254,26 @@ test("a local component waiting to be ported is drawn inline and does not stop t
   assert.ok(compiled.ok, compiled.ok ? "" : compiled.error);
   assert.match(compiled.compiledJs, /useState\(0\)/);
 });
+
+test("useTable is available without an import, and from @/data, and is the runtime hook", () => {
+  const ambient = compileOk(
+    preamble({ body: "const orders = useTable('orders', { limit: 5 });" }),
+    [el("t", { codeText: [{ expr: "typeof orders.insert + ':' + orders.rows.length + ':' + orders.loading" }] })],
+  );
+  assert.ok(ambient.includes('__require("@/data").useTable'), ambient);
+  // Without a project or a browser, a table is empty and idle, and its changes are functions.
+  assert.deepEqual(firstBindings(ambient), { t: { text: "function:0:false" } });
+
+  const imported = compileOk(
+    preamble({ imports: 'import { useTable } from "@/data";', body: "const t = useTable('orders');" }),
+    [el("t", { codeText: [{ expr: "t.rows.length" }] })],
+  );
+  assert.deepEqual(firstBindings(imported), { t: { text: "0" } });
+});
+
+test("a module that is not allowlisted is still refused next to @/data", () => {
+  const require = createRuntimeRequire({});
+  assert.equal(typeof require("@/data").useTable, "function");
+  assert.throws(() => require("@/data/extra"), /Disallowed/);
+  assert.throws(() => require("@/database"), /Disallowed/);
+});

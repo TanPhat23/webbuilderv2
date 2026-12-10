@@ -236,6 +236,9 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   if (!declared.has("useCollection") && /\buseCollection\b/.test(`${preamble.top}\n${preamble.body}`)) {
     lines.push('const useCollection = __require("@/cms").useCollection;');
   }
+  if (!declared.has("useTable") && /\buseTable\b/.test(`${preamble.top}\n${preamble.body}`)) {
+    lines.push('const useTable = __require("@/data").useTable;');
+  }
   if (imports.code) lines.push(imports.code);
   if (top.length > 0) lines.push(top.map(emit).join("\n"));
   lines.push("return function useCompiledPageBindings(__wbProps) {");

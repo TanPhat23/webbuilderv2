@@ -248,3 +248,18 @@ test('pages compiled before named scopes still read their list values', () => {
   const inner = scopeForItem(outer, { slug: 'phone' }, 1, { title: 'Phone' }, ['p', 'i']);
   assert.equal(resolveElementBindings(legacy ?? undefined, {}, inner)?.text, 'Phone#3/phone');
 });
+
+test('useTable in the data-only program is empty and inert, so the page still builds', () => {
+  const { value, program } = single(
+    "const orders = useTable('orders', { where: { status: 'open' } }); const count = orders.rows.length;",
+    "<span>{orders.loading ? 'loading' : count + ' orders'}{orders.error ?? ''}</span>",
+    "import { useTable } from '@/data';",
+  );
+  assert.ok(program, 'a page that reads a table must still produce a program');
+  assert.equal(value()?.text, '0 orders');
+});
+
+test('useTable can be used without importing it, like useCollection', () => {
+  const { value } = single("const t = useTable('orders');", "<span>{t.rows.length}</span>");
+  assert.equal(value()?.text, '0');
+});

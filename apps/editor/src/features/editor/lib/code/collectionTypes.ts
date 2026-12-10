@@ -45,6 +45,41 @@ declare const item: Record<string, any>;
 declare module "@/cms" {
   export const useCollection: typeof __wbUseCollection;
 }
+
+interface TableOptions {
+  /** Column values the rows must match; a list matches any of its values, null matches empty, blank values are ignored. */
+  where?: Record<string, string | number | boolean | null | undefined | (string | number | boolean)[]>;
+  /** A column name, "-column" for newest/largest first, or a list of them. */
+  sort?: string | string[];
+  /** At most 200; default 50. */
+  limit?: number;
+  offset?: number;
+  /** Relation columns to replace with the linked row. */
+  expand?: string[];
+}
+
+type TableChange<T> = Promise<{ ok: true; value: T } | { ok: false; error: string }>;
+
+interface TableHandle {
+  /** Empty until the rows load. */
+  rows: Record<string, any>[];
+  /** How many rows match, ignoring limit; null until known. */
+  total: number | null;
+  loading: boolean;
+  error: string | null;
+  /** Adds a row; lists of this table update by themselves. Never throws: check ok. */
+  insert(values: Record<string, unknown>): TableChange<Record<string, any>>;
+  update(id: string, values: Record<string, unknown>): TableChange<Record<string, any>>;
+  remove(id: string): TableChange<null>;
+  refresh(): void;
+}
+
+/** A table of this site's own database. Who may see or change rows is set in the table's access rules. */
+declare function useTable(table: string, options?: TableOptions): TableHandle;
+
+declare module "@/data" {
+  export const useTable: typeof useTable;
+}
 `;
 }
 
