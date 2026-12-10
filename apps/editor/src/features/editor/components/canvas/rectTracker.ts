@@ -275,6 +275,7 @@ export function subscribeStageRect(
   }
 
   doc.addEventListener("scroll", schedule, { capture: true, passive: true });
+  iframeWin?.addEventListener("scroll", schedule, { passive: true });
   stageEl.ownerDocument.addEventListener("scroll", schedule, {
     capture: true,
     passive: true,
@@ -316,6 +317,7 @@ export function subscribeStageRect(
       rafId = null;
     }
     doc.removeEventListener("scroll", schedule, true);
+    iframeWin?.removeEventListener("scroll", schedule);
     stageEl.ownerDocument.removeEventListener("scroll", schedule, true);
     siteRoot.removeEventListener("load", schedule, true);
     iframeResizeObserver?.disconnect();

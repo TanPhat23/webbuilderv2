@@ -46,6 +46,8 @@ import {
   fetchPublicProjectBySubdomain,
   readPreviewTokenFromCookieHeader,
 } from "./go-api";
+import { runDraftQuery, runProjectQuery, withPrefetchedCollections } from "./collection-query";
+import { coerceOneWith, draftSchema, projectSchema } from "./collection-schema";
 
 async function resolveSiteAuthForRequest(
   project: Project,
@@ -136,7 +138,7 @@ export const getPreviewSite = createServerFn({
     let resolvedAccessToken: string | undefined;
 
     try {
-      return await fetchPreviewSite(
+      const data = await fetchPreviewSite(
         id,
         {
           preferDraft: Boolean(previewToken),
@@ -156,7 +158,10 @@ export const getPreviewSite = createServerFn({
           cmsItem: async (contentTypeId, slug, token, siteUser) => {
             if (token) {
               try {
-                return await fetchPreviewCmsItem(id, contentTypeId, slug, token);
+                return await coerceOneWith(
+                  draftSchema(id, contentTypeId, token),
+                  fetchPreviewCmsItem(id, contentTypeId, slug, token),
+                );
               } catch (error) {
                 if (isApiError(error) && error.status === 404) return null;
                 throw error;
@@ -171,11 +176,9 @@ export const getPreviewSite = createServerFn({
                     resolvedAccessToken,
                   )
                 : {};
-              return await fetchProjectCmsItem(
-                id,
-                contentTypeId,
-                slug,
-                visitorHeaders,
+              return await coerceOneWith(
+                projectSchema(id, contentTypeId),
+                fetchProjectCmsItem(id, contentTypeId, slug, visitorHeaders),
               );
             } catch (error) {
               if (isApiError(error) && error.status === 404) return null;
@@ -193,6 +196,14 @@ export const getPreviewSite = createServerFn({
           compileCss: (elements) => compileProjectTailwindCss(elements),
         },
         pageTarget ?? pageId,
+      );
+      const visitorHeaders = data.user
+        ? await buildVisitorAuthHeaders(id, data.user, cookieHeader, resolvedAccessToken).catch(() => ({}))
+        : {};
+      return await withPrefetchedCollections(data, (query) =>
+        previewToken
+          ? runDraftQuery(id, query, previewToken).catch(() => runProjectQuery(id, query, visitorHeaders))
+          : runProjectQuery(id, query, visitorHeaders),
       );
     } catch (error) {
       if (error instanceof AuthRedirectError) {
@@ -229,7 +240,7 @@ export const getSubdomainSite = createServerFn({
     let resolvedProjectId = "";
     let resolvedAccessToken: string | undefined;
     try {
-      return await fetchSubdomainSite(
+      const data = await fetchSubdomainSite(
         subdomain,
         {
           projectBySubdomain: async (sub) => {
@@ -251,11 +262,9 @@ export const getSubdomainSite = createServerFn({
                       resolvedAccessToken,
                     )
                   : {};
-                return await fetchProjectCmsItem(
-                  resolvedProjectId,
-                  contentTypeId,
-                  slug,
-                  visitorHeaders,
+                return await coerceOneWith(
+                  projectSchema(resolvedProjectId, contentTypeId),
+                  fetchProjectCmsItem(resolvedProjectId, contentTypeId, slug, visitorHeaders),
                 );
               }
               return await fetchPublicCmsItem(contentTypeId, slug);
@@ -276,6 +285,12 @@ export const getSubdomainSite = createServerFn({
         },
         pathname,
       );
+      const projectId = resolvedProjectId || data.project.id || "";
+      if (!projectId) return data;
+      const visitorHeaders = data.user
+        ? await buildVisitorAuthHeaders(projectId, data.user, getRequestHeader("cookie"), resolvedAccessToken).catch(() => ({}))
+        : {};
+      return await withPrefetchedCollections(data, (query) => runProjectQuery(projectId, query, visitorHeaders));
     } catch (error) {
       if (error instanceof AuthRedirectError) {
         throw redirect({ href: error.location });

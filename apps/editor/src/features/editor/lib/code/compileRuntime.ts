@@ -7,215 +7,29 @@ import {
   RUNTIME_ALLOWED_MODULES,
   isRuntimeModuleSpecifier,
 } from "@webbuilder/site-runtime/preview/codeRuntimeContract";
+import { isEmptyPreamble, type Preamble } from "./customCode";
+import type { PageProgram } from "@webbuilder/site-runtime/program/types";
+import { compilePageProgram } from "./compileProgram";
 import {
-  MAX_CODE_PROPS,
-  MAX_CODE_PROP_LENGTH,
-  isEmptyPreamble,
-  readCodeText,
-  readCodeVisible,
-  type CodeTextSegment,
-  type Preamble,
-} from "./customCode";
+  type Section,
+  RuntimeCompileError,
+  type BoundElement,
+  REMOVE,
+  collectBoundElements,
+  stripNode,
+  parseStatements,
+  parseExpr,
+  stripStatements,
+  topLevelNames,
+  namesRead,
+} from "./codeAst";
 
 export type CompileRuntimeResult =
-  | { readonly ok: true; readonly compiledJs: string }
+  | { readonly ok: true; readonly compiledJs: string; readonly program?: PageProgram }
   | { readonly ok: false; readonly error: string; readonly line?: number; readonly column?: number };
-
-type Section = "imports" | "top" | "body" | "binding";
-
-class RuntimeCompileError extends Error {
-  readonly line: number | undefined;
-  readonly column: number | undefined;
-  constructor(section: Section, message: string, loc?: { readonly line: number; readonly column: number } | null) {
-    super(loc ? `${section} (line ${loc.line}): ${message}` : `${section}: ${message}`);
-    this.line = loc?.line;
-    this.column = loc === null || loc === undefined ? undefined : loc.column + 1;
-  }
-}
-
-interface BoundElement {
-  readonly id: string;
-  readonly visible: string | undefined;
-  readonly text: readonly CodeTextSegment[] | undefined;
-  readonly props: readonly string[] | undefined;
-}
-
-const REMOVE = Symbol("remove");
-
-const TS_ONLY_FIELDS = [
-  "typeAnnotation",
-  "returnType",
-  "typeParameters",
-  "typeArguments",
-  "superTypeParameters",
-  "superTypeArguments",
-  "implements",
-  "accessibility",
-  "definite",
-  "abstract",
-  "override",
-  "readonly",
-  "declare",
-] as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNode(value: unknown): value is t.Node {
-  return isRecord(value) && typeof value.type === "string" && value.type in t.VISITOR_KEYS;
-}
-
-function readCodeProps(id: string, settings: unknown): readonly string[] | undefined {
-  if (!isRecord(settings) || !Array.isArray(settings.codeProps)) return undefined;
-  const props = settings.codeProps.filter(
-    (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
-  );
-  if (props.some((entry) => entry.length > MAX_CODE_PROP_LENGTH)) {
-    throw new RuntimeCompileError(
-      "binding",
-      `element "${id}" has a code prop longer than ${MAX_CODE_PROP_LENGTH} characters.`,
-    );
-  }
-  return props.length > 0 ? props.slice(0, MAX_CODE_PROPS) : undefined;
-}
-
-function collectBoundElements(elements: readonly EditorElement[], out: BoundElement[]): BoundElement[] {
-  for (const element of elements) {
-    const visible = readCodeVisible(element.settings);
-    const text = readCodeText(element.settings);
-    const props = readCodeProps(element.id, element.settings);
-    if (visible !== undefined || text !== undefined || props !== undefined) {
-      out.push({ id: element.id, visible, text, props });
-    }
-    if ("elements" in element && Array.isArray(element.elements)) collectBoundElements(element.elements, out);
-  }
-  return out;
-}
-
-function isRemovedDeclaration(node: t.Node): boolean {
-  return (
-    t.isTSTypeAliasDeclaration(node) ||
-    t.isTSInterfaceDeclaration(node) ||
-    t.isTSDeclareFunction(node) ||
-    t.isTSDeclareMethod(node) ||
-    t.isTSIndexSignature(node) ||
-    (t.isTSModuleDeclaration(node) && node.declare === true) ||
-    (t.isTSEnumDeclaration(node) && node.declare === true) ||
-    (t.isVariableDeclaration(node) && node.declare === true) ||
-    (t.isClassDeclaration(node) && node.declare === true) ||
-    (t.isClassProperty(node) && node.declare === true)
-  );
-}
-
-function rejectionFor(node: t.Node): string | null {
-  if (t.isJSXElement(node) || t.isJSXFragment(node)) {
-    return "JSX is not supported here; put markup in the returned JSX and bind it with codeVisible, codeText or codeProps.";
-  }
-  if (t.isImportDeclaration(node)) return "imports belong at the top of the file.";
-  if (t.isExportNamedDeclaration(node) || t.isExportDefaultDeclaration(node) || t.isExportAllDeclaration(node)) {
-    return "exports are not supported in page code.";
-  }
-  if (t.isImport(node) || t.isImportExpression(node)) return "dynamic import() is not supported at runtime.";
-  if (t.isMetaProperty(node) && node.meta.name === "import") return "import.meta is not supported at runtime.";
-  if (t.isTSEnumDeclaration(node)) return "enums are not supported; use a const object.";
-  if (t.isTSModuleDeclaration(node)) return "namespaces are not supported.";
-  if (t.isTSParameterProperty(node)) return "constructor parameter properties are not supported.";
-  if (t.isTSImportEqualsDeclaration(node) || t.isTSExportAssignment(node)) return "this TypeScript module syntax is not supported.";
-  return null;
-}
-
-/** Removes TypeScript-only syntax in place; returns the node to keep, or REMOVE for a type-only declaration. */
-function stripNode(section: Section, input: t.Node): t.Node | typeof REMOVE {
-  let node = input;
-  while (
-    t.isTSAsExpression(node) ||
-    t.isTSSatisfiesExpression(node) ||
-    t.isTSNonNullExpression(node) ||
-    t.isTSTypeAssertion(node) ||
-    t.isTSInstantiationExpression(node)
-  ) {
-    node = node.expression;
-  }
-  if (isRemovedDeclaration(node)) return REMOVE;
-  const rejection = rejectionFor(node);
-  if (rejection) throw new RuntimeCompileError(section, rejection, node.loc?.start);
-
-  if (t.isFunction(node)) {
-    node.params = node.params.filter((param) => !(t.isIdentifier(param) && param.name === "this"));
-  }
-  for (const field of TS_ONLY_FIELDS) Reflect.deleteProperty(node, field);
-  if (t.isIdentifier(node) || t.isObjectPattern(node) || t.isArrayPattern(node) || t.isRestElement(node)) {
-    node.optional = null;
-  }
-  if (t.isClassProperty(node) || t.isClassMethod(node) || t.isClassPrivateMethod(node) || t.isClassPrivateProperty(node)) {
-    Reflect.deleteProperty(node, "optional");
-  }
-
-  for (const key of t.VISITOR_KEYS[node.type] ?? []) {
-    const child: unknown = Reflect.get(node, key);
-    if (Array.isArray(child)) {
-      const kept: unknown[] = [];
-      for (const item of child) {
-        if (!isNode(item)) {
-          kept.push(item);
-          continue;
-        }
-        const next = stripNode(section, item);
-        if (next !== REMOVE) kept.push(next);
-      }
-      Reflect.set(node, key, kept);
-    } else if (isNode(child)) {
-      const next = stripNode(section, child);
-      if (next === REMOVE) throw new RuntimeCompileError(section, "a type-only declaration cannot appear here.", child.loc?.start);
-      Reflect.set(node, key, next);
-    }
-  }
-  if (node.type.startsWith("TS")) {
-    throw new RuntimeCompileError(section, `TypeScript syntax ${node.type} is not supported.`, node.loc?.start);
-  }
-  return node;
-}
-
-function syntaxErrorLoc(err: unknown): { line: number; column: number } | null {
-  if (!(err instanceof Error) || !("loc" in err) || !isRecord(err.loc)) return null;
-  const { line, column } = err.loc;
-  return typeof line === "number" && typeof column === "number" ? { line, column } : null;
-}
-
-function parseStatements(section: Section, source: string): t.Statement[] {
-  try {
-    return parse(source, {
-      sourceType: "module",
-      plugins: ["typescript", "jsx"],
-      allowReturnOutsideFunction: true,
-    }).program.body;
-  } catch (err) {
-    const message = err instanceof Error ? err.message.replace(/\s*\(\d+:\d+\)$/, "") : "could not be parsed.";
-    throw new RuntimeCompileError(section, message, syntaxErrorLoc(err));
-  }
-}
-
-function parseExpr(source: string): t.Expression {
-  try {
-    return parseExpression(source, { plugins: ["typescript", "jsx"] });
-  } catch (err) {
-    const message = err instanceof Error ? err.message.replace(/\s*\(\d+:\d+\)$/, "") : "could not be parsed.";
-    throw new RuntimeCompileError("binding", `${message} in \`${source}\``);
-  }
-}
 
 function emit(node: t.Node): string {
   return generate(node, { comments: false }).code;
-}
-
-function stripStatements(section: Section, statements: readonly t.Statement[]): t.Statement[] {
-  const kept: t.Statement[] = [];
-  for (const statement of statements) {
-    const next = stripNode(section, statement);
-    if (next !== REMOVE && t.isStatement(next)) kept.push(next);
-  }
-  return kept;
 }
 
 function emitStripped(expression: t.Expression): string {
@@ -288,7 +102,9 @@ function compileImports(source: string): CompiledImports {
   return { code: out.map(emit).join("\n"), bound };
 }
 
-const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set(["__wbBindings", "__wbText", "__wbWarn", "__require", "__cn"]);
+const RESERVED_IDENTIFIERS: ReadonlySet<string> = new Set([
+  "__wbBindings", "__wbText", "__wbWarn", "__require", "__cn", "__wbProps", "__wbScope",
+]);
 
 function assertNotReserved(section: Section, identifier: t.Identifier): void {
   if (RESERVED_IDENTIFIERS.has(identifier.name)) {
@@ -302,14 +118,6 @@ function assertNoReservedDeclarations(section: Section, statements: readonly t.S
       if (t.isIdentifier(identifier)) assertNotReserved(section, identifier);
     }
   }
-}
-
-function topLevelNames(statements: readonly t.Statement[]): Set<string> {
-  const names = new Set<string>();
-  for (const statement of statements) {
-    for (const name of Object.keys(t.getBindingIdentifiers(statement, false, true))) names.add(name);
-  }
-  return names;
 }
 
 function propKey(name: t.JSXIdentifier | t.JSXNamespacedName): string {
@@ -347,7 +155,19 @@ function compileProps(entries: readonly string[]): string {
   return `{ ${parts.join(", ")} }`;
 }
 
-function compileBinding(element: BoundElement): string {
+/**
+ * Declarations of the list names an element reads, from the runtime's `__wbScope`: the
+ * enclosing `.map()` parameters, and `item` (the CMS record) unless the page declares its own.
+ */
+function scopeDeclarations(element: BoundElement, itemIsImplicit: boolean): string[] {
+  const candidates = new Set(element.scope);
+  if (itemIsImplicit) candidates.add("item");
+  if (candidates.size === 0) return [];
+  const read = namesRead(element, candidates);
+  return [...read].map((name) => `const ${name} = __wbScope[${JSON.stringify(name)}];`);
+}
+
+function compileBinding(element: BoundElement, itemIsImplicit = false): string {
   const fields: string[] = [];
   if (element.visible !== undefined) fields.push(`visible: Boolean(${stripExpression(element.visible)})`);
   if (element.text !== undefined) {
@@ -358,6 +178,11 @@ function compileBinding(element: BoundElement): string {
   }
   if (element.props !== undefined) fields.push(`props: ${compileProps(element.props)}`);
   const id = JSON.stringify(element.id);
+  const declarations = scopeDeclarations(element, itemIsImplicit);
+  if (declarations.length > 0) {
+    // Computed by the runtime for each list value the element renders.
+    return `__wbBindings[${id}] = { scoped: (__wbScope) => { ${declarations.join(" ")} return { ${fields.join(", ")} }; } };`;
+  }
   return [
     "try {",
     `  __wbBindings[${id}] = { ${fields.join(", ")} };`,
@@ -408,17 +233,32 @@ function compileUnsafe(preamble: Preamble, elements: readonly EditorElement[]): 
   const lines = ['"use strict";', RUNTIME_HELPERS];
   if (!declared.has("cn")) lines.push("const cn = __cn;");
   if (!declared.has("React")) lines.push('const React = __require("react");');
+  if (!declared.has("useCollection") && /\buseCollection\b/.test(`${preamble.top}\n${preamble.body}`)) {
+    lines.push('const useCollection = __require("@/cms").useCollection;');
+  }
   if (imports.code) lines.push(imports.code);
   if (top.length > 0) lines.push(top.map(emit).join("\n"));
-  lines.push("return function useCompiledPageBindings() {");
+  lines.push("return function useCompiledPageBindings(__wbProps) {");
   if (body.length > 0) lines.push(body.map(emit).join("\n"));
   lines.push("const __wbBindings = Object.create(null);");
-  for (const element of bound) lines.push(compileBinding(element));
+  const itemIsImplicit = !declared.has("item") && !topLevelNames(body).has("item");
+  for (const element of bound) lines.push(compileBinding(element, itemIsImplicit));
   lines.push("return __wbBindings;", "};");
   const compiledJs = lines.join("\n");
 
   assertRunsAsFunctionBody(compiledJs);
   return compiledJs;
+}
+
+/** The program for compiled code; a program that fails to build is left out, never failing the compile. */
+function programOf(preamble: Preamble, elements: readonly EditorElement[], compiledJs: string): { program?: PageProgram } {
+  if (!compiledJs) return {};
+  try {
+    const program = compilePageProgram(preamble, elements);
+    return program ? { program } : {};
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -432,7 +272,7 @@ export function compilePageRuntime(preamble: Preamble, elements: readonly Editor
     if (compiledJs.length > MAX_COMPILED_JS_LENGTH) {
       return { ok: false, error: "Compiled runtime exceeds 150 KB limit." };
     }
-    return { ok: true, compiledJs };
+    return { ok: true, compiledJs, ...programOf(preamble, elements, compiledJs) };
   } catch (err) {
     if (err instanceof RuntimeCompileError) {
       return {

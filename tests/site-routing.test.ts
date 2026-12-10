@@ -87,6 +87,10 @@ test("resolveSiteHref rewrites ?page=<id> and internal paths cleanly for both pr
   assert.equal(resolveSiteHref("/menu#donuts", domainCtx)?.href, "/menu#donuts");
   assert.equal(resolveSiteHref("https://example.com", domainCtx)?.kind, "external");
   assert.equal(resolveSiteHref("#hours", domainCtx)?.kind, "anchor");
+
+  // A query string survives, so links can hand state to the page they open.
+  assert.equal(resolveSiteHref("/?cat=phone", previewCtx)?.href, "/preview/proj-1?cat=phone");
+  assert.equal(resolveSiteHref("/menu?q=donut#list", domainCtx)?.href, "/menu?q=donut#list");
 });
 
 test("buildPublicSiteUrl constructs local and configured domain URLs", () => {

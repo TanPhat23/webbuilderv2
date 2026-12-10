@@ -8,7 +8,12 @@ import { resolveContent } from "../lib/resolveContent";
 import { sanitizeTextContent } from "./TextView";
 import type { ViewProps } from "../view-props";
 
-export default function ButtonView({ element, rootProps, data, mode }: ViewProps<ButtonElement>) {
+interface ButtonViewProps extends ViewProps<ButtonElement> {
+  /** Props for the label span when the button also has child elements, so the editor can edit the label in place. */
+  labelProps?: React.HTMLAttributes<HTMLElement>;
+}
+
+export default function ButtonView({ element, rootProps, children, data, labelProps, mode }: ButtonViewProps): React.JSX.Element {
   const siteNav = useSiteNavigationOptional();
   const authAction = element.settings?.authAction;
   const oauthProvider = element.settings?.oauthProvider;
@@ -19,11 +24,20 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
     isLogoutButton || isOAuthButton
       ? undefined
       : previewLinkProps(element, mode === "preview" ? siteNav : null, data);
-  const label = resolveContent(element, data, false) || "Button";
+  const resolvedText = resolveContent(element, data, false);
+  // The placeholder keeps an empty button visible and selectable in the editor; the live site shows nothing.
+  const label = resolvedText || (children == null && mode !== "preview" ? "Button" : "");
   const html = { __html: sanitizeTextContent(label) };
 
   if (link) {
-    return <a {...rootProps} {...link} dangerouslySetInnerHTML={html} />;
+    return children == null ? (
+      <a {...rootProps} {...link} dangerouslySetInnerHTML={html} />
+    ) : (
+      <a {...rootProps} {...link}>
+        {(html.__html || labelProps) && <span {...labelProps} dangerouslySetInnerHTML={html} />}
+        {children}
+      </a>
+    );
   }
 
   const buttonType = element.settings?.buttonType ?? "button";
@@ -78,19 +92,24 @@ export default function ButtonView({ element, rootProps, data, mode }: ViewProps
         }
       : undefined;
 
-  return (
+  const onClick = handleAuthActionClick
+    ? (e: React.MouseEvent<HTMLElement>): void => {
+        rootProps.onClick?.(e);
+        void handleAuthActionClick();
+      }
+    : rootProps.onClick;
+
+  return children == null ? (
     <button
       {...rootProps}
       type={buttonType}
-      onClick={
-        handleAuthActionClick
-          ? (e) => {
-              rootProps.onClick?.(e);
-              void handleAuthActionClick();
-            }
-          : rootProps.onClick
-      }
+      onClick={onClick}
       dangerouslySetInnerHTML={html}
     />
+  ) : (
+    <button {...rootProps} type={buttonType} onClick={onClick}>
+      {(html.__html || labelProps) && <span {...labelProps} dangerouslySetInnerHTML={html} />}
+      {children}
+    </button>
   );
 }

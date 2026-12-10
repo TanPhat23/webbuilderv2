@@ -399,7 +399,7 @@ function CMSManagerDialog({
           showCloseButton={false}
           className="flex h-[88vh] max-h-[88vh] w-[94vw] max-w-[1440px]! flex-row gap-0 overflow-hidden rounded-2xl border-border/60 p-0"
         >
-          <DialogTitle className="sr-only">CMS Studio</DialogTitle>
+          <DialogTitle className="sr-only">Data</DialogTitle>
           <DialogDescription className="sr-only">
             Manage content collections, schema fields, rich text items, API
             access, and project webhooks.

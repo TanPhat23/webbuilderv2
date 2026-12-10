@@ -42,6 +42,7 @@ export default defineConfig(({ mode }) => {
           "isomorphic-dompurify*",
           "jsdom*",
           "cssstyle*",
+          "undici*",
           "tailwindcss*",
         ],
       }),

@@ -916,3 +916,29 @@ test("autoCreateComponents toggle is respected across set_project_style, set_cod
     assert.deepEqual((forcedPort.result as { createdComponents?: string[] }).createdComponents, ["InfoChip"]);
   }
 });
+
+test("apply_edits accepts all site-runtime element types including Icon and semantic containers", async () => {
+  const { h, calls } = host();
+  const run = createExecutor(h);
+  const out = await run(req("apply_edits", {
+    operations: [
+      { op: "create", ref: "hdr", element: { type: "Header", name: "Top Header", tailwindStyles: "w-full bg-primary" } },
+      { op: "create", parentId: "hdr", ref: "nav", element: { type: "Nav", name: "Main Nav", tailwindStyles: "flex items-center gap-4" } },
+      { op: "create", parentId: "nav", element: { type: "Icon", name: "Phone Icon", tailwindStyles: "text-primary-foreground", settings: { iconName: "smartphone", size: 18, strokeWidth: 2 } } },
+      { op: "create", parentId: "nav", element: { type: "Heading", content: "Storefront", tailwindStyles: "text-lg font-bold" } },
+      { op: "create", parentId: "hdr", element: { type: "Separator", tailwindStyles: "w-full h-px bg-border" } },
+      { op: "create", parentId: "hdr", element: { type: "Progress", settings: { value: 65 } } },
+      { op: "create", element: { type: "CMSContentList", name: "Products Grid" } },
+    ],
+  }));
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(calls.replace.length, 1);
+  const root = calls.replace[0];
+  const header = root.find((item) => item.type === "Header") as unknown as { elements?: { type: string; elements?: { type: string; settings?: { iconName?: string } }[] }[] } | undefined;
+  assert.ok(header, "Header container should be created");
+  const nav = header?.elements?.find((item) => item.type === "Nav");
+  assert.ok(nav, "Nav child should be nested inside Header");
+  const icon = nav?.elements?.find((item) => item.type === "Icon");
+  assert.equal(icon?.settings?.iconName, "smartphone");
+  assert.ok(root.some((item) => item.type === "CMSContentList"), "CMSContentList should be created");
+});

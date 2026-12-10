@@ -15,6 +15,7 @@ import {
   type ElementStyleEntry,
 } from "@webbuilder/site-runtime/elements/lib/compileElementStylesCss";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
+import { compileProjectThemeCss } from "@webbuilder/site-runtime/projects/theme-css";
 import { useCollaborationOptional } from "@/features/collaboration/context/CollaborationContext";
 import { useProjectTailwindCss } from "@/features/projects/hooks/useProjectTailwindCss";
 import {
@@ -29,6 +30,7 @@ import type { CanvasSiteHandlers } from "./useCanvasController";
 export const SITE_ROOT_ID = "wb-site-root";
 export const TAILWIND_STYLE_ID = "wb-tailwind-css";
 export const ELEMENT_STYLES_STYLE_ID = "wb-element-styles";
+export const THEME_STYLE_ID = "wb-theme-css";
 export const PROJECT_STYLE_ID = "wb-project-css";
 export const CANVAS_INTERACTION_STYLE_ID = "wb-canvas-interaction-css";
 export const ELEMENT_STYLE_ATTR = "data-element-style-id";
@@ -54,9 +56,10 @@ export const SITE_IFRAME_SRCDOC = [
   '<meta charset="utf-8" />',
   '<meta name="viewport" content="width=device-width, initial-scale=1" />',
   "<style>html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}",
-  "#wb-site-root{min-height:100vh;width:100%;margin:0;padding:0}</style>",
+  "#wb-site-root{min-height:100vh;width:100%;margin:0;padding:0;background-color:var(--background,#ffffff);color:var(--foreground,#0f172a);font-family:var(--font-sans,inherit);letter-spacing:var(--tracking-normal,normal)}</style>",
   `<style id="${TAILWIND_STYLE_ID}"></style>`,
   `<style id="${ELEMENT_STYLES_STYLE_ID}"></style>`,
+  `<style id="${THEME_STYLE_ID}"></style>`,
   `<style id="${PROJECT_STYLE_ID}"></style>`,
   `<style id="${CANVAS_INTERACTION_STYLE_ID}">${CANVAS_INTERACTION_CSS}</style>`,
   `</head><body><div id="${SITE_ROOT_ID}"></div></body></html>`,
@@ -105,6 +108,25 @@ export function computeFrameLayout(input: FrameLayoutInput): FrameLayout {
   };
 }
 
+/** CSS `left` relative to stage center (`50%`) so the frame stays centered even before `stageBounds` is measured. */
+export function frameCssLeft(
+  offsetFromFrameLeftPx: number,
+  scaledWidth: number,
+  panX: number,
+): string {
+  const offset = panX - scaledWidth / 2 + offsetFromFrameLeftPx;
+  return `calc(50% + ${offset}px)`;
+}
+
+/** CSS `top` relative to the vertical midpoint of the stage-inner frame. */
+export function frameVerticalMidCss(offsetFromMidPx: number, panY: number): string {
+  const offset = panY + (STAGE_TOP_GUTTER_PX - STAGE_BOTTOM_GUTTER_PX) / 2 + offsetFromMidPx;
+  return `calc(50% + ${offset}px)`;
+}
+
+/** Stage-inner height inside top and bottom gutters regardless of initial `stageHeightPx`. */
+export const STAGE_INNER_HEIGHT_CSS = `calc(100% - ${STAGE_TOP_GUTTER_PX + STAGE_BOTTOM_GUTTER_PX}px)`;
+
 /** The frame layout for the current viewport store state. */
 export function useFrameLayout(): FrameLayout {
   const frameWidthPx = useCanvasViewportStore((s) => s.frameWidthPx);
@@ -141,6 +163,8 @@ export interface SiteFrameProps {
   readonly elements: readonly EditorElement[];
   /** The project's custom CSS (`project.header.cssStyles`). */
   readonly projectCss?: string | null;
+  /** The project's design tokens (`project.styles`). */
+  readonly projectTheme?: unknown;
   /** Controller handlers; React portal events from the site bubble to them. */
   readonly siteHandlers?: CanvasSiteHandlers;
   readonly onReady: (handle: SiteFrameHandle | null) => void;
@@ -228,6 +252,7 @@ export function SiteFrame({
   iframeRef,
   elements,
   projectCss,
+  projectTheme,
   siteHandlers,
   onReady,
   children,
@@ -235,6 +260,7 @@ export function SiteFrame({
   const collab = useCollaborationOptional();
   const setCanvasElement = collab?.setCanvasElement;
   const layout = useFrameLayout();
+  const panX = useCanvasViewportStore((s) => s.panX);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -268,6 +294,10 @@ export function SiteFrame({
     () => compileElementStyleEntries(elements),
     [elements],
   );
+  const projectThemeCss = useMemo(
+    () => compileProjectThemeCss(projectTheme),
+    [projectTheme],
+  );
   const projectStyleCss = useMemo(
     () => sanitizeProjectCss(projectCss),
     [projectCss],
@@ -289,14 +319,19 @@ export function SiteFrame({
 
   useLayoutEffect(() => {
     if (!mountNode) return;
+    writeStyle(mountNode.ownerDocument, THEME_STYLE_ID, projectThemeCss);
+  }, [mountNode, projectThemeCss]);
+
+  useLayoutEffect(() => {
+    if (!mountNode) return;
     writeStyle(mountNode.ownerDocument, PROJECT_STYLE_ID, projectStyleCss);
   }, [mountNode, projectStyleCss]);
 
   const frameStyle: React.CSSProperties = {
-    left: layout.left,
+    left: frameCssLeft(0, layout.scaledWidth, panX),
     top: layout.top,
     width: layout.width,
-    height: layout.height,
+    height: `calc((100% - ${STAGE_TOP_GUTTER_PX + STAGE_BOTTOM_GUTTER_PX}px) / ${layout.zoom})`,
     transform: `scale(${layout.zoom})`,
     transformOrigin: "0 0",
   };

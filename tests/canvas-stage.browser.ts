@@ -69,13 +69,15 @@ test('1. iframe hosts #wb-site-root with portaled elements and its own style ele
       links: head.querySelectorAll('link').length,
       hostMarkedStyles: head.querySelectorAll('style[data-vite-dev-id]').length,
       elementCss: Array.from(head.querySelectorAll('style[data-element-style-id]')).map((s) => s.textContent ?? '').join('\n'),
+      themeCss: doc.getElementById('wb-theme-css')!.textContent ?? '',
       projectCss: doc.getElementById('wb-project-css')!.textContent ?? '',
     };
   });
   assert.equal(report.root, true);
   assert.deepEqual(report.portaled, [true, true, true, true]);
-  for (const id of ['wb-tailwind-css', 'wb-element-styles', 'wb-project-css', 'wb-canvas-interaction-css']) assert.ok(report.styleIds.includes(id), `#${id} present`);
-  assert.equal(report.styleIds.length, 5, 'only the inline reset plus the four managed base style elements');
+  for (const id of ['wb-tailwind-css', 'wb-element-styles', 'wb-theme-css', 'wb-project-css', 'wb-canvas-interaction-css']) assert.ok(report.styleIds.includes(id), `#${id} present`);
+  assert.equal(report.styleIds.length, 6, 'only the inline reset plus the five managed base style elements');
+  assert.match(report.themeCss, /--primary:/);
   assert.ok(report.elementStyleIds.length > 0, 'styled elements receive split per-element style tags');
   assert.equal(report.links, 0, 'no <link> stylesheets copied');
   assert.equal(report.hostMarkedStyles, 0, 'no host (vite-injected) styles copied');
@@ -318,5 +320,37 @@ test('10. edge-to-edge card: Ctrl+click climbs one level per click and never sta
   assert.equal(await selectedId(page), 'caption', 'a plain click goes back to the innermost element');
   await caption.click({ modifiers: ['Alt'] });
   assert.equal(await selectedId(page), 'cover', 'Alt+click still selects the parent of the clicked element');
+  await page.close();
+});
+
+test('11. inspector highlight draws overlay, badge, and scrolls element into view on locate', async () => {
+  const page = await openStage({ width: 800, height: 500 });
+  // Push text-2 below the fold inside the iframe to verify scroll-into-view on locate.
+  await page.evaluate(() => {
+    const iframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+    const spacer = iframe.contentDocument!.createElement('div');
+    spacer.style.height = '1800px';
+    iframe.contentDocument!.getElementById('wb-site-root')!.prepend(spacer);
+    window.__harness!.stores.selection.getState().setHighlightedElement({
+      id: 'text-2',
+      label: 'Nav Work',
+      mode: 'locate',
+      scrollNonce: Date.now(),
+    });
+  });
+
+  const outline = page.locator('[data-inspector-highlight-outline]');
+  const badge = page.locator('[data-inspector-highlight-badge]');
+  await outline.waitFor({ timeout: 5000 });
+  await badge.waitFor({ timeout: 5000 });
+  assert.equal(await badge.textContent(), 'Nav Work');
+
+  const box = await outline.boundingBox();
+  assert.ok(box && box.width > 0 && box.height > 0, 'highlight outline has non-zero geometry');
+  const scrolledY = await page.evaluate(() => {
+    const iframe = document.getElementById('preview-iframe') as HTMLIFrameElement;
+    return iframe.contentWindow!.scrollY;
+  });
+  assert.ok(scrolledY > 0, `expected iframe to scroll down (scrollY=${scrolledY})`);
   await page.close();
 });

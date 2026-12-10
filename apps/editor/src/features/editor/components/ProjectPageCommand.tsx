@@ -297,7 +297,7 @@ export function CreatePageDialog({ trigger }: { trigger?: React.ReactNode } = {}
                 name="contentTypeId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>CMS Collection (optional)</FormLabel>
+                    <FormLabel>Collection (optional)</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       value={field.value ?? NONE_COLLECTION}
@@ -612,7 +612,7 @@ export function EditPageDialog({
                 name="contentTypeId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>CMS Collection (optional)</FormLabel>
+                    <FormLabel>Collection (optional)</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       value={field.value ?? NONE_COLLECTION}

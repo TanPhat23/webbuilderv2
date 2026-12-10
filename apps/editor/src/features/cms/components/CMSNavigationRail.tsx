@@ -82,10 +82,10 @@ export function CMSNavigationRail({
         </div>
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-            CMS Studio
+            Data
           </span>
           <span className="truncate text-[11px] text-muted-foreground">
-            Collections &amp; Backend
+            Collections &amp; API
           </span>
         </div>
       </div>

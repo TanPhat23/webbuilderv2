@@ -6,12 +6,13 @@ import { runtimeCn } from "./runtimeCn";
 const EVENT_KEYS: ReadonlySet<string> = new Set([
   "onClick", "onDoubleClick", "onChange", "onInput", "onSubmit", "onFocus", "onBlur",
   "onKeyDown", "onKeyUp", "onMouseEnter", "onMouseLeave", "onPointerDown", "onPointerUp",
+  "onClose", "onOpenChange", "onIndexChange",
 ]);
 
 const ATTRIBUTE_KEYS: ReadonlySet<string> = new Set([
   "disabled", "value", "defaultValue", "checked", "defaultChecked", "placeholder", "href", "target",
   "rel", "src", "alt", "title", "type", "name", "role", "tabIndex", "readOnly", "required",
-  "min", "max", "step", "rows", "cols",
+  "min", "max", "step", "rows", "cols", "open", "index",
 ]);
 
 const BLOCKED_KEYS: ReadonlySet<string> = new Set([

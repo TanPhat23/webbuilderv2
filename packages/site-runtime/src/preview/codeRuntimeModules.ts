@@ -6,6 +6,7 @@ import * as Zod from "zod";
 import * as Sonner from "sonner";
 import * as LodashEs from "lodash-es";
 import { runtimeCn } from "./runtimeCn";
+import { useCollection } from "./useCollection";
 import { RUNTIME_ALLOWED_MODULES, isRuntimeModuleSpecifier, type RuntimeModuleSpecifier } from "./codeRuntimeContract";
 
 export { RUNTIME_ALLOWED_MODULES };
@@ -33,6 +34,8 @@ function buildModule(specifier: RuntimeModuleSpecifier, themeTokens: Readonly<Re
     }
     case "@/theme":
       return { theme: themeTokens, default: themeTokens };
+    case "@/cms":
+      return { useCollection };
   }
 }
 

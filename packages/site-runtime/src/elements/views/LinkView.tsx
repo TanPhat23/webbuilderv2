@@ -19,8 +19,10 @@ export default function LinkView({
   mode,
 }: LinkViewProps): React.JSX.Element {
   const siteNav = useSiteNavigationOptional();
+  // An href set by page code (href={'/p/' + item.slug}) replaces the written one.
+  const boundHref = typeof rootProps.href === "string" ? rootProps.href : undefined;
   const link = previewLinkProps(
-    element,
+    boundHref === undefined ? element : { ...element, href: boundHref },
     mode === "preview" ? siteNav : null,
     data,
   );

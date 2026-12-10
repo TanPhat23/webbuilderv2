@@ -1,23 +1,42 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Component, GripVertical, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Page } from "@/features/pages";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { renameComponentPage } from "@/features/projects/api/page.api";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
-import { usageCount } from "@webbuilder/site-runtime/projects/components";
+import {
+  makeComponentInstance,
+  usageCount,
+  wouldCreateComponentCycle,
+} from "@webbuilder/site-runtime/projects/components";
+import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
 import { plainComponentSnapshot } from "@webbuilder/site-runtime/projects/resolve-elements";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { ElementStore } from "@/features/editor/store/element-store";
+import { getSelectedElement } from "@/features/editor/store/selected-element";
+import { SelectionStore } from "@/features/editor/store/selection-store";
 import { errorMessage } from "@webbuilder/site-runtime/api-error";
 import { useEditorPermissions } from "../../hooks/useEditorPermissions";
 import { useProjectComponents } from "../../hooks/useProjectComponents";
@@ -34,6 +53,7 @@ type ActiveDialog =
   | { kind: "import" | "delete-snapshot"; snapshot: ComponentSnapshot };
 
 export default function ComponentsPanel() {
+  const navigate = useNavigate();
   const { projectId, userId, pageId, editor, mode, setMode } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
   const project = useProjectComponents();
@@ -46,6 +66,31 @@ export default function ComponentsPanel() {
   const canInsert = !editor.isLocked && !editor.isReadOnly && !editor.isLoading && mode === "editor" && permissions.canCreateElements;
 
   const close = () => setDialog(undefined);
+
+  function insertElementOnPage(nextElement: EditorElement): void {
+    const store = ElementStore.getState();
+    const selected = getSelectedElement();
+    const isTopLevelLayout =
+      nextElement.type === "Section" ||
+      nextElement.type === "Header" ||
+      nextElement.type === "Footer";
+    if (!selected || isTopLevelLayout) {
+      store.addElement(nextElement);
+    } else {
+      store.insertElementRelative(
+        nextElement,
+        selected.id,
+        elementUtils.isContainerElement(selected) ? "inside" : "after",
+      );
+      if (!elementUtils.findById(ElementStore.getState().elements, nextElement.id)) {
+        store.addElement(nextElement);
+      }
+    }
+    if (elementUtils.findById(ElementStore.getState().elements, nextElement.id)) {
+      SelectionStore.getState().setSelectedElement(nextElement);
+    }
+  }
+
   async function rename(page: Page, name: string) {
     if (!projectId) return;
     await renameComponentPage({ data: { projectId, pageId: page.Id, name } });
@@ -84,37 +129,150 @@ export default function ComponentsPanel() {
         <ul>
           {project.pages.map((page) => {
             const root = project.roots.get(page.Id);
-            const draggable = canInsert && !!root && page.Id !== pageId;
+            const canInsertComponent =
+              canInsert &&
+              !!root &&
+              !!pageId &&
+              page.Id !== pageId &&
+              !wouldCreateComponentCycle(pageId, page.Id, project);
+            const handleInsertComponent = (): void => {
+              if (!root || !pageId || !canInsertComponent) return;
+              insertElementOnPage(makeComponentInstance(root, pageId));
+            };
+            const handleOpenMaster = (): void => {
+              if (!projectId) return;
+              setMode("editor");
+              void navigate({
+                to: "/editor/$id",
+                params: { id: projectId },
+                search: { page: page.Id },
+              });
+            };
             return (
-              <li key={page.Id} className="flex items-center gap-0.5">
-                {projectId && (
-                  <Link to="/editor/$id" params={{ id: projectId }} search={{ page: page.Id }}
-                    aria-current={page.Id === pageId ? "page" : undefined}
-                    onClick={() => setMode("editor")}
-                    draggable={draggable}
-                    onDragStart={(event) => { if (draggable) setComponentDrag(event.dataTransfer, "component", page.Id); }}
-                    onDragEnd={clearActiveDragPayload}
-                    className={`${row} ${draggable ? "cursor-grab" : ""}`}
+              <ContextMenu key={page.Id}>
+                <ContextMenuTrigger asChild>
+                  <li data-component-row={page.Id} className="flex items-center gap-0.5">
+                    {projectId && (
+                      <Link
+                        to="/editor/$id"
+                        params={{ id: projectId }}
+                        search={{ page: page.Id }}
+                        aria-current={page.Id === pageId ? "page" : undefined}
+                        onClick={() => setMode("editor")}
+                        draggable={canInsertComponent}
+                        onDragStart={(event) => {
+                          if (canInsertComponent) {
+                            setComponentDrag(event.dataTransfer, "component", page.Id);
+                          }
+                        }}
+                        onDragEnd={clearActiveDragPayload}
+                        className={`${row} ${canInsertComponent ? "cursor-grab" : ""}`}
+                      >
+                        <Component className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{page.Name}</span>
+                      </Link>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Actions for ${page.Name}`}
+                        >
+                          <MoreHorizontal className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          disabled={!canInsertComponent}
+                          onSelect={handleInsertComponent}
+                        >
+                          Insert on page
+                        </DropdownMenuItem>
+                        {projectId && (
+                          <DropdownMenuItem asChild>
+                            <Link
+                              to="/editor/$id"
+                              params={{ id: projectId }}
+                              search={{ page: page.Id }}
+                              onClick={() => setMode("editor")}
+                            >
+                              Open master
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        {permissions.canEditPages && (
+                          <DropdownMenuItem onSelect={() => setDialog({ kind: "rename", page })}>
+                            Rename
+                          </DropdownMenuItem>
+                        )}
+                        {root && (
+                          <DropdownMenuItem
+                            onSelect={() => setDialog({ kind: "save", name: page.Name, root })}
+                          >
+                            Save component to my library
+                          </DropdownMenuItem>
+                        )}
+                        {permissions.canDeletePages && (
+                          <DropdownMenuItem
+                            variant="destructive"
+                            disabled={project.isLoading || project.isError}
+                            onSelect={() => setDialog({ kind: "delete", page })}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </li>
+                </ContextMenuTrigger>
+                <ContextMenuContent aria-label={`Actions for ${page.Name}`}>
+                  <ContextMenuItem
+                    data-action="insert-component"
+                    disabled={!canInsertComponent}
+                    onSelect={handleInsertComponent}
                   >
-                    <Component className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{page.Name}</span>
-                  </Link>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Actions for ${page.Name}`}>
-                      <MoreHorizontal className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {projectId && <DropdownMenuItem asChild><Link to="/editor/$id" params={{ id: projectId }} search={{ page: page.Id }} onClick={() => setMode("editor")}>Open master</Link></DropdownMenuItem>}
-                    {permissions.canEditPages && <DropdownMenuItem onSelect={() => setDialog({ kind: "rename", page })}>Rename</DropdownMenuItem>}
-                    {root && <DropdownMenuItem onSelect={() => setDialog({ kind: "save", name: page.Name, root })}>Save component to my library</DropdownMenuItem>}
-                    {permissions.canDeletePages && <DropdownMenuItem variant="destructive" disabled={project.isLoading || project.isError}
-                      onSelect={() => setDialog({ kind: "delete", page })}>Delete</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
+                    Insert on page
+                  </ContextMenuItem>
+                  {projectId && (
+                    <ContextMenuItem
+                      data-action="open-master"
+                      onSelect={handleOpenMaster}
+                    >
+                      Open master
+                    </ContextMenuItem>
+                  )}
+                  <ContextMenuSeparator />
+                  {permissions.canEditPages && (
+                    <ContextMenuItem
+                      data-action="rename-component"
+                      onSelect={() => setDialog({ kind: "rename", page })}
+                    >
+                      Rename
+                    </ContextMenuItem>
+                  )}
+                  {root && (
+                    <ContextMenuItem
+                      data-action="save-component"
+                      onSelect={() => setDialog({ kind: "save", name: page.Name, root })}
+                    >
+                      Save component to my library
+                    </ContextMenuItem>
+                  )}
+                  {permissions.canDeletePages && (
+                    <ContextMenuItem
+                      data-action="delete-component"
+                      variant="destructive"
+                      disabled={project.isLoading || project.isError}
+                      onSelect={() => setDialog({ kind: "delete", page })}
+                    >
+                      Delete
+                    </ContextMenuItem>
+                  )}
+                </ContextMenuContent>
+              </ContextMenu>
             );
           })}
         </ul>
@@ -128,28 +286,86 @@ export default function ComponentsPanel() {
           {account.data?.map((snapshot) => {
             const valid = isComponentSnapshot(snapshot.structure);
             const draggable = valid && canInsert;
+            const canInsertSnapshot = valid && canInsert && !!pageId;
+            const handleInsertSnapshot = (): void => {
+              if (!canInsertSnapshot || !pageId || !valid) return;
+              insertElementOnPage(plainComponentSnapshot(snapshot.structure, pageId));
+            };
             return (
-              <li key={snapshot.id} className="flex items-center gap-0.5">
-                <div draggable={draggable}
-                  onDragStart={(event) => { if (draggable) setComponentDrag(event.dataTransfer, "snapshot", snapshot.id); }}
-                  onDragEnd={clearActiveDragPayload}
-                  className={`${row} ${draggable ? "cursor-grab" : ""}`}>
-                  <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{snapshot.name}</span>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label={`Actions for ${snapshot.name}`}>
-                      <MoreHorizontal className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem disabled={!valid || !canInsert || !canCreate}
-                      onSelect={() => setDialog({ kind: "import", snapshot })}>Make project component</DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ kind: "delete-snapshot", snapshot })}>Delete</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
+              <ContextMenu key={snapshot.id}>
+                <ContextMenuTrigger asChild>
+                  <li data-custom-element-row={snapshot.id} className="flex items-center gap-0.5">
+                    <div
+                      draggable={draggable}
+                      onDragStart={(event) => {
+                        if (draggable) setComponentDrag(event.dataTransfer, "snapshot", snapshot.id);
+                      }}
+                      onDragEnd={clearActiveDragPayload}
+                      className={`${row} ${draggable ? "cursor-grab" : ""}`}
+                    >
+                      <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{snapshot.name}</span>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Actions for ${snapshot.name}`}
+                        >
+                          <MoreHorizontal className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          disabled={!canInsertSnapshot}
+                          onSelect={handleInsertSnapshot}
+                        >
+                          Insert on page
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!valid || !canInsert || !canCreate}
+                          onSelect={() => setDialog({ kind: "import", snapshot })}
+                        >
+                          Make project component
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => setDialog({ kind: "delete-snapshot", snapshot })}
+                        >
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </li>
+                </ContextMenuTrigger>
+                <ContextMenuContent aria-label={`Actions for ${snapshot.name}`}>
+                  <ContextMenuItem
+                    data-action="insert-custom-element"
+                    disabled={!canInsertSnapshot}
+                    onSelect={handleInsertSnapshot}
+                  >
+                    Insert on page
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    data-action="make-project-component"
+                    disabled={!valid || !canInsert || !canCreate}
+                    onSelect={() => setDialog({ kind: "import", snapshot })}
+                  >
+                    Make project component
+                  </ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    data-action="delete-custom-element"
+                    variant="destructive"
+                    onSelect={() => setDialog({ kind: "delete-snapshot", snapshot })}
+                  >
+                    Delete
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             );
           })}
         </ul>

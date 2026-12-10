@@ -7,6 +7,7 @@ import {
   compileProjectTailwindCss,
   getTailwindSsrCacheSize,
 } from "@webbuilder/site-runtime/tailwind-ssr";
+import { compileProjectThemeCss } from "@webbuilder/site-runtime/projects/theme-css";
 import {
   buildPreviewSessionCookie,
   readCookieFromHeader,
@@ -68,6 +69,13 @@ test("SitePageView renders precompiled SSR Tailwind CSS inline without client co
       name: "Demo",
       ownerId: "owner-1",
       published: true,
+      styles: {
+        primary: "#0f766e",
+        primaryForeground: "#ffffff",
+        background: "#f8fafc",
+        foreground: "#0f172a",
+        borderRadius: 12,
+      },
       createdAt: "2026-11-26T00:00:00Z",
       updatedAt: "2026-11-26T00:00:00Z",
       views: 0,
@@ -111,7 +119,25 @@ test("SitePageView renders precompiled SSR Tailwind CSS inline without client co
     }),
   );
   assert.match(html, /\.text-emerald-600\{color:#059669\}/);
+  assert.match(html, /id="wb-theme-css"/);
+  assert.match(html, /--primary:\s*#0f766e;/);
+  assert.match(html, /--background:\s*#f8fafc;/);
   assert.match(html, /Zero FOUC/);
+});
+
+test("compileProjectThemeCss fills defaults, emits color aliases, and strips unsafe values", () => {
+  const css = compileProjectThemeCss({
+    primary: "#6d28d9",
+    accent: "red;</style><script>alert(1)</script>",
+    borderRadius: -5,
+    shadowStyle: "constructor",
+  });
+  assert.match(css, /--primary:\s*#6d28d9;/);
+  assert.match(css, /--color-primary:\s*var\(--primary\);/);
+  assert.match(css, /--accent:\s*#1e40af;/);
+  assert.match(css, /--radius:\s*0px;/);
+  assert.doesNotMatch(css, /<script/);
+  assert.doesNotMatch(css, /function Object/);
 });
 
 test("preview session cookies and launch URLs enforce HttpOnly, scoping, and open-redirect sanitization", () => {

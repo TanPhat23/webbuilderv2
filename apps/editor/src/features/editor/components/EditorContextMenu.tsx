@@ -32,6 +32,7 @@ import { getSelectedElement } from "@/features/editor/store/selected-element";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { ComponentNameDialog } from "./ComponentNameDialog";
 import { SaveElementDialog } from "./SaveElementDialog";
+import { ComponentInstanceMenu } from "./ComponentInstanceMenu";
 import { SharedSectionMenu } from "./SharedSectionMenu";
 import { AskAiMenu } from "./AskAiMenu";
 import { SelectLayerMenu } from "./SelectLayerMenu";
@@ -228,6 +229,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               </ContextMenuItem>
 
               <ContextMenuSeparator />
+
+              <ComponentInstanceMenu canEdit={canEdit} />
 
               <SharedSectionMenu container={portalContainer} editable={canEdit} />
 

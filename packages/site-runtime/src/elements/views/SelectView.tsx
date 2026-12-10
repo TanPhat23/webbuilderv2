@@ -9,7 +9,10 @@ export default function SelectView({ element, rootProps }: ViewProps<SelectEleme
     <select name={settings.name} defaultValue={settings.defaultValue} required={settings.required} disabled={settings.disabled} {...rootProps}>
       {settings.selectOptions ? settings.selectOptions.map((option, index) => (
         <option key={option.id || index} value={option.value}>{option.label}</option>
-      )) : <><option value="">{element.content || "Select an option"}</option>
+      )) : <>{(element.content || !element.elements?.length) && (
+        // The built-in placeholder; a select whose own options are written out doesn't get one.
+        <option value="">{element.content || "Select an option"}</option>
+      )}
       {element.elements?.map((option, index) => (
         <option key={index} value={option.content || ""}>
           {option.content || `Option ${index + 1}`}

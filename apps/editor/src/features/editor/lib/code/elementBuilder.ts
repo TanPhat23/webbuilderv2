@@ -8,6 +8,9 @@ import type {
   CheckboxSettings,
   CMSContentSettings,
   CodeSettings,
+  DialogSettings,
+  DrawerSettings,
+  PopoverSettings,
   ElementEvents,
   FormSettings,
   HeadingSettings,
@@ -139,7 +142,12 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
     case "IFrame":
       return { ...common, type: "IFrame", settings: wrapSettings<IFrameSettings>({}, f.settings) };
     case "Button":
-      return { ...common, type: "Button", settings: wrapSettings<ButtonSettings>({}, f.settings) };
+      return {
+        ...common,
+        type: "Button",
+        settings: wrapSettings<ButtonSettings>({}, f.settings),
+        ...(f.elements !== undefined ? { elements: f.elements } : {}),
+      };
     case "Link":
       return {
         ...common,
@@ -252,6 +260,27 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
         ...common,
         type: "Carousel",
         settings: wrapSettings<CarouselSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Dialog":
+      return {
+        ...common,
+        type: "Dialog",
+        settings: wrapSettings<DialogSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Drawer":
+      return {
+        ...common,
+        type: "Drawer",
+        settings: wrapSettings<DrawerSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Popover":
+      return {
+        ...common,
+        type: "Popover",
+        settings: wrapSettings<PopoverSettings>({}, f.settings),
         elements: children,
       };
   }

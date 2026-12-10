@@ -1,10 +1,11 @@
 import type React from "react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { useEventModeStore, useIsEditingElement, useUpdateElement } from "@/features/editor";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
+import { staticStyleFromCodeProps } from "@/features/editor/lib/code/codePropsStyle";
 import { eventsStyle } from "./eventsStyle";
 import { takeCaretRequest, type CaretPoint } from "./caretRequest";
 
@@ -126,16 +127,50 @@ export function useCanvasElement(
     [isEditing, element.id, element.content, updateElement],
   );
 
+const CODE_PROP_STRING_RE = /(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+
+function fallbackClassNameFromCodeProps(element: EditorElement): string | undefined {
+  const settings = element.settings;
+  if (!settings || typeof settings !== "object" || !("codeProps" in settings)) {
+    return undefined;
+  }
+  const codeProps = (settings as { codeProps?: unknown }).codeProps;
+  if (!Array.isArray(codeProps)) return undefined;
+  for (const prop of codeProps) {
+    if (typeof prop !== "string" || !prop.startsWith("className=")) continue;
+    const qIdx = prop.indexOf("?");
+    const searchRegion = qIdx >= 0 ? prop.slice(qIdx + 1) : prop.slice("className=".length);
+    const literals: string[] = [];
+    for (const m of searchRegion.matchAll(CODE_PROP_STRING_RE)) {
+      const val = m[2]?.trim();
+      if (val) literals.push(val);
+    }
+    if (literals.length === 0) continue;
+    // For a ternary like `cond ? "active-classes" : "inactive-classes"`, pick the
+    // non-hidden branch or the last (default/inactive) branch so the element is
+    // cleanly styled on the static editor canvas.
+    const visible = literals.filter((s) => s !== "hidden");
+    if (visible.length === 0) continue;
+    if (visible.length === 1) return visible[0];
+    return visible[visible.length - 1];
+  }
+  return undefined;
+}
+
+  const codeProps = (element.settings as { codeProps?: unknown } | null | undefined)?.codeProps;
+  const codeStyle = useMemo(() => staticStyleFromCodeProps(codeProps), [codeProps]);
+
   const rootProps: CanvasElementRootProps = {
     id: element.id,
     ref: setNode,
     "data-element-id": element.id,
     "data-element-type": element.type,
-    className: element.tailwindStyles,
+    className: element.tailwindStyles || fallbackClassNameFromCodeProps(element),
     contentEditable: isEditing || undefined,
     suppressContentEditableWarning: true,
     onBlur,
     style: {
+      ...codeStyle,
       ...style,
       ...eventsStyle(eventsActive),
     } as React.CSSProperties,

@@ -9,7 +9,7 @@ interface CMSMcpViewProps {
   readonly mcpConnectPanel?: React.ReactNode;
 }
 
-type McpToolCategory = "CMS" | "Webhooks";
+type McpToolCategory = "Data" | "Webhooks";
 
 interface McpToolDoc {
   readonly name: string;
@@ -20,24 +20,24 @@ interface McpToolDoc {
 const CMS_MCP_TOOLS: readonly McpToolDoc[] = [
   {
     name: "list_collections",
-    category: "CMS",
+    category: "Data",
     description:
-      "List all CMS collections and their schemas in this project.",
+      "List all collections and their schemas in this project.",
   },
   {
     name: "create_collection",
-    category: "CMS",
+    category: "Data",
     description:
       "Create a new collection with typed fields and public access settings.",
   },
   {
     name: "list_items",
-    category: "CMS",
+    category: "Data",
     description: "Query items in a collection with flattened field values.",
   },
   {
     name: "upsert_items",
-    category: "CMS",
+    category: "Data",
     description: "Create or update collection items by id or slug.",
   },
   {

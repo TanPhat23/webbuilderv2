@@ -25,6 +25,11 @@ export const ELEMENT_CATEGORIES = [
     ],
   },
   {
+    id: "overlays",
+    label: "Overlays",
+    elements: ["Dialog", "Drawer", "Popover"],
+  },
+  {
     id: "typography",
     label: "Typography",
     elements: [
@@ -65,7 +70,7 @@ export const ELEMENT_CATEGORIES = [
   },
   {
     id: "data",
-    label: "Data & CMS",
+    label: "Data",
     elements: [
       "CMSContentGrid",
       "CMSContentItem",

@@ -1,23 +1,48 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { CompiledBindingsHook, RuntimeBindingsMap, RuntimeElementBindings } from "./codeRuntime";
+import type { CompiledBindingsHook } from "./codeRuntime";
+import type { RuntimeBindingsMap, RuntimeElementBindings } from "./elementBindings";
+import type { PageProgram } from "../program/types";
+import { evaluatePageProgram } from "../program/pageProgram";
+import { useCollectionCache } from "./collectionCache";
+import { collectionQueryKey } from "./collectionQuery";
 
 const EMPTY_BINDINGS: RuntimeBindingsMap = {};
 
 interface BindingsStore {
   get(): RuntimeBindingsMap;
+  /** What the page shows before its code runs: the program's first frame, or nothing. */
+  initial(): RuntimeBindingsMap;
   set(next: RuntimeBindingsMap): void;
+  /** Back to the initial bindings, e.g. when the code changes or fails. */
+  reset(): void;
+  setInitial(next: RuntimeBindingsMap): void;
   subscribe(listener: () => void): () => void;
 }
 
-function createBindingsStore(): BindingsStore {
-  let current = EMPTY_BINDINGS;
+function createBindingsStore(initial: RuntimeBindingsMap): BindingsStore {
+  let base = initial;
+  let current: RuntimeBindingsMap | null = null;
   const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of listeners) listener();
+  };
   return {
-    get: () => current,
+    get: () => current ?? base,
+    initial: () => base,
     set(next) {
       if (next === current) return;
       current = next;
-      for (const listener of listeners) listener();
+      notify();
+    },
+    reset() {
+      if (current === null) return;
+      current = null;
+      notify();
+    },
+    setInitial(next) {
+      if (next === base) return;
+      base = next;
+      if (current === null) notify();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -32,13 +57,34 @@ const CodeBindingsContext = createContext<BindingsStore | null>(null);
 
 const noSubscription = (): (() => void) => () => {};
 
-/** The live code bindings for one element; undefined during SSR, before the runtime loads, or without page code. */
+/**
+ * One element's code bindings: the page program's first frame on the server and until the code
+ * loads, then the live ones; undefined without page code or when the program cannot compute them.
+ */
 export function useElementCodeBindings(elementId: string): RuntimeElementBindings | undefined {
   const store = useContext(CodeBindingsContext);
   return useSyncExternalStore(
     store ? store.subscribe : noSubscription,
     () => store?.get()[elementId],
-    () => undefined,
+    () => store?.initial()[elementId],
+  );
+}
+
+/** The bindings a page program computes with the collection items this page has loaded. */
+function useProgramBindings(program: PageProgram | undefined, theme: Readonly<Record<string, unknown>>): RuntimeBindingsMap {
+  const cache = useCollectionCache();
+  // Recomputed as the page's collections load.
+  const version = useSyncExternalStore(cache.subscribe, cache.getVersion, cache.getVersion);
+  return useMemo(
+    () =>
+      program
+        ? evaluatePageProgram(program, {
+            collection: (query) => cache.read(collectionQueryKey(query))?.data ?? [],
+            theme,
+          })
+        : EMPTY_BINDINGS,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version stands for the cache's contents
+    [program, cache, theme, version],
   );
 }
 
@@ -130,24 +176,39 @@ function CodeRuntimeErrorBanner({ message, onDismiss }: {
   );
 }
 
-function CodeBindingsRunner({ run, store }: {
+function remapBindings(bindings: RuntimeBindingsMap, mapId: (id: string) => string): RuntimeBindingsMap {
+  const out: Record<string, RuntimeElementBindings> = {};
+  for (const [id, entry] of Object.entries(bindings)) out[mapId(id)] = entry;
+  return out;
+}
+
+function CodeBindingsRunner({ run, store, props, mapId }: {
   readonly run: CompiledBindingsHook;
   readonly store: BindingsStore;
+  readonly props?: Readonly<Record<string, unknown>>;
+  readonly mapId?: (id: string) => string;
 }): null {
-  const bindings = run();
+  const produced = run(props);
+  const bindings = mapId ? remapBindings(produced, mapId) : produced;
   useEffect(() => {
     store.set(bindings);
   });
-  useEffect(() => () => store.set(EMPTY_BINDINGS), [store]);
+  useEffect(() => () => store.reset(), [store]);
   return null;
 }
 
 export interface CodeBindingsProviderProps {
   readonly pageId: string;
   readonly compiledJs?: string;
+  /** The code's first frame as data, rendered on the server and until the code loads. */
+  readonly program?: PageProgram;
   readonly theme?: unknown;
   readonly isPreview: boolean;
   readonly children?: React.ReactNode;
+  /** Passed to the compiled hook; a component instance's prop values. */
+  readonly props?: Readonly<Record<string, unknown>>;
+  /** Rewrites the ids the code binds, e.g. a master's node ids to an instance's copies. */
+  readonly mapId?: (id: string) => string;
 }
 
 interface LoadedHook {
@@ -168,11 +229,13 @@ interface RuntimeFailure {
 export function CodeBindingsProvider({
   pageId,
   compiledJs,
+  program,
   theme,
   isPreview,
   children,
+  props,
+  mapId,
 }: CodeBindingsProviderProps): React.JSX.Element {
-  const store = useMemo(() => createBindingsStore(), []);
   // Keyed by content, so an equal but new theme object does not reload the code or clear its bindings.
   const themeKey = JSON.stringify(readThemeTokens(theme));
   const [stableTheme, setStableTheme] = useState(() => ({ key: themeKey, tokens: readThemeTokens(theme) }));
@@ -182,6 +245,11 @@ export function CodeBindingsProvider({
     setStableTheme(next);
     themeTokens = next.tokens;
   }
+  const programBindings = useProgramBindings(program, themeTokens);
+  const [store] = useState(() => createBindingsStore(programBindings));
+  useEffect(() => {
+    store.setInitial(programBindings);
+  }, [store, programBindings]);
   const code = compiledJs?.trim() ? compiledJs : "";
   const runKey = `${pageId}:${code}`;
   const [loaded, setLoaded] = useState<LoadedHook | null>(null);
@@ -189,7 +257,7 @@ export function CodeBindingsProvider({
 
   const report = useMemo(
     () => (key: string, error: unknown): void => {
-      store.set(EMPTY_BINDINGS);
+      store.reset();
       if (isPreview) setFailure({ key, message: errorMessage(error) });
       else console.error("[code-runtime] page code failed; showing the static page.", error);
     },
@@ -197,7 +265,7 @@ export function CodeBindingsProvider({
   );
 
   useEffect(() => {
-    store.set(EMPTY_BINDINGS);
+    store.reset();
     if (!code) return;
     let cancelled = false;
     import("./codeRuntime").then(
@@ -224,7 +292,7 @@ export function CodeBindingsProvider({
       {children}
       {loaded && loaded.key === runKey ? (
         <CodeRuntimeErrorBoundary key={runKey} onError={(error) => report(runKey, error)}>
-          <CodeBindingsRunner run={loaded.run} store={store} />
+          <CodeBindingsRunner run={loaded.run} store={store} props={props} mapId={mapId} />
         </CodeRuntimeErrorBoundary>
       ) : null}
       {failure && failure.key === runKey ? (

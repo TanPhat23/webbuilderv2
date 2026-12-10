@@ -4,8 +4,13 @@ import type { CMSContentGridElement, CMSContentItemElement, CMSContentListElemen
 import { getView } from "../elements/registry";
 import type { ViewProps } from "../elements/view-props";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
-import { usePublicCMSQuery, useCMSItemList } from "./useCMSFetch";
+import { usePublicCMSQuery } from "./useCMSFetch";
 import { PreviewCMSFeedback } from "./PreviewCMSFeedback";
+import { useCollectionQuery } from "./collectionCache";
+import { listElementQuery } from "./collectionQuery";
+import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "./cmsItemScope";
+import { readRepeat } from "../elements/lib/repeat";
+import { useApiDataSource } from "./useApiItems";
 
 const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -21,24 +26,52 @@ export function PreviewCMSCollection({
   element,
   rootProps,
   renderElements,
+  where: boundWhere,
+  search: boundSearch,
+  items: boundItems,
 }: ViewProps<CMSContentGridElement | CMSContentListElement> & {
   renderElements: RenderElements;
+  /** Field values the items must match, from page code (where={{ brand }}). */
+  where?: unknown;
+  /** Text the items must contain, from page code (search={query}). */
+  search?: unknown;
+  /** The array a `.map()` in page code renders; only read for such a list. */
+  items?: unknown;
 }): React.JSX.Element | null {
-  const siteNav = useSiteNavigationOptional();
-  const {
-    contentTypeId,
-    limit = element.type === "CMSContentGrid" ? 6 : 10,
-    sortBy = "createdAt",
-    sortOrder = "desc",
-  } = element.settings ?? {};
-  const projectId = siteNav?.projectId;
-  const { data: items, loading, error } = useCMSItemList({
-    contentTypeId,
-    limit,
-    sortBy,
-    sortOrder,
-    projectId,
+  const scope = useCmsItemScope();
+  const repeat = readRepeat(element.settings);
+  const isApiSource = element.settings?.sourceType === "api";
+  // A .map() list renders the array its code computes and reads nothing itself.
+  const query = isApiSource ? null : listElementQuery(element, boundWhere, boundSearch);
+  const collectionResult = useCollectionQuery(query);
+  const apiResult = useApiDataSource({
+    enabled: !repeat && isApiSource,
+    url: element.settings?.apiUrl,
+    dataPath: element.settings?.apiDataPath,
+    limit: element.settings?.limit,
   });
+  const fetched = isApiSource ? apiResult.items : collectionResult.data;
+  const loading = isApiSource ? apiResult.loading : collectionResult.loading;
+  const error = isApiSource ? apiResult.error : collectionResult.error;
+
+  const renderItem = (item: unknown, index: number): React.ReactNode => {
+    const record = toRecord(item) ?? {};
+    const key =
+      typeof record.id === "string" || typeof record.id === "number"
+        ? record.id
+        : index;
+    return (
+      <CmsItemScopeProvider key={key} value={scopeForItem(scope, item, index, record, repeat?.params)}>
+        {renderElements(element.elements, record)}
+      </CmsItemScopeProvider>
+    );
+  };
+
+  if (repeat) {
+    return <>{Array.isArray(boundItems) ? boundItems.map(renderItem) : null}</>;
+  }
+
+  const items = fetched;
 
   if (PreviewCMSFeedback.isActive(loading, error)) {
     return (
@@ -56,18 +89,7 @@ export function PreviewCMSCollection({
   if (!View) return null;
   return (
     <View element={element} rootProps={rootProps} mode="preview">
-      {items.map((item, index) => {
-        const record = toRecord(item) ?? {};
-        const key =
-          typeof record.id === "string" || typeof record.id === "number"
-            ? record.id
-            : index;
-        return (
-          <React.Fragment key={key}>
-            {renderElements(element.elements, record)}
-          </React.Fragment>
-        );
-      })}
+      {items.map(renderItem)}
     </View>
   );
 }

@@ -1,23 +1,51 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { CarouselElement } from "../../types/elements";
 import { cn } from "../../lib/utils";
 import type { ViewProps } from "../view-props";
+import {
+  SLIDES_VAR,
+  autoplayDelay,
+  carouselSlidesCss,
+  emblaOptions,
+  slideCount,
+  startAutoplay,
+} from "./carouselSettings";
 
 type CarouselApi = UseEmblaCarouselType[1];
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+/** A slide index from code, or undefined when the carousel is not controlled. */
+function readIndex(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
 export default function CarouselView({
   element,
-  rootProps,
+  rootProps: allRootProps,
   children,
+  mode,
 }: ViewProps<CarouselElement>): React.JSX.Element {
+  // index and onIndexChange come from page code (index={i} onIndexChange={setI}); they are not DOM attributes.
+  const { index: rawIndex, onIndexChange: rawOnIndexChange, ...rootProps } = allRootProps;
+  const controlledIndex = readIndex(rawIndex);
+  const onIndexChange = useRef<((index: number) => void) | undefined>(undefined);
+  onIndexChange.current = typeof rawOnIndexChange === "function" ? (rawOnIndexChange as (index: number) => void) : undefined;
   const settings = element.settings ?? {};
-  const [carouselRef, api] = useEmblaCarousel({
-    align: "start",
-    loop: true,
-    ...settings,
-  });
+  const options = useMemo(() => emblaOptions(element.settings), [element.settings]);
+  const [carouselRef, api] = useEmblaCarousel(options);
+  const slidesCss = useMemo(() => carouselSlidesCss(element.id, element.settings), [element.id, element.settings]);
+  // The base count is the var() fallback, not an inline value on the root, so the breakpoint rules can override it.
+  const slidesToShow = slideCount(settings.slidesToShow) ?? 1;
+  const slideStyle = useMemo<React.CSSProperties>(
+    () => ({ flex: `0 0 calc(100% / var(${SLIDES_VAR}, ${slidesToShow}))` }),
+    [slidesToShow],
+  );
+  const interacting = useRef(false);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
 
@@ -37,6 +65,33 @@ export default function CarouselView({
       api.off("select", onSelect);
     };
   }, [api, onSelect]);
+
+  // Follow the code's index, and tell the code when the visitor moves the carousel.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!api || controlledIndex === undefined) return;
+    const jump = !synced.current;
+    synced.current = true;
+    if (api.selectedScrollSnap() !== controlledIndex) api.scrollTo(controlledIndex, jump);
+  }, [api, controlledIndex]);
+  useEffect(() => {
+    if (!api) return;
+    const report = (): void => onIndexChange.current?.(api.selectedScrollSnap());
+    api.on("select", report);
+    return () => {
+      api.off("select", report);
+    };
+  }, [api]);
+
+  // Autoplay runs on the live site only, waits while the visitor hovers or focuses it, and respects reduced motion.
+  const autoplay = mode === "preview" && settings.autoplay === true;
+  const delay = autoplayDelay(settings.autoplaySpeed);
+  useEffect(() => {
+    if (!api || !autoplay || prefersReducedMotion()) return;
+    return startAutoplay(api, delay, () => interacting.current || document.hidden);
+  }, [api, autoplay, delay]);
+  const pause = useCallback(() => { interacting.current = true; }, []);
+  const resume = useCallback(() => { interacting.current = false; }, []);
 
   const scrollPrev = useCallback((): void => {
     api?.scrollPrev();
@@ -65,9 +120,14 @@ export default function CarouselView({
   }
 
   return (
-    <div {...rootProps}>
+    <div {...rootProps} data-wb-carousel={element.id}>
+      {slidesCss ? <style>{slidesCss}</style> : null}
       <div
         onKeyDownCapture={handleKeyDown}
+        onPointerEnter={autoplay ? pause : undefined}
+        onPointerLeave={autoplay ? resume : undefined}
+        onFocusCapture={autoplay ? pause : undefined}
+        onBlurCapture={autoplay ? resume : undefined}
         className="relative"
         role="region"
         aria-roledescription="carousel"
@@ -84,7 +144,8 @@ export default function CarouselView({
                 role="group"
                 aria-roledescription="slide"
                 data-slot="carousel-item"
-                className="min-w-0 shrink-0 grow-0 basis-full pl-4"
+                className="min-w-0 pl-4"
+                style={slideStyle}
               >
                 {child}
               </div>

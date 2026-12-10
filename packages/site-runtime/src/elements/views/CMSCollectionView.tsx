@@ -4,7 +4,8 @@ import type { ViewProps } from "../view-props";
 
 export default function CMSCollectionView({ element, rootProps, children }: ViewProps<CMSContentGridElement | CMSContentListElement>) {
   const isGrid = element.type === "CMSContentGrid";
-  const props = isGrid ? {
+  // A grid with its own classes lays itself out; without any it gets the default columns.
+  const props = isGrid && !rootProps.className ? {
     ...rootProps,
     className: undefined,
     style: {

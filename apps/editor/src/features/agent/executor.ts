@@ -1,3 +1,5 @@
+import type { CollectionSchema } from "@webbuilder/site-runtime/preview/collectionSchema";
+import { unknownFieldWarnings } from "@/features/editor/lib/code/collectionTypes";
 // $WEB/src/features/agent/executor.ts
 /**
  * Runs the CLI's tool calls inside this editor tab. The tab is the only writer:
@@ -124,6 +126,8 @@ export interface AgentHost {
   getPersistedCode?(pageId: string): PersistedCodePreamble | null | undefined;
   /** After a successful write: for the toast and the status badge. */
   notifyChanged(summary: string): void;
+  /** The project's collections and their fields, to check what page code reads from them. */
+  getCollectionSchemas?(): Promise<readonly CollectionSchema[]>;
 }
 
 const WRITE_TOOLS = new Set(["apply_edits", "set_code", "detach_component", "create_component"]);
@@ -134,6 +138,20 @@ const MAX_THEME_JSON = 20_000;
 const REMEMBER = 50;
 
 const error = (code: string, message: string, issues?: { path: string; message: string }[]): AgentOutcome => ({ ok: false, error: { code, message, ...(issues && { issues }) } });
+
+/** Fields the code reads that its collections do not have; a hint for the CLI, never a failure. */
+async function collectFieldWarnings(
+  host: AgentHost,
+  elements: readonly EditorElement[],
+): Promise<{ fieldWarnings?: readonly string[] }> {
+  if (!host.getCollectionSchemas) return {};
+  try {
+    const warnings = unknownFieldWarnings(elements, await host.getCollectionSchemas());
+    return warnings.length > 0 ? { fieldWarnings: warnings } : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Tells the CLI that applied code will not run live, and why. */
 function runtimeWarning(runtimeError: string | undefined): { runtimeWarning?: string } {
@@ -191,6 +209,7 @@ function buildCatalogFromSource(source: AgentComponents): ComponentCatalog {
 }
 
 export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<AgentOutcome> {
+  const fieldWarningsFor = (elements: readonly EditorElement[]) => collectFieldWarnings(host, elements);
   // Requests can arrive twice (more than one API instance, a reconnect). The
   // first answer is the answer; applying twice would double the edit.
   const done = new Map<string, AgentOutcome>();
@@ -242,7 +261,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         const trimmedCt = args.contentTypeId.trim();
         if (trimmedCt.length > 0) {
           if (!isDynamic) {
-            return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: "binding a CMS collection requires type 'dp'" }]);
+            return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: "binding a collection requires type 'dp'" }]);
           }
           if (trimmedCt.length > MAX_PAGE_NAME) {
             return error("invalid_edit", "Nothing was done.", [{ path: "contentTypeId", message: `longer than ${MAX_PAGE_NAME} characters` }]);
@@ -385,7 +404,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     isCompPageOverride?: boolean,
     autoCreateOverride?: unknown,
   ): Promise<
-    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string }
+    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string; readonly fieldWarnings?: readonly string[] }
     | { readonly ok: false; readonly outcome: AgentOutcome }
   > {
     if (!code) {
@@ -425,6 +444,26 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         ok: false,
         outcome: error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "a component page can have only one root" }]),
       };
+    }
+    // Babel loads on first use, so it stays out of the editor's initial chunk. Load it before changing
+    // anything: in a tab opened before a deploy the chunk is gone, and a half-applied page is worse than none.
+    let compilePageRuntime: (typeof import("@/features/editor/lib/code/compileRuntime"))["compilePageRuntime"];
+    try {
+      ({ compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime"));
+    } catch {
+      return {
+        ok: false,
+        outcome: error(
+          "editor_outdated",
+          "Nothing was applied: the editor was updated since this tab was opened. Ask the user to reload the editor tab, then try again.",
+        ),
+      };
+    }
+    if (host.getPageId() !== pageId || !host.isReady()) {
+      return { ok: false, outcome: error("page_not_open", "The open page changed.") };
+    }
+    if (!host.canEdit()) {
+      return { ok: false, outcome: error("forbidden", "The open page is no longer editable.") };
     }
     let finalElements = parsed.elements;
     if (parsed.extractedComponents.length > 0) {
@@ -471,20 +510,19 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
       host.replaceTree(finalElements);
       host.notifyChanged("code updated");
     }
-    // Babel loads on first use, so it stays out of the editor's initial chunk.
-    const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
     const runtime = compilePageRuntime(parsed.runtimePreamble, finalElements);
     // Code that cannot run still saves its source, with the last compiled code that worked, as the code view does.
     host.persistCodeRuntime?.(
       pageId,
       runtime.ok
-        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs)
+        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
         : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
     );
     return {
       ok: true,
       createdComponents: parsed.extractedComponents.map((c) => c.name),
       ...(runtime.ok ? {} : { runtimeError: runtime.error }),
+      ...(await fieldWarningsFor(finalElements)),
     };
   }
 
@@ -684,6 +722,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           updated: true,
           ...(applied.createdComponents.length > 0 ? { createdComponents: applied.createdComponents } : {}),
           ...runtimeWarning(applied.runtimeError),
+          ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
         },
       };
     }
@@ -952,6 +991,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
               ? { createdComponents: applied.createdComponents }
               : {}),
             ...runtimeWarning(applied.runtimeError),
+            ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
           },
         };
       }

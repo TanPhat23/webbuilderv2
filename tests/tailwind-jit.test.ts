@@ -87,3 +87,46 @@ test("the dark variant follows the app's .dark class", async () => {
   const css = build(["dark:bg-slate-900"]);
   assert.match(css, /\.dark\s/);
 });
+
+test("compiles semantic project color and font token utilities", async () => {
+  const build = await createTailwindBuilder(sources());
+  const css = build([
+    "bg-background",
+    "text-foreground",
+    "bg-card",
+    "text-card-foreground",
+    "bg-primary",
+    "text-primary-foreground",
+    "bg-primary/90",
+    "bg-secondary",
+    "text-secondary-foreground",
+    "bg-muted",
+    "text-muted-foreground",
+    "bg-accent",
+    "text-accent-foreground",
+    "border-border",
+    "bg-destructive",
+    "text-destructive-foreground",
+    "font-sans",
+  ]);
+  for (const needle of [
+    "var(--background)",
+    "var(--foreground)",
+    "var(--card)",
+    "var(--card-foreground)",
+    "var(--primary)",
+    "var(--primary-foreground)",
+    "var(--secondary)",
+    "var(--secondary-foreground)",
+    "var(--muted)",
+    "var(--muted-foreground)",
+    "var(--accent)",
+    "var(--accent-foreground)",
+    "var(--border)",
+    "var(--destructive)",
+    "var(--destructive-foreground)",
+    "var(--font-sans)",
+  ]) {
+    assert.ok(css.includes(needle), `expected compiled CSS to reference ${needle}`);
+  }
+});

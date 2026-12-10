@@ -100,11 +100,11 @@ export function CMSDataSourceSection({
     <ConfigSection title="Data Source" icon={<Database className="h-3 w-3" />}>
       <CMSRemoteSelectField
         id="contentTypeId"
-        label="Content Type"
-        hint="Choose the content type to display from your CMS."
+        label="Collection"
+        hint="Choose the collection to show."
         value={contentTypeId}
         placeholder="Select type..."
-        emptyLabel="No content types available"
+        emptyLabel="No collections yet"
         isLoading={isLoadingTypes}
         icon={<Database className="h-3 w-3 text-muted-foreground" />}
         options={contentTypes.map((ct) => ({
@@ -117,7 +117,7 @@ export function CMSDataSourceSection({
       {!contentTypeId && !isLoadingTypes && (
         <ConfigEmpty
           icon={<Database className="h-5 w-5" />}
-          message="Select a content type to configure this component"
+          message="Choose a collection to set up this element"
         />
       )}
 

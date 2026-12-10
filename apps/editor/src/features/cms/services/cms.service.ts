@@ -38,6 +38,7 @@ export function flattenContentItemRecord(
     createdAt: item.createdAt,
     id: item.id,
     published: item.published,
+    status: item.status ?? (item.published ? "published" : "draft"),
     slug: item.slug,
     title: item.title,
     updatedAt: item.updatedAt,
@@ -47,6 +48,13 @@ export function flattenContentItemRecord(
     const fieldName = fv.field?.name;
     if (fieldName) {
       flattened[fieldName] = fv.value;
+    }
+  }
+  if (item.data && typeof item.data === "object") {
+    for (const [k, v] of Object.entries(item.data)) {
+      if (v !== undefined) {
+        flattened[k] = v;
+      }
     }
   }
   return flattened;
@@ -368,5 +376,42 @@ export const cmsService = {
       )
       .build();
     return apiClient.getPublic<Record<string, unknown>>(url);
+  },
+
+  reorderContentFields: async (
+    contentTypeId: string,
+    fieldIds: readonly string[],
+    token: string,
+  ): Promise<ContentField[]> => {
+    const url = new URLBuilder("api")
+      .setPath(`/content-types/${contentTypeId}/fields/reorder`)
+      .build();
+    const response = await apiClient.patch<
+      ContentFieldListResponse,
+      { fieldIds: readonly string[] }
+    >(
+      url,
+      { fieldIds },
+      undefined,
+      token,
+    );
+    return normalizeListResponse(response);
+  },
+
+  bulkContentItems: (
+    contentTypeId: string,
+    action: "publish" | "unpublish" | "archive" | "delete",
+    ids: readonly string[],
+    token: string,
+  ): Promise<{ action: string; processed: number }> => {
+    const url = new URLBuilder("api")
+      .setPath(`/content-types/${contentTypeId}/items/bulk`)
+      .build();
+    return apiClient.post<{ action: string; processed: number }>(
+      url,
+      { action, ids },
+      undefined,
+      token,
+    );
   },
 };

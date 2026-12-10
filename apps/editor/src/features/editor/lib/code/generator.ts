@@ -9,6 +9,7 @@ import {
   toCode,
   type CodegenInput,
 } from "@/features/interactions/codegen/interactions";
+import { printJsxAttributesVerbatim } from "./astLiterals";
 import { EMPTY_COMPONENT_CATALOG, synthesizeComponentProps, type ComponentCatalog, type OverrideField } from "./catalog";
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
 import {
@@ -16,7 +17,7 @@ import {
   generateComponentInstance,
   generateComponentMasterModule,
 } from "./codecs/componentCodec";
-import { wrapCodeVisible } from "./codecs/shared";
+import { generateRepeat, wrapCodeVisible } from "./codecs/shared";
 import type { GenerateNodeContext } from "./codecs/types";
 import { isEmptyPreamble, type Preamble } from "./customCode";
 import { generateImports } from "./generateImports";
@@ -175,6 +176,8 @@ class CodeGenerator {
       usedLucideIcons,
       usedProjectComponents,
       generateChild: (child) => {
+        const repeat = generateRepeat(child, ctx);
+        if (repeat) return repeat;
         const jsx = generateElement(child);
         return jsx ? wrapCodeVisible(jsx, child) : null;
       },
@@ -194,7 +197,12 @@ class CodeGenerator {
     }
 
     const inner =
-      nodes.length > 0 ? nodes.map((n) => generate(n).code).join("\n") : "";
+      nodes.length > 0
+        ? nodes.map((n) => {
+            printJsxAttributesVerbatim(n);
+            return generate(n).code;
+          }).join("\n")
+        : "";
 
     let result = inner;
     if (options.wrapComponent) {

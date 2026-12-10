@@ -77,6 +77,44 @@ function applyOverrides(element: EditorElement, override?: ComponentOverride) {
   return element;
 }
 
+/** Marks the root of a resolved instance so the runtime can run its master's code for it. */
+export interface ComponentInstanceRef {
+  readonly pageId: string;
+  readonly rootId: string;
+  /** Prop values for the master's code: the instance's overrides, else the master's defaults. */
+  readonly props: Readonly<Record<string, string>>;
+}
+
+type InstanceRoot = EditorElement & { componentInstance?: ComponentInstanceRef };
+
+export function readComponentInstance(element: EditorElement): ComponentInstanceRef | undefined {
+  return (element as InstanceRoot).componentInstance;
+}
+
+function instanceProps(master: EditorElement, overrides?: ComponentOverrides): Record<string, string> {
+  const settings = master.settings;
+  if (!isRecord(settings) || !isRecord(settings.componentProps)) return {};
+  const props: Record<string, string> = {};
+  for (const [name, binding] of Object.entries(settings.componentProps)) {
+    if (!isRecord(binding) || typeof binding.nodeId !== "string" || typeof binding.field !== "string") continue;
+    const override = overrides?.[binding.nodeId]?.[binding.field as keyof ComponentOverride];
+    props[name] = typeof override === "string"
+      ? override
+      : typeof binding.defaultValue === "string" ? binding.defaultValue : "";
+  }
+  return props;
+}
+
+/** A popover anchored to a node of the master anchors to that node's copy. */
+function remapAnchor(
+  settings: unknown, masterIds: ReadonlySet<string>, instanceIdOf: (id: string) => string,
+): EditorElement["settings"] {
+  if (!isRecord(settings) || typeof settings.anchorId !== "string" || !masterIds.has(settings.anchorId)) {
+    return settings as EditorElement["settings"];
+  }
+  return { ...settings, anchorId: instanceIdOf(settings.anchorId) } as EditorElement["settings"];
+}
+
 const missingComponent = Symbol("missing component");
 type MissingComponent = EditorElement & { [missingComponent]?: true };
 
@@ -125,8 +163,11 @@ export function resolveComponents(
 
     const nextPath = new Set([...path, setting.pageId]);
     const overrides = setting.overrides;
+    const masterIds = new Set<string>();
+    visitComponentTree([master], (node) => { masterIds.add(node.id); });
+    const instanceIdOf = (id: string) => (id === master.id ? instance.id : `${instance.id}~${id}`);
     function copy(node: EditorElement, id: string, parentId?: string, isRoot = false): EditorElement | undefined {
-      const clone = { ...node, id, pageId: instance.pageId, parentId } as EditorElement;
+      const clone = { ...node, id, pageId: instance.pageId, parentId, settings: remapAnchor(node.settings, masterIds, instanceIdOf) } as EditorElement;
       if (isRoot) {
         clone.order = instance.order;
         clone.orderKey = instance.orderKey;
@@ -141,7 +182,15 @@ export function resolveComponents(
       return applyOverrides({ ...clone, ...(elements && { elements }) }, overrides?.[node.id]);
     }
 
-    return copy(structuredClone(master), instance.id, instance.parentId, true);
+    const root = copy(structuredClone(master), instance.id, instance.parentId, true);
+    if (root && !readComponentInstance(root)) {
+      (root as InstanceRoot).componentInstance = {
+        pageId: setting.pageId,
+        rootId: setting.rootId,
+        props: instanceProps(master, overrides),
+      };
+    }
+    return root;
   }
 
   function resolveList(list: EditorElement[], path: ReadonlySet<string>, depth: number) {
@@ -229,9 +278,10 @@ export function cloneComponentTreeWithIds(
   element: EditorElement, pageId: string, rootId = newEntityId(),
 ): { root: EditorElement; ids: ReadonlyMap<string, string> } {
   const ids = new Map<string, string>();
-  function rekey(node: EditorElement, id: string, parentId?: string): EditorElement {
+  function rekey(source: EditorElement, id: string, parentId?: string): EditorElement {
+    const { componentInstance: _resolvedInstance, ...node } = source as InstanceRoot;
     ids.set(node.id, id);
-    const children = componentChildren(node);
+    const children = componentChildren(node as EditorElement);
     return {
       ...node, id, pageId, parentId,
       ...(children && { elements: children.map((child) => rekey(child, newEntityId(), id)) }),

@@ -57,7 +57,7 @@ export function DynamicPagePreviewBar(): React.JSX.Element | null {
           ) : (
             <Route className="h-3 w-3" />
           )}
-          {contentTypeId ? "CMS" : isCatchAll ? "Catch-All" : "Dynamic"}
+          {contentTypeId ? "Collection" : isCatchAll ? "Catch-All" : "Dynamic"}
         </Badge>
         <span className="font-mono text-[11px] text-muted-foreground">
           {patternPath}
@@ -79,7 +79,7 @@ export function DynamicPagePreviewBar(): React.JSX.Element | null {
               onValueChange={setSelectedItemSlug}
             >
               <SelectTrigger
-                aria-label="Preview CMS item"
+                aria-label="Preview collection item"
                 className="h-6 min-w-[160px] max-w-[240px] bg-background px-2 text-[11px]"
               >
                 <SelectValue placeholder="Choose item" />

@@ -226,7 +226,7 @@ export const FormConfigurationAccordion = () => {
           <ConfigField
             label="Submit to Collection"
             htmlFor="form-collectionId"
-            hint="Automatically save submissions into a project CMS collection (enable Public Form Submissions in CMS Manager)."
+            hint="Automatically save submissions into a collection (enable Public Form Submissions in Data)."
           >
             <Select
               value={settings.collectionId || "__none__"}

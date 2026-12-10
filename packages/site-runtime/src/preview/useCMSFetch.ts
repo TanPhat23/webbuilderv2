@@ -6,37 +6,6 @@ export interface CMSFetchState<T> {
   error: string | null;
 }
 
-const parseItems = (body: unknown): unknown[] => (Array.isArray(body) ? body : []);
-const NO_ITEMS: unknown[] = [];
-
-interface CMSListQuery {
-  contentTypeId?: string;
-  limit: number;
-  sortBy: string;
-  sortOrder: string;
-  projectId?: string;
-}
-
-/** Fetches the item list behind a preview CMS list/grid element. */
-export function useCMSItemList({
-  contentTypeId,
-  limit,
-  sortBy,
-  sortOrder,
-  projectId,
-}: CMSListQuery): CMSFetchState<unknown[]> {
-  const previewParam = projectId
-    ? `&projectId=${encodeURIComponent(projectId)}`
-    : "";
-  return usePublicCMSQuery(
-    contentTypeId
-      ? `/api/cms/${encodeURIComponent(contentTypeId)}?limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}${previewParam}`
-      : null,
-    parseItems,
-    NO_ITEMS,
-  );
-}
-
 /**
  * Fetches a CMS endpoint for the preview renderer.
  */

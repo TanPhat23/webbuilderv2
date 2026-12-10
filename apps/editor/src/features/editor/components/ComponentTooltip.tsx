@@ -45,7 +45,7 @@ type ComponentCategory =
   | "Interactive"
   | "Form"
   | "Data"
-  | "CMS";
+  | "Data";
 
 interface ComponentMeta {
   readonly title: string;
@@ -210,19 +210,19 @@ const COMPONENT_INFO: Readonly<Partial<Record<ElementType, ComponentMeta>>> = {
     description: "Structured rows and columns for tabular data.",
   },
   CMSContentList: {
-    title: "CMS List",
-    category: "CMS",
-    description: "Dynamic vertical list bound to a CMS collection.",
+    title: "Collection List",
+    category: "Data",
+    description: "Repeats its content for each item of a collection.",
   },
   CMSContentItem: {
-    title: "CMS Item",
-    category: "CMS",
-    description: "Single CMS entry displaying bound fields.",
+    title: "Collection Item",
+    category: "Data",
+    description: "One item of a collection, showing its fields.",
   },
   CMSContentGrid: {
-    title: "CMS Grid",
-    category: "CMS",
-    description: "Responsive multi-column grid bound to a CMS collection.",
+    title: "Collection Grid",
+    category: "Data",
+    description: "Responsive multi-column grid of a collection's items.",
   },
 };
 

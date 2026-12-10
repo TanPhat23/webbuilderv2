@@ -1,3 +1,5 @@
+import type { PageProgram } from "../program/types";
+
 export type SitePageType = "sp" | "dp" | "cp" | "page" | string;
 
 export interface PersistedCodePreamble {
@@ -6,6 +8,8 @@ export interface PersistedCodePreamble {
   readonly top: string;
   readonly body: string;
   readonly compiledJs?: string;
+  /** The code's first frame as data, for rendering bindings on the server; see program/types. */
+  readonly program?: PageProgram;
 }
 
 /** Page as serialized by the Go API (camelCase). */

@@ -180,6 +180,7 @@ export function fetchPublicElements(
 
 export interface CmsListOptions {
   readonly limit?: number;
+  readonly offset?: number;
   readonly sortBy?: "title" | "createdAt" | "updatedAt";
   readonly sortOrder?: "asc" | "desc";
 }
@@ -214,6 +215,7 @@ export async function fetchProjectCmsList(
 ): Promise<Record<string, unknown>[]> {
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
   const query = params.size > 0 ? `?${params.toString()}` : "";
@@ -222,6 +224,16 @@ export async function fetchProjectCmsList(
     visitorHeaders,
   );
   return Array.isArray(page?.items) ? page.items : [];
+}
+
+/** A published project's collection fields, by collection id or slug. */
+export function fetchProjectCollectionSchema(
+  projectId: string,
+  collection: string,
+): Promise<unknown> {
+  return fetchPublicGoJson<unknown>(
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/collections/${encodeURIComponent(collection)}/schema`,
+  );
 }
 
 export function fetchProjectCmsItem(
@@ -315,11 +327,24 @@ export function fetchPreviewCmsList(
 ): Promise<Record<string, unknown>[]> {
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset) params.set("offset", String(options.offset));
   if (options.sortBy) params.set("sortBy", options.sortBy);
   if (options.sortOrder) params.set("sortOrder", options.sortOrder);
   const query = params.size > 0 ? `?${params.toString()}` : "";
   return fetchGoJson<Record<string, unknown>[]>(
     `/api/v1/preview/${encodeURIComponent(projectId)}/cms/${encodeURIComponent(contentTypeId)}${query}`,
+    { headers: { "X-Preview-Token": previewToken } },
+  );
+}
+
+/** A collection's fields as the project owner sees them in Preview. */
+export function fetchPreviewCollectionSchema(
+  projectId: string,
+  collection: string,
+  previewToken: string,
+): Promise<unknown> {
+  return fetchGoJson<unknown>(
+    `/api/v1/preview/${encodeURIComponent(projectId)}/cms/${encodeURIComponent(collection)}/schema`,
     { headers: { "X-Preview-Token": previewToken } },
   );
 }

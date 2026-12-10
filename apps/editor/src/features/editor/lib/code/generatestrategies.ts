@@ -3,7 +3,7 @@ import { ALL_ELEMENT_TYPES, type ElementType } from "@webbuilder/site-runtime/ty
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { EMPTY_COMPONENT_CATALOG } from "./catalog";
 import { ELEMENT_CODECS } from "./codecs/registry";
-import { decorateGeneratedElement, wrapCodeVisible } from "./codecs/shared";
+import { decorateGeneratedElement, generateRepeat, wrapCodeVisible } from "./codecs/shared";
 import type { GenerateNodeContext } from "./codecs/types";
 
 export interface GenerateStrategy {
@@ -79,6 +79,12 @@ function invokeCodec(element: EditorElement, ctx: GenerateNodeContext): t.JSXEle
       return ELEMENT_CODECS.Article.generate(element, ctx);
     case "Aside":
       return ELEMENT_CODECS.Aside.generate(element, ctx);
+    case "Dialog":
+      return ELEMENT_CODECS.Dialog.generate(element, ctx);
+    case "Drawer":
+      return ELEMENT_CODECS.Drawer.generate(element, ctx);
+    case "Popover":
+      return ELEMENT_CODECS.Popover.generate(element, ctx);
     case "CMSContentList":
       return ELEMENT_CODECS.CMSContentList.generate(element, ctx);
     case "CMSContentItem":
@@ -100,6 +106,8 @@ function createStandaloneContext(): GenerateNodeContext {
     usedProjectComponents: new Set<string>(),
     generateChild(child: EditorElement): t.JSXElement | t.JSXExpressionContainer | null {
       if (!Object.hasOwn(generateStrategies, child.type)) return null;
+      const repeat = generateRepeat(child, ctx);
+      if (repeat) return repeat;
       const strategy = generateStrategies[child.type];
       const jsx = strategy ? strategy.generate(child, ctx) : null;
       return jsx ? wrapCodeVisible(jsx, child) : null;

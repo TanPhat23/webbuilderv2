@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Component } from "lucide-react";
 import {
   componentSetting,
@@ -14,7 +14,10 @@ import { useAltKey } from "@/features/editor/hooks/useAltKey";
 import { CanvasCommentPins } from "@/features/editor/components/comments/CanvasCommentPins";
 import { CommentThreadPopover } from "@/features/editor/components/comments/CommentThreadPopover";
 import { useCanvasViewportStore } from "@/features/editor/store/canvas-viewport-store";
-import { useSelectionStore } from "@/features/editor/store/selection-store";
+import {
+  useSelectionStore,
+  type InspectorHighlight,
+} from "@/features/editor/store/selection-store";
 import { ElementLabel } from "../resizehandler/ElementLabel";
 import { ResizeChrome } from "../resizehandler/ResizeChrome";
 import { SpacingChrome } from "../resizehandler/SpacingChrome";
@@ -207,6 +210,81 @@ function HoverBox({
   );
 }
 
+/** Highlights an element referenced by an inspector panel (e.g. a component override slot). */
+function InspectorHighlightOutline({
+  siteRoot,
+  stageEl,
+  iframeEl,
+  highlight,
+}: {
+  readonly siteRoot: HTMLElement | null;
+  readonly stageEl: HTMLElement | null;
+  readonly iframeEl: HTMLIFrameElement | null;
+  readonly highlight: InspectorHighlight;
+}): React.ReactElement | null {
+  const { rect, node, visibleInFrame } = useStageElementRect(
+    siteRoot,
+    stageEl,
+    iframeEl,
+    highlight.id,
+  );
+  const lastScrolledRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!node) return;
+    if (highlight.mode === "locate" && highlight.scrollNonce) {
+      const key = `locate:${highlight.id}:${highlight.scrollNonce}`;
+      if (lastScrolledRef.current === key) return;
+      lastScrolledRef.current = key;
+      node.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      return;
+    }
+    if (highlight.mode === "focus" && !visibleInFrame) {
+      const key = `focus:${highlight.id}`;
+      if (lastScrolledRef.current === key) return;
+      lastScrolledRef.current = key;
+      node.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    }
+  }, [highlight.id, highlight.mode, highlight.scrollNonce, node, visibleInFrame]);
+
+  if (!rect || !visibleInFrame) return null;
+  return (
+    <div
+      data-inspector-highlight-outline
+      className="rounded-[3px] border-2 border-violet-500 bg-violet-500/15 shadow-[0_0_0_1px_rgba(139,92,246,0.28)]"
+      style={{ ...boxStyle(rect), pointerEvents: "none" }}
+    />
+  );
+}
+
+function InspectorHighlightBadge({
+  siteRoot,
+  stageEl,
+  iframeEl,
+  highlight,
+}: {
+  readonly siteRoot: HTMLElement | null;
+  readonly stageEl: HTMLElement | null;
+  readonly iframeEl: HTMLIFrameElement | null;
+  readonly highlight: InspectorHighlight;
+}): React.ReactElement | null {
+  const { rect, visibleInFrame } = useStageElementRect(siteRoot, stageEl, iframeEl, highlight.id);
+  if (!rect || !visibleInFrame) return null;
+  const placeBelow = rect.top < 24;
+  return (
+    <div
+      data-inspector-highlight-badge
+      className="pointer-events-none absolute z-10 max-w-[200px] truncate rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm"
+      style={{
+        left: Math.max(4, rect.left),
+        top: placeBelow ? rect.top + rect.height + 4 : rect.top - 22,
+      }}
+    >
+      {highlight.label}
+    </div>
+  );
+}
+
 function DropIndicator({
   siteRoot,
   stageEl,
@@ -364,6 +442,7 @@ export function CanvasHud({
   const stageHeight = useCanvasViewportStore((s) => s.stageHeightPx);
   const selectedElement = useSelectedElement();
   const hoveredId = useHoveredElementId();
+  const highlighted = useSelectionStore((s) => s.highlightedElement);
   const selected = useStageElementRect(siteRoot, stageEl, iframeEl, selectedElement?.id);
 
   const projectRect = useCallback(
@@ -411,6 +490,14 @@ export function CanvasHud({
         )}
         {selectionVisible && !isMovingSelection && selected.rect && (
           <SelectionOutline rect={selected.rect} />
+        )}
+        {!isManipulating && highlighted && (
+          <InspectorHighlightOutline
+            siteRoot={siteRoot}
+            stageEl={stageEl}
+            iframeEl={iframeEl}
+            highlight={highlighted}
+          />
         )}
         {Array.from(
           instances,
@@ -466,6 +553,14 @@ export function CanvasHud({
             controller={controller}
             canEdit={canEdit}
             iframeRef={iframeRef}
+          />
+        )}
+        {!isManipulating && highlighted && (
+          <InspectorHighlightBadge
+            siteRoot={siteRoot}
+            stageEl={stageEl}
+            iframeEl={iframeEl}
+            highlight={highlighted}
           />
         )}
         {session.kind === "moving" && movingPoint && (

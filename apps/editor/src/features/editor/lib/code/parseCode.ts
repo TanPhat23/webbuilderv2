@@ -36,6 +36,7 @@ import {
   unrollStaticJsxRoot,
 } from "./normalize/unrollStaticJsx";
 import {
+  collectionSourcesOf,
   convertElement,
   indexById,
   keepUnsupported,
@@ -45,6 +46,30 @@ import {
 export type { CodeDiagnostic } from "./astLiterals";
 export type { PendingComponentInstance } from "./catalog";
 export type { ExtractedComponentSpec } from "./normalize/extractComponents";
+
+function stripTypeAnnotations(node: t.Node): void {
+  t.traverseFast(node, (child) => {
+    if ("typeAnnotation" in child && child.typeAnnotation && !t.isTSAsExpression(child)) {
+      (child as { typeAnnotation: unknown }).typeAnnotation = null;
+    }
+  });
+}
+
+/**
+ * A component's code reads its props from its first parameter. The runtime
+ * passes them to the compiled hook as `__wbProps`, so the runtime preamble opens
+ * by destructuring them the way the parameter did.
+ */
+function withComponentProps(preamble: Preamble, fn: LocatedPage["fn"]): Preamble {
+  let param: t.Node | undefined = fn?.params[0];
+  if (!param) return preamble;
+  if (t.isAssignmentPattern(param)) param = param.left;
+  if (!t.isIdentifier(param) && !t.isObjectPattern(param)) return preamble;
+  const pattern = t.cloneNode(param, true);
+  stripTypeAnnotations(pattern);
+  const binding = `const ${generate(pattern).code} = __wbProps || {};`;
+  return { ...preamble, body: preamble.body ? `${binding}\n${preamble.body}` : binding };
+}
 
 export interface ParseCodeOptions {
   readonly catalog?: ComponentCatalog;
@@ -480,6 +505,8 @@ export function parseCode(
         projectImportAliases,
         componentPropSlots,
         boundIdentifiers: scope.boundIdentifiers,
+        collectionSources: collectionSourcesOf(page.fn),
+        initialStateValues: scope.initialStateValues,
         staticConsts: scope.staticConsts,
       };
 
@@ -525,7 +552,7 @@ export function parseCode(
         ok: true,
         elements: keepUnsupported([updatedRoot], current),
         preamble,
-        runtimePreamble: preamble,
+        runtimePreamble: withComponentProps(preamble, page.fn),
         pendingComponentNames: [],
         extractedComponents: [],
         pendingInstances: [],
@@ -570,6 +597,7 @@ export function parseCode(
       pendingInstances,
       boundIdentifiers: scope.boundIdentifiers,
       staticConsts: scope.staticConsts,
+      collectionSources: collectionSourcesOf(page.fn),
     };
 
     const elements = collectRootElements(localResult.root, scope.boundIdentifiers).map((entry) =>

@@ -1,11 +1,11 @@
-import React, { useMemo, useRef } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { EditorElement } from "../../types/global.type";
 import type { Step } from "../schema";
 import { createVisibleTracker, indexInteractions } from "../runtime/dispatch";
 import { browserPlatform } from "../runtime/executors";
 import { collectPageIds, type PlatformFactory } from "../runtime/hostDom";
-import { createVariableStore, safeStorage, type VariableDef } from "../runtime/variables";
+import { createVariableStore, safeStorage, type VariableDef, type VariableStore } from "../runtime/variables";
 import {
   useInteractionEvents,
   type ImageErrorState,
@@ -15,6 +15,20 @@ import RunLogPanel from "./RunLogPanel";
 
 const NO_VARIABLES: Record<string, VariableDef> = {};
 const NO_FLOWS: Record<string, { do: Step[] }> = {};
+
+const VariableStoreContext = createContext<VariableStore | null>(null);
+const NOOP_SUBSCRIBE = (): (() => void) => () => {};
+
+/** Subscribes to the live InteractionHost variable store when interactive mode or preview is active. */
+export function useInteractionVariables(): VariableStore | null {
+  const store = useContext(VariableStoreContext);
+  useSyncExternalStore(
+    store ? store.subscribe : NOOP_SUBSCRIBE,
+    () => (store ? store.snapshot() : null),
+    () => null,
+  );
+  return store;
+}
 
 interface InteractionHostProps {
   elements: EditorElement[];
@@ -91,15 +105,25 @@ export function InteractionHost({
     vars,
   });
 
+  const [portalMounted, setPortalMounted] = useState(false);
+  const [cleanMode, setCleanMode] = useState(false);
+
+  useEffect(() => {
+    setPortalMounted(true);
+    if (typeof window !== "undefined") {
+      setCleanMode(new URLSearchParams(window.location.search).get("clean") === "1");
+    }
+  }, []);
+
   return (
-    <>
+    <VariableStoreContext.Provider value={enabled ? vars : null}>
       <div ref={ref} style={{ display: "contents" }}>
         {children}
       </div>
-      {showLog && enabled && typeof document !== "undefined"
+      {portalMounted && showLog && enabled && !cleanMode
         ? createPortal(<RunLogPanel />, document.body)
         : null}
-    </>
+    </VariableStoreContext.Provider>
   );
 }
 

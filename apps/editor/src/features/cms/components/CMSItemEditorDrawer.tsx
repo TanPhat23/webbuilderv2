@@ -45,6 +45,17 @@ function buildInitialFieldValues(
     }
   }
   for (const field of fields) {
+    if (item?.data && field.name in item.data) {
+      const val = item.data[field.name];
+      if (val !== undefined && val !== null) {
+        existingMap.set(
+          field.id,
+          Array.isArray(val) ? val.join(", ") : String(val),
+        );
+      }
+    }
+  }
+  for (const field of fields) {
     const existing = existingMap.get(field.id);
     if (existing !== undefined) {
       result[field.id] = existing;

@@ -5,7 +5,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
-import appCss from "./globals.css?url";
+import "./globals.css";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -14,7 +14,6 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "WebBuilder Site" },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: SiteRootLayout,
   notFoundComponent: () => (

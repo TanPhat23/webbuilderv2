@@ -12,6 +12,8 @@ import {
   CMSContentItemElementCreateStrategy,
   CMSContentListElementCreateStrategy,
   CodeElementCreateStrategy,
+  DialogElementCreateStrategy,
+  DrawerElementCreateStrategy,
   ElementCreateStrategy,
   FooterElementCreateStrategy,
   FormElementCreateStrategy,
@@ -25,6 +27,7 @@ import {
   ListElementCreateStrategy,
   LinkElementCreateStrategy,
   NavElementCreateStrategy,
+  PopoverElementCreateStrategy,
   ProgressElementCreateStrategy,
   RadioElementCreateStrategy,
   SectionElementCreateStrategy,
@@ -74,6 +77,9 @@ export const ElementStrategyMap: Record<ElementType, ElementCreateStrategy> = {
     Footer: new FooterElementCreateStrategy(),
     Article: new ArticleElementCreateStrategy(),
     Aside: new AsideElementCreateStrategy(),
+    Dialog: new DialogElementCreateStrategy(),
+    Drawer: new DrawerElementCreateStrategy(),
+    Popover: new PopoverElementCreateStrategy(),
     // Carousel
     Carousel: new CarouselElementCreateStrategy(),
     // CMS

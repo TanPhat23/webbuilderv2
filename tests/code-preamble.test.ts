@@ -42,6 +42,7 @@ test('settings that must never become tag attributes are listed', () => {
     'codeVisible',
     'component',
     'componentProps',
+    'repeat',
   ]);
 });
 

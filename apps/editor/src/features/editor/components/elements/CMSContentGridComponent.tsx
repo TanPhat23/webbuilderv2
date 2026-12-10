@@ -8,6 +8,7 @@ import { LayoutGroup } from "framer-motion";
 import { ChildElements } from "../context/ChildElementLoaderContext";
 import { getFieldValue } from "@/features/cms/hooks/useCMSContent";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
+import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
 
 const CMSContentGridComponent = ({ element, data }: EditorComponentProps) => {
   const cmsElement = element as CMSContentGridElement;
@@ -22,20 +23,57 @@ const CMSContentGridComponent = ({ element, data }: EditorComponentProps) => {
     fieldsToShow = ["title", "content"],
   } = settings;
 
+  const isApiSource = settings.sourceType === "api";
+  const apiResult = useApiDataSource({
+    enabled: isApiSource,
+    url: settings.apiUrl,
+    dataPath: settings.apiDataPath,
+    limit,
+  });
+
   const limitedItems = useCMSItems({
     data,
-    contentTypeId,
+    contentTypeId: isApiSource ? undefined : contentTypeId,
     limit,
     sortBy,
     sortOrder,
   });
 
+  if (isApiSource) {
+    if (!settings.apiUrl?.trim()) {
+      return (
+        <CMSEmptyState
+          {...rootProps}
+          title="Data Grid"
+          description="Enter an API URL in settings"
+        />
+      );
+    }
+    return (
+      <LayoutGroup>
+        <CMSCollectionView element={cmsElement} rootProps={rootProps} mode="edit">
+          {apiResult.items.map((item, index) => (
+            <React.Fragment key={String(item.id ?? index)}>
+              {cmsElement.elements?.length ? (
+                <ChildElements elements={cmsElement.elements} data={item} />
+              ) : (
+                <div className="border rounded-lg p-4 bg-white shadow-sm text-xs">
+                  {String(item.title ?? item.name ?? `Item ${index + 1}`)}
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </CMSCollectionView>
+      </LayoutGroup>
+    );
+  }
+
   if (!contentTypeId) {
     return (
       <CMSEmptyState
         {...rootProps}
-        title="CMS Content Grid"
-        description="Configure content type in settings"
+        title="Data Grid"
+        description="Choose a collection or API URL in settings"
       />
     );
   }

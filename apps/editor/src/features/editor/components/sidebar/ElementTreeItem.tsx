@@ -4,6 +4,7 @@ import { useIsSelected, useSetSelectedElement } from "@/features/editor";
 import elementHolders from "@/features/editor/constants/elements";
 import { IconRenderer, type IconName } from "@/features/editor/utils/icons/iconMap";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { isOverlayElement } from "@webbuilder/site-runtime/types/elements/element-types";
 import type { ContainerElement, EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
@@ -23,16 +24,21 @@ function childrenOf(element: EditorElement): EditorElement[] {
 export default function ElementTreeItem({
   element,
   level = 0,
+  excludeOverlays = false,
 }: {
   element: EditorElement;
   level?: number;
+  excludeOverlays?: boolean;
 }) {
   const isSelected = useIsSelected(element.id);
   const setSelectedElement = useSetSelectedElement();
   const [isOpen, setIsOpen] = React.useState(level < 2);
 
   const linked = componentSetting(element);
-  const children = linked ? [] : childrenOf(element);
+  const rawChildren = linked ? [] : childrenOf(element);
+  const children = excludeOverlays
+    ? rawChildren.filter((child) => !isOverlayElement(child.type))
+    : rawChildren;
   const hasChildren = children.length > 0;
   const name = element.name || element.type;
   const icon = ICON_BY_TYPE.get(element.type);
@@ -90,7 +96,12 @@ export default function ElementTreeItem({
             style={{ left: level * INDENT + 6 + 8 + 4 }}
           />
           {children.map((child) => (
-            <ElementTreeItem key={child.id} element={child} level={level + 1} />
+            <ElementTreeItem
+              key={child.id}
+              element={child}
+              level={level + 1}
+              excludeOverlays={excludeOverlays}
+            />
           ))}
         </div>
       )}

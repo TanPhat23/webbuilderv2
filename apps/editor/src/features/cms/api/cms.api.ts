@@ -18,32 +18,32 @@ import {
 import { getAuthToken } from "@/features/auth/lib/gettoken";
 
 const ContentTypeIdSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
 });
 
 const ContentTypeRecordIdSchema = z.object({
-  id: z.string().min(1, "Content type ID is required"),
+  id: z.string().min(1, "Collection ID is required"),
 });
 
 const ContentTypeFieldIdSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   fieldId: z.string().min(1, "Field ID is required"),
 });
 
 const ContentTypeItemIdSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   itemId: z.string().min(1, "Item ID is required"),
 });
 
 const PublicContentQuerySchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required").optional(),
+  contentTypeId: z.string().min(1, "Collection ID is required").optional(),
   limit: z.number().int().positive().optional(),
   sortBy: z.enum(["title", "createdAt", "updatedAt"]).optional(),
   sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
 const PublicContentItemRequestSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   slug: z.string().min(1, "Slug is required"),
 });
 
@@ -80,28 +80,28 @@ const UpdateContentTypeDataSchema = ContentTypeFormSchema.partial().extend({
 });
 
 const UpdateContentTypeRequestSchema = z.object({
-  id: z.string().min(1, "Content type ID is required"),
+  id: z.string().min(1, "Collection ID is required"),
   data: UpdateContentTypeDataSchema,
 });
 
 const CreateContentFieldRequestSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   data: ContentFieldFormSchema,
 });
 
 const UpdateContentFieldRequestSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   fieldId: z.string().min(1, "Field ID is required"),
   data: ContentFieldFormSchema.partial(),
 });
 
 const CreateContentItemRequestSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   data: ContentItemMutationSchema,
 });
 
 const UpdateContentItemRequestSchema = z.object({
-  contentTypeId: z.string().min(1, "Content type ID is required"),
+  contentTypeId: z.string().min(1, "Collection ID is required"),
   itemId: z.string().min(1, "Item ID is required"),
   data: ContentItemMutationSchema.partial(),
 });
@@ -326,6 +326,44 @@ export const getPublicContentItem = createServerFn({ method: "GET" })
     return cmsService.getPublicContentItem(
       data.contentTypeId,
       data.slug,
+      token,
+    );
+  });
+
+const ReorderContentFieldsSchema = z.object({
+  contentTypeId: z.string().min(1),
+  fieldIds: z.array(z.string().min(1)).min(1),
+});
+
+export const reorderContentFields = createServerFn({ method: "POST" })
+  .validator((data: z.infer<typeof ReorderContentFieldsSchema>) =>
+    ReorderContentFieldsSchema.parse(data),
+  )
+  .handler(async ({ data }): Promise<ContentField[]> => {
+    const { token } = await getAuthToken();
+    return cmsService.reorderContentFields(
+      data.contentTypeId,
+      data.fieldIds,
+      token,
+    );
+  });
+
+const BulkContentItemsSchema = z.object({
+  contentTypeId: z.string().min(1),
+  action: z.enum(["publish", "unpublish", "archive", "delete"]),
+  ids: z.array(z.string().min(1)).min(1),
+});
+
+export const bulkContentItems = createServerFn({ method: "POST" })
+  .validator((data: z.infer<typeof BulkContentItemsSchema>) =>
+    BulkContentItemsSchema.parse(data),
+  )
+  .handler(async ({ data }): Promise<{ action: string; processed: number }> => {
+    const { token } = await getAuthToken();
+    return cmsService.bulkContentItems(
+      data.contentTypeId,
+      data.action,
+      data.ids,
       token,
     );
   });

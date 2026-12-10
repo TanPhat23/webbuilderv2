@@ -271,7 +271,7 @@ test('CMSConfiguration renders Grid and Single Item controls from seeded CMS con
     const rGrid = await render(
       withProviders(client, h(Accordion, { type: 'multiple', defaultValue: ['cms-config'] }, h(CMSConfiguration))),
     );
-    assert.ok(rGrid.container.textContent?.includes('CMS Content'));
+    assert.ok(rGrid.container.textContent?.includes('Collection'));
     assert.ok(rGrid.container.textContent?.includes('Posts'));
 
     const itemEl: CMSContentItemElement = {
@@ -290,7 +290,7 @@ test('CMSConfiguration renders Grid and Single Item controls from seeded CMS con
     const rItem = await render(
       withProviders(client, h(Accordion, { type: 'multiple', defaultValue: ['cms-config'] }, h(CMSConfiguration))),
     );
-    assert.ok(rItem.container.textContent?.includes('CMS Content'));
+    assert.ok(rItem.container.textContent?.includes('Collection'));
   } finally {
     await cleanup();
     client.clear();

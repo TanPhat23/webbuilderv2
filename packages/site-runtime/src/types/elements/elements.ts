@@ -177,6 +177,7 @@ export interface ButtonSettings {
 
 export interface ButtonElement extends Element<"Button", ButtonSettings> {
   href?: string;
+  elements?: EditorElement[];
 }
 
 export interface InputSettings {
@@ -365,6 +366,9 @@ export interface AsideElement extends Element<"Aside"> {
 }
 
 export interface CMSContentSettings {
+  sourceType?: "collection" | "api";
+  apiUrl?: string;
+  apiDataPath?: string;
   contentTypeId?: string;
   displayMode?: "list" | "grid" | "single";
   limit?: number;
@@ -402,10 +406,58 @@ export interface CarouselSettings extends EmblaOptionsType {
   autoplaySpeed?: number;
   slidesToShow?: number;
   slidesToScroll?: number;
-  breakpoints?: Record<string, Partial<EmblaOptionsType>>;
+  /** Keyed by a media query such as "(max-width: 768px)", or a bare min-width such as "640". */
+  breakpoints?: Record<string, Partial<EmblaOptionsType> & { slidesToShow?: number }>;
 }
 
 export interface CarouselElement extends Element<"Carousel", CarouselSettings> {
+  elements: EditorElement[];
+}
+
+export interface DialogSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  closeOnOverlayClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+  description?: string;
+}
+
+export interface DialogElement extends Element<"Dialog", DialogSettings> {
+  elements: EditorElement[];
+}
+
+export type DrawerSide = "left" | "right" | "bottom" | "top";
+
+export interface DrawerSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  side?: DrawerSide;
+  closeOnOverlayClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+  description?: string;
+}
+
+export interface DrawerElement extends Element<"Drawer", DrawerSettings> {
+  elements: EditorElement[];
+}
+
+export type PopoverSide = "bottom" | "top" | "left" | "right";
+export type PopoverAlign = "start" | "center" | "end";
+
+export interface PopoverSettings {
+  open?: boolean;
+  defaultOpen?: boolean;
+  side?: PopoverSide;
+  align?: PopoverAlign;
+  anchorId?: string;
+  closeOnOutsideClick?: boolean;
+  closeOnEscape?: boolean;
+  title?: string;
+}
+
+export interface PopoverElement extends Element<"Popover", PopoverSettings> {
   elements: EditorElement[];
 }
 
@@ -442,6 +494,9 @@ export type ElementTypeMap = {
   Footer: FooterElement;
   Article: ArticleElement;
   Aside: AsideElement;
+  Dialog: DialogElement;
+  Drawer: DrawerElement;
+  Popover: PopoverElement;
   CMSContentList: CMSContentListElement;
   CMSContentItem: CMSContentItemElement;
   CMSContentGrid: CMSContentGridElement;

@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
       }),
       nitro({
         preset: "node-server",
-        traceDeps: ["isomorphic-dompurify*", "jsdom*", "cssstyle*"],
+        traceDeps: ["isomorphic-dompurify*", "jsdom*", "cssstyle*", "undici*"],
       }),
       viteReact(),
       useRedact && redact(),

@@ -2,9 +2,12 @@ import React, { useCallback, useMemo } from "react";
 import { collectReveals, revealCss, REVEAL_NOSCRIPT_CSS } from "./reveal";
 import { useScrollReveal } from "./useScrollReveal";
 import { sanitizeProjectCss } from "../projects/project-css";
+import { compileProjectThemeCss } from "../projects/theme-css";
 import { compileElementStyleEntries } from "../elements/lib/compileElementStylesCss";
 import PreviewElementLoader from "./PreviewElementLoader";
 import { CodeBindingsProvider } from "./CodeBindingsContext";
+import { CollectionCacheProvider } from "./collectionCache";
+import { ComponentRuntimesProvider, type ComponentRuntimes } from "./ComponentRuntimesContext";
 import { readPersistedCodePreamble } from "./codeRuntimeContract";
 import { InteractionHost } from "../interactions/components/InteractionHost";
 import { mergedLogic, snapshotFromServer } from "../interactions/logicSnapshot";
@@ -42,6 +45,26 @@ export interface SiteRouteNavigationTarget {
   readonly replace?: boolean;
 }
 
+/**
+ * The in-app route for an internal site href, or null when it needs a full
+ * page load: a query string is meant for the next page's code, which reads it
+ * from the URL, and the router's navigation would drop it.
+ */
+export function routeNavigationTarget(
+  href: string,
+  mode: SiteRoutingMode,
+  replace?: boolean,
+): SiteRouteNavigationTarget | null {
+  const [beforeHash = "/", hashPart] = href.split("#");
+  if (beforeHash.includes("?")) return null;
+  const hash = hashPart ? hashPart : undefined;
+  const previewPrefix = mode.kind === "domain" ? "" : `/preview/${encodeURIComponent(mode.projectId)}`;
+  const relative = previewPrefix && beforeHash.startsWith(previewPrefix)
+    ? beforeHash.slice(previewPrefix.length)
+    : beforeHash;
+  return { slug: normalizeRoutePath(relative), hash, replace };
+}
+
 export interface SitePageViewProps {
   readonly data: LoadedSitePageData;
   readonly mode: SiteRoutingMode;
@@ -66,11 +89,20 @@ export function SitePageView({
     matchedPath,
     cmsItem,
     user,
+    componentCode,
+    collections,
   } = data;
   const projectId = project.id ?? "";
-  const compiledJs = useMemo(
-    () => readPersistedCodePreamble(page.codePreamble)?.compiledJs,
+  const persistedCode = useMemo(
+    () => readPersistedCodePreamble(page.codePreamble),
     [page.codePreamble],
+  );
+  const compiledJs = persistedCode?.compiledJs;
+  const program = persistedCode?.program;
+
+  const componentRuntimes = useMemo<ComponentRuntimes>(
+    () => ({ compiled: componentCode ?? {}, theme: project.styles, isPreview: mode.kind === "preview" }),
+    [componentCode, project.styles, mode.kind],
   );
 
   const previewQuery =
@@ -111,6 +143,10 @@ export function SitePageView({
   const reveals = useMemo(() => collectReveals(elements), [elements]);
   useScrollReveal(reveals, true);
 
+  const projectThemeCss = useMemo(
+    () => compileProjectThemeCss(project.styles),
+    [project.styles],
+  );
   const projectCss = useMemo(
     () => sanitizeProjectCss(project.header?.cssStyles),
     [project.header?.cssStyles],
@@ -154,7 +190,8 @@ export function SitePageView({
         return;
       }
 
-      if (!onNavigate) {
+      const target = onNavigate ? routeNavigationTarget(resolved.href, mode, opts?.replace) : null;
+      if (!target || !onNavigate) {
         if (typeof window !== "undefined") {
           if (opts?.replace) {
             window.location.replace(resolved.href);
@@ -164,27 +201,7 @@ export function SitePageView({
         }
         return;
       }
-
-      const [pathnamePart = "/", hashPart] = resolved.href.split("#");
-      const hash = hashPart ? hashPart : undefined;
-      if (mode.kind === "domain") {
-        onNavigate({
-          slug: normalizeRoutePath(pathnamePart),
-          hash,
-          replace: opts?.replace,
-        });
-        return;
-      }
-
-      const previewPrefix = `/preview/${encodeURIComponent(mode.projectId)}`;
-      const relative = pathnamePart.startsWith(previewPrefix)
-        ? pathnamePart.slice(previewPrefix.length)
-        : pathnamePart;
-      onNavigate({
-        slug: normalizeRoutePath(relative),
-        hash,
-        replace: opts?.replace,
-      });
+      onNavigate(target);
     },
     [mode, pages, onNavigate],
   );
@@ -236,7 +253,16 @@ export function SitePageView({
 
   return (
     <SiteNavigationProvider value={navValue}>
-      <div className="min-h-screen min-w-screen bg-white">
+      <CollectionCacheProvider seed={collections}>
+      <div
+        className="min-h-screen min-w-screen"
+        style={{
+          backgroundColor: "var(--background, #ffffff)",
+          color: "var(--foreground, #0f172a)",
+          fontFamily: "var(--font-sans, inherit)",
+          letterSpacing: "var(--tracking-normal, normal)",
+        }}
+      >
         {generatedCss ? (
           <style
             id="wb-tailwind-css"
@@ -250,6 +276,10 @@ export function SitePageView({
             dangerouslySetInnerHTML={{ __html: entry.css }}
           />
         ))}
+        <style
+          id="wb-theme-css"
+          dangerouslySetInnerHTML={{ __html: projectThemeCss }}
+        />
         {projectCss ? (
           <style
             id="wb-project-css"
@@ -292,14 +322,18 @@ export function SitePageView({
             <CodeBindingsProvider
               pageId={page.id}
               compiledJs={compiledJs}
+              program={program}
               theme={project.styles}
               isPreview={mode.kind === "preview"}
             >
-              <PreviewElementLoader elements={elements} data={pageRootData} />
+              <ComponentRuntimesProvider value={componentRuntimes}>
+                <PreviewElementLoader elements={elements} data={pageRootData} />
+              </ComponentRuntimesProvider>
             </CodeBindingsProvider>
           )}
         </InteractionHost>
       </div>
+      </CollectionCacheProvider>
     </SiteNavigationProvider>
   );
 }

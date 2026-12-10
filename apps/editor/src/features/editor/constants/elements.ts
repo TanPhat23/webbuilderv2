@@ -47,11 +47,14 @@ const ELEMENT_METADATA: Record<ElementType, { icon: IconName; label: string }> =
   Footer: { icon: "PanelBottom", label: "Footer" },
   Article: { icon: "FileText", label: "Article" },
   Aside: { icon: "PanelRight", label: "Aside" },
+  Dialog: { icon: "Frame", label: "Dialog" },
+  Drawer: { icon: "PanelRight", label: "Drawer" },
+  Popover: { icon: "Frame", label: "Popover" },
   Carousel: { icon: "SlidersHorizontal", label: "Carousel" },
   List: { icon: "List", label: "List" },
-  CMSContentList: { icon: "ListTree", label: "CMS List" },
-  CMSContentItem: { icon: "Database", label: "CMS Item" },
-  CMSContentGrid: { icon: "LayoutGrid", label: "CMS Grid" },
+  CMSContentList: { icon: "ListTree", label: "Data List" },
+  CMSContentItem: { icon: "Database", label: "Data Item" },
+  CMSContentGrid: { icon: "LayoutGrid", label: "Data Grid" },
 };
 
 interface ElementHolder {
