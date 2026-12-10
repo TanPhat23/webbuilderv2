@@ -111,5 +111,5 @@ test("compiled code never runs on the server", () => {
       createElement(PreviewElementLoader, { elements: [element] }),
     ),
   );
-  assert.equal(html, '<div id="t" data-element-id="t" class="">Static</div>');
+  assert.equal(html, '<div id="t" data-element-id="t">Static</div>');
 });

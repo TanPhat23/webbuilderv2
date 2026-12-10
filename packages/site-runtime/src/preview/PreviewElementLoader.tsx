@@ -77,7 +77,7 @@ function PreviewElement({ element: sourceElement, data, draggableRoot }: {
     {
       id: element.id,
       "data-element-id": element.id,
-      className: runtimeCn(element.tailwindStyles, condResult?.extraClassName),
+      className: runtimeCn(element.tailwindStyles, condResult?.extraClassName) || undefined,
       style: combinedStyle,
       draggable: draggableRoot,
     },
