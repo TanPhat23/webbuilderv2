@@ -26,6 +26,11 @@ type CreateElementResult<T extends ElementType> = ElementByType<T> | undefined;
 interface CreateElementFromTemplateParams {
   readonly element: ElementTemplate;
   readonly pageId: string;
+  /**
+   * Treat each template's tailwindStyles as authoritative, even when "". By default an empty
+   * value falls back to the element type's default classes.
+   */
+  readonly explicitTailwind?: boolean;
 }
 
 class ElementFactoryError extends Error {
@@ -188,7 +193,7 @@ export class ElementFactory {
   public createElementFromTemplate<T extends EditorElement = EditorElement>(
     params: CreateElementFromTemplateParams,
   ): T | undefined {
-    const { element: rootTemplate, pageId } = params;
+    const { element: rootTemplate, pageId, explicitTailwind } = params;
 
     try {
       this.validatePageId(pageId);
@@ -212,6 +217,8 @@ export class ElementFactory {
         });
 
         const base = this.buildWithStrategy(state);
+        if (tmpl.name) base.name = tmpl.name;
+        if (explicitTailwind && tmpl.tailwindStyles !== undefined) base.tailwindStyles = tmpl.tailwindStyles;
 
         if (this.isContainerTemplate(tmpl)) {
           const children = tmpl.elements ?? [];

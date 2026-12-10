@@ -5,6 +5,12 @@ export const API_ENDPOINTS = {
     CREATE: "/api/v1/agent-tokens",
     REVOKE: (id: string) => `/api/v1/agent-tokens/${id}`,
   },
+  FIGMA: {
+    STATUS: "/api/v1/integrations/figma",
+    CONNECT: "/api/v1/integrations/figma",
+    DISCONNECT: "/api/v1/integrations/figma",
+    IMPORT: (projectId: string) => `/api/v1/projects/${projectId}/figma/import`,
+  },
   WEBHOOKS: {
     LIST: (projectId: string): string => `/api/v1/projects/${projectId}/webhooks`,
     CREATE: (projectId: string): string => `/api/v1/projects/${projectId}/webhooks`,

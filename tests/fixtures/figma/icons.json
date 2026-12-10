@@ -1,0 +1,50 @@
+{
+  "id": "1:1",
+  "name": "Card",
+  "type": "FRAME",
+  "layoutMode": "VERTICAL",
+  "itemSpacing": 8,
+  "absoluteBoundingBox": { "x": 0, "y": 0, "width": 320, "height": 240 },
+  "fills": [{ "type": "SOLID", "color": { "r": 1, "g": 1, "b": 1, "a": 1 } }],
+  "children": [
+    {
+      "id": "2:1",
+      "name": "Icon / star",
+      "type": "INSTANCE",
+      "layoutMode": "NONE",
+      "absoluteBoundingBox": { "x": 16, "y": 16, "width": 24, "height": 24 },
+      "children": [
+        { "id": "2:2", "name": "Vector", "type": "VECTOR", "absoluteBoundingBox": { "x": 18, "y": 18, "width": 20, "height": 20 } }
+      ]
+    },
+    { "id": "2:3", "name": "Badge", "type": "STAR", "absoluteBoundingBox": { "x": 48, "y": 16, "width": 24, "height": 24 } },
+    {
+      "id": "2:4",
+      "name": "Hero",
+      "type": "RECTANGLE",
+      "absoluteBoundingBox": { "x": 0, "y": 48, "width": 320, "height": 120 },
+      "fills": [{ "type": "IMAGE", "imageRef": "abc123", "scaleMode": "FILL" }]
+    },
+    { "id": "2:5", "name": "Hidden icon", "type": "VECTOR", "visible": false, "absoluteBoundingBox": { "x": 0, "y": 0, "width": 10, "height": 10 } },
+    {
+      "id": "2:6",
+      "name": "Row",
+      "type": "FRAME",
+      "layoutMode": "HORIZONTAL",
+      "absoluteBoundingBox": { "x": 0, "y": 176, "width": 320, "height": 32 },
+      "children": [
+        { "id": "2:7", "name": "Dot", "type": "VECTOR", "absoluteBoundingBox": { "x": 0, "y": 176, "width": 8, "height": 8 } }
+      ]
+    },
+    {
+      "id": "2:8",
+      "name": "Empty",
+      "type": "FRAME",
+      "layoutMode": "NONE",
+      "absoluteBoundingBox": { "x": 0, "y": 216, "width": 40, "height": 24 },
+      "children": [
+        { "id": "2:9", "name": "Hidden", "type": "VECTOR", "visible": false, "absoluteBoundingBox": { "x": 0, "y": 216, "width": 8, "height": 8 } }
+      ]
+    }
+  ]
+}

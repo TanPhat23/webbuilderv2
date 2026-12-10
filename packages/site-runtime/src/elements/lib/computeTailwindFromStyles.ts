@@ -157,11 +157,34 @@ function pushFontWeightClass(classes: string[], fontWeight: unknown): void {
   else pushRawArbitrary(classes, "font", weightStr);
 }
 
+const GENERIC_FAMILY_CLASSES: Readonly<Record<string, string>> = {
+  "sans-serif": "sans",
+  serif: "serif",
+  monospace: "mono",
+};
+
+/**
+ * A lone family name (no comma-separated stack). Exact generic keywords map to
+ * their classes; any other name becomes font-[Name], with spaces as underscores.
+ */
+function pushSingleFamilyClass(classes: string[], ffRaw: string): void {
+  const unquoted = ffRaw.replace(/^(["'])(.*)\1$/, "$2").trim();
+  const generic = lookupClass(GENERIC_FAMILY_CLASSES, unquoted.toLowerCase());
+  if (generic) {
+    classes.push(generic);
+    return;
+  }
+  const name = unquoted.replace(/\s+/g, "_").replace(/[^A-Za-z0-9_.-]/g, "");
+  if (name) classes.push(`font-[${name}]`);
+}
+
 function pushFontFamilyClass(classes: string[], fontFamily: unknown): void {
   if (!fontFamily) return;
   const ffRaw = String(fontFamily).trim();
   if (isCssVar(ffRaw)) {
     pushRawArbitrary(classes, "font", ffRaw);
+  } else if (!ffRaw.includes(",")) {
+    pushSingleFamilyClass(classes, ffRaw);
   } else if (/sans/i.test(ffRaw)) {
     classes.push("sans");
   } else if (/serif/i.test(ffRaw)) {

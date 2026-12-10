@@ -17,6 +17,7 @@ import {
 } from "@/features/editor/store/editor-chrome-store";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { ElementSelector } from "../sidebar/ElementSelector";
+import { FigmaImportButton } from "../figma/FigmaImportDialog";
 import PagesPanel from "./PagesPanel";
 import LayersPanel from "./LayersPanel";
 
@@ -58,7 +59,14 @@ function CloseableAIChat() {
 /** Insert shows the element list in Design and the Sections library in Wireframe. */
 function InsertPanel() {
   const { mode } = useEditorContext();
-  return mode === "wireframe" ? <SectionsLibrary /> : <ElementSelector />;
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-2.5 pt-2">
+        <FigmaImportButton />
+      </div>
+      <div className="min-h-0 flex-1">{mode === "wireframe" ? <SectionsLibrary /> : <ElementSelector />}</div>
+    </div>
+  );
 }
 
 export const RAIL_ITEMS: RailItem[] = [
