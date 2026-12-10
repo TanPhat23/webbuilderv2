@@ -13,10 +13,16 @@ export interface InteractionsEditorAdapter {
   useElements: () => EditorElement[];
   useSelectedElement: () => EditorElement | undefined;
   useSetSelectedElement: () => (element: EditorElement | undefined) => void;
+  useUpdateElement: () => (id: string, patch: Partial<EditorElement>) => unknown;
+  useSetEditingMode: () => (mode: "visual" | "code") => void;
+  useEventMode: () => { readonly enabled: boolean; readonly toggle: () => void };
 }
 
 const emptyElements: EditorElement[] = [];
 const noopSetSelected = (_element: EditorElement | undefined): void => {};
+const noopUpdate = (_id: string, _patch: Partial<EditorElement>): void => {};
+const noopSetEditingMode = (_mode: "visual" | "code"): void => {};
+const offEventMode = { enabled: false, toggle: (): void => {} } as const;
 const fallbackElementStore: ElementStoreLike = {
   getState: () => ({
     elements: emptyElements,
@@ -30,6 +36,9 @@ let currentAdapter: InteractionsEditorAdapter = {
   useElements: () => emptyElements,
   useSelectedElement: () => undefined,
   useSetSelectedElement: () => noopSetSelected,
+  useUpdateElement: () => noopUpdate,
+  useSetEditingMode: () => noopSetEditingMode,
+  useEventMode: () => offEventMode,
 };
 
 export function registerInteractionsEditorAdapter(

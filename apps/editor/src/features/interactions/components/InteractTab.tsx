@@ -4,8 +4,6 @@ import { toast } from "sonner";
 import { Code2, Plus, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { useEditorContext } from "@/features/editor/context/EditorContext";
-import { useEventModeStore } from "@/features/editor/store/event-mode-store";
 import { getInteractionsEditorAdapter } from "../editor-bridge";
 import { validateInteractionMap, type Interaction } from "@webbuilder/site-runtime/interactions/schema";
 import { referenceWarnings } from "../references";
@@ -61,9 +59,8 @@ function describeCodeProp(prop: string): string {
 
 export default function InteractTab() {
   const adapter = getInteractionsEditorAdapter();
-  const { setEditingMode } = useEditorContext();
-  const isEventModeEnabled = useEventModeStore((s) => s.isEventModeEnabled);
-  const toggleEventMode = useEventModeStore((s) => s.toggleEventMode);
+  const setEditingMode = adapter.useSetEditingMode();
+  const { enabled: isEventModeEnabled, toggle: toggleEventMode } = adapter.useEventMode();
   const selected = adapter.useSelectedElement();
   const tree = adapter.useElements();
   const elements = useMemo(() => flatten(tree), [tree]);
