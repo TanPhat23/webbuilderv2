@@ -74,6 +74,11 @@ function makeJwt(role: string): string {
   return `${h}.${p}.signature`;
 }
 
+function assertNoStoreJson(res: Response): void {
+  assert.equal(res.headers.get("cache-control"), "private, no-store");
+  assert.match(res.headers.get("content-type") ?? "", /^application\/json/);
+}
+
 test("validateSupabaseUrl enforces strict HTTPS *.supabase.co/.in whitelist", () => {
   assert.deepEqual(validateSupabaseUrl("https://MyApp123.supabase.co/"), {
     valid: true,
@@ -459,6 +464,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
       loadCfg,
     );
     assert.equal(forgotRes.status, 200);
+    assertNoStoreJson(forgotRes);
     const recoverCall = calls.find((c) => c.url.includes("/auth/v1/recover"));
     assert.ok(recoverCall);
     const redirectToParam = new URL(recoverCall.url).searchParams.get("redirect_to");
@@ -516,6 +522,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
       loadCfg,
     );
     assert.equal(okReset.status, 200);
+    assertNoStoreJson(okReset);
     assert.ok(okReset.headers.get("set-cookie")?.includes("wb_sb_proj-1="));
 
     const badAvatarRes = await handleUpdateProfile(
@@ -552,6 +559,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
       loadCfg,
     );
     assert.equal(okProfileRes.status, 200);
+    assertNoStoreJson(okProfileRes);
     const profileJson: unknown = await okProfileRes.json();
     assert.equal(
       profileJson !== null &&
@@ -599,6 +607,7 @@ test("site-auth account handlers enforce security, refresh expired tokens, and c
       loadCfg,
     );
     assert.equal(okChangeRes.status, 200);
+    assertNoStoreJson(okChangeRes);
     assert.ok(okChangeRes.headers.get("set-cookie")?.includes("wb_sb_proj-1="));
   } finally {
     globalThis.fetch = originalFetch;
@@ -880,6 +889,7 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
       loadCfg,
     );
     assert.equal(loginRes.status, 200);
+    assertNoStoreJson(loginRes);
     assert.match(loginRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
     const loginData: unknown = await loginRes.json();
     assert.ok(loginData !== null && typeof loginData === "object" && "redirectTo" in loginData && loginData.redirectTo === "/dashboard");
@@ -899,6 +909,7 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
       loadCfg,
     );
     assert.equal(confirmSignupRes.status, 200);
+    assertNoStoreJson(confirmSignupRes);
     assert.equal(confirmSignupRes.headers.get("set-cookie"), null);
     const confirmBody: unknown = await confirmSignupRes.json();
     assert.ok(confirmBody !== null && typeof confirmBody === "object" && "confirmationRequired" in confirmBody && confirmBody.confirmationRequired === true);
@@ -912,6 +923,7 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
       loadCfg,
     );
     assert.equal(magicRes.status, 200);
+    assertNoStoreJson(magicRes);
 
     const badHandoffRes = await handleSessionHandoff(
       new Request("http://localhost:3001/api/site-auth/session", {
@@ -932,6 +944,7 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
       loadCfg,
     );
     assert.equal(okHandoffRes.status, 200);
+    assertNoStoreJson(okHandoffRes);
     assert.match(okHandoffRes.headers.get("set-cookie") ?? "", /wb_sb_proj-1=/);
 
     const malformedSession = await resolveAuthenticatedSession(TEST_CFG, "proj-1", "wb_sb_proj-1=not_valid_json", false);
@@ -957,6 +970,7 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
       loadCfg,
     );
     assert.equal(logoutRes.status, 200);
+    assertNoStoreJson(logoutRes);
     assert.equal(signOutCalled, true);
     assert.match(logoutRes.headers.get("set-cookie") ?? "", /Max-Age=0/);
 

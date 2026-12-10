@@ -125,6 +125,16 @@ function noStoreHeaders(extra?: Record<string, string>): Record<string, string> 
   };
 }
 
+function jsonOk(
+  body: unknown,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return Response.json(body, {
+    status: 200,
+    headers: noStoreHeaders(extraHeaders),
+  });
+}
+
 function jsonError(
   message: string,
   status: number,
@@ -297,9 +307,9 @@ export async function handleLogin(
     result.session,
     isSecureRequest(request),
   );
-  return Response.json(
+  return jsonOk(
     { ok: true, user: result.session.user, redirectTo },
-    { status: 200, headers: noStoreHeaders({ "Set-Cookie": cookie }) },
+    { "Set-Cookie": cookie },
   );
 }
 
@@ -344,14 +354,14 @@ export async function handleSignup(
         ),
       }
     : undefined;
-  return Response.json(
+  return jsonOk(
     {
       ok: true,
       confirmationRequired: result.confirmationRequired,
       user: result.session?.user ?? null,
       redirectTo,
     },
-    { status: 200, headers: noStoreHeaders(cookieHeader) },
+    cookieHeader,
   );
 }
 
@@ -380,7 +390,7 @@ export async function handleMagicLink(
   if (!result.ok) {
     return jsonError(result.message, result.status);
   }
-  return Response.json({ ok: true }, { status: 200, headers: noStoreHeaders() });
+  return jsonOk({ ok: true });
 }
 
 export async function handleLogout(
@@ -404,14 +414,9 @@ export async function handleLogout(
     await supabaseSignOut(cfg, accessToken);
   }
 
-  return Response.json(
+  return jsonOk(
     { ok: true },
-    {
-      status: 200,
-      headers: noStoreHeaders({
-        "Set-Cookie": buildClearSessionCookie(projectId, isSecureRequest(request)),
-      }),
-    },
+    { "Set-Cookie": buildClearSessionCookie(projectId, isSecureRequest(request)) },
   );
 }
 
@@ -444,9 +449,9 @@ export async function handleSessionHandoff(
     },
     isSecureRequest(request),
   );
-  return Response.json(
+  return jsonOk(
     { ok: true, user: verifiedUser, redirectTo },
-    { status: 200, headers: noStoreHeaders({ "Set-Cookie": cookie }) },
+    { "Set-Cookie": cookie },
   );
 }
 
@@ -483,10 +488,7 @@ export async function handleForgotPassword(
     return jsonError(result.message, result.status);
   }
 
-  return Response.json(
-    { ok: true },
-    { status: 200, headers: noStoreHeaders() },
-  );
+  return jsonOk({ ok: true });
 }
 
 export async function handleResetPassword(
@@ -544,14 +546,9 @@ export async function handleResetPassword(
     cfg.afterLoginPath ?? "/",
   );
 
-  return Response.json(
+  return jsonOk(
     { ok: true, user: finalUser, redirectTo },
-    {
-      status: 200,
-      headers: noStoreHeaders(
-        finalCookie ? { "Set-Cookie": finalCookie } : undefined,
-      ),
-    },
+    finalCookie ? { "Set-Cookie": finalCookie } : undefined,
   );
 }
 
@@ -636,13 +633,13 @@ export async function handleUpdateProfile(
     return jsonError(updated.message, updated.status, sessionHeader);
   }
 
-  return Response.json(
+  return jsonOk(
     {
       ok: true,
       user: updated.user ?? session.user,
       emailChangePending: Boolean(nextEmail),
     },
-    { status: 200, headers: noStoreHeaders(sessionHeader) },
+    sessionHeader,
   );
 }
 
@@ -715,12 +712,9 @@ export async function handleChangePassword(
     isSecureRequest(request),
   );
 
-  return Response.json(
+  return jsonOk(
     { ok: true, user: updated.user ?? finalSession.user ?? session.user },
-    {
-      status: 200,
-      headers: noStoreHeaders({ "Set-Cookie": cookie }),
-    },
+    { "Set-Cookie": cookie },
   );
 }
 
