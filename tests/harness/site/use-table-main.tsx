@@ -4,8 +4,8 @@ import { useTable } from '../../../packages/site-runtime/src/preview/useTable';
 
 /** Two lists of the same table on one page, plus a form, like generated page code would have. */
 function Page() {
-  const products = useTable('products', { orderBy: 'name', limit: 10 });
-  const again = useTable('products', { orderBy: 'name', limit: 10 });
+  const products = useTable('products', { sort: 'name', limit: 10 });
+  const again = useTable('products', { sort: 'name', limit: 10 });
   return (
     <main>
       <p id="state">{products.loading ? 'loading' : 'ready'}|{products.rows.length}|{products.total ?? '-'}|{products.error ?? '-'}</p>
@@ -15,7 +15,7 @@ function Page() {
         const result = await products.insert({ name: 'Boots' });
         document.getElementById('result')!.textContent = result.ok ? 'ok' : result.error;
       }}>Add</button>
-      <p id="result"></p>
+      <p id="result" />
     </main>
   );
 }
