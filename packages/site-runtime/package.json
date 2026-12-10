@@ -35,6 +35,7 @@
     "./preview/PreviewCMSContent": "./src/preview/PreviewCMSContent.tsx",
     "./preview/PreviewCMSFeedback": "./src/preview/PreviewCMSFeedback.tsx",
     "./preview/CodeBindingsContext": "./src/preview/CodeBindingsContext.tsx",
+    "./preview/ProgramBindings": "./src/preview/ProgramBindings.tsx",
     "./preview/collectionCache": "./src/preview/collectionCache.tsx",
     "./preview/*": "./src/preview/*.ts",
     "./program/*": "./src/program/*.ts"

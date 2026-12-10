@@ -2,7 +2,7 @@ import React from "react";
 import type { EditorComponentProps } from "@/features/editor/interfaces/editor.interface";
 import { getView } from "@webbuilder/site-runtime/elements/registry";
 import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
-import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/CodeBindingsContext";
+import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/ProgramBindings";
 import { resolveElementBindings } from "@webbuilder/site-runtime/preview/elementBindings";
 import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import { applyRuntimeText, mergeRuntimeElementProps } from "@webbuilder/site-runtime/preview/runtimeElementProps";

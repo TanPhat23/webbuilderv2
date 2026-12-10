@@ -4,7 +4,7 @@ import React from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { CodeBindingsProvider } from "@webbuilder/site-runtime/preview/CodeBindingsContext";
+import { ProgramBindingsProvider } from "@webbuilder/site-runtime/preview/ProgramBindings";
 import { useElements, useEventModeStore } from "@/features/editor";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { readPageCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
@@ -118,7 +118,6 @@ function RootElementLoader({
   const logic = useActiveLogic();
   const pages = projectId ? queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)) : undefined;
   const persistedCode = pageId ? readPageCodePreamble(pages, pageId) : undefined;
-  const compiledJs = persistedCode?.compiledJs;
   const program = persistedCode?.program;
   const canvasCollections = useCanvasCollections(projectId, program, project?.styles);
 
@@ -165,20 +164,14 @@ function RootElementLoader({
                 }
                 return <ElementRenderer key={element.id} element={element} data={data} />;
               });
-              // With events on the page code runs; otherwise the canvas shows its saved program's
-              // first frame (no code runs while editing).
-              if (pageId && ((eventsOn && compiledJs) || program)) {
+              // The canvas shows the saved program's first frame. Page code never runs here: the
+              // canvas is same-origin with the editor session, so code runs only on the sites origin.
+              if (pageId && program) {
                 return (
                   <CollectionCacheProvider seed={canvasCollections}>
-                    <CodeBindingsProvider
-                      pageId={pageId}
-                      compiledJs={eventsOn ? compiledJs : undefined}
-                      program={program}
-                      theme={project?.styles}
-                      isPreview
-                    >
+                    <ProgramBindingsProvider program={program} theme={project?.styles}>
                       {content}
-                    </CodeBindingsProvider>
+                    </ProgramBindingsProvider>
                   </CollectionCacheProvider>
                 );
               }
