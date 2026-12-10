@@ -23,6 +23,7 @@ import { TEMPLATES } from "../lib/templates";
 import { AccessEditor } from "./AccessEditor";
 import { ColumnsEditor } from "./ColumnsEditor";
 import { RowsView } from "./RowsView";
+import { StorefrontPageCode } from "./StorefrontPageCode";
 
 type Pane = "columns" | "access" | "rows";
 
@@ -123,6 +124,9 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
               )}
             </button>
           ))}
+          {s.saved.tables.some((x) => x.name === "products") && s.saved.tables.some((x) => x.name === "orders") && (
+            <StorefrontPageCode />
+          )}
           {canEdit &&
             (newName === null ? (
               <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => setNewName("")}>
@@ -153,6 +157,7 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
                   <Button type="button" size="sm" onClick={() => s.edit(() => template.create())}>
                     Start with this
                   </Button>
+                  {template.id === "shop" && <StorefrontPageCode showNotes />}
                 </div>
               ))}
           </div>
