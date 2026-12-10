@@ -8,6 +8,8 @@ import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 
 test("the preview loader puts interaction ids on rendered element roots", async () => {
   for (const type of ALL_ELEMENT_TYPES) {
+    // Overlays render nothing while closed; an open one lives in a browser-only portal.
+    if (type === "Dialog" || type === "Drawer" || type === "Popover") continue;
     const element = { id: "instance~child", pageId: "page", type, content: "Example", elements: [] } as EditorElement;
     const { prelude } = await prerenderToNodeStream(createElement(PreviewElementLoader, { elements: [element] }));
     let markup = "";
