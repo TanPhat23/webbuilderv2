@@ -627,33 +627,47 @@ export function isValidSubdomainLabel(label: string): boolean {
 export function buildPublicSiteUrl(
   subdomain: string,
   pagePath = "/",
-  options?: { readonly currentOrigin?: string; readonly siteDomain?: string },
+  options?: {
+    readonly currentOrigin?: string;
+    readonly siteDomain?: string;
+    readonly previewOrigin?: string;
+  },
 ): string {
   const cleanSub = subdomain.trim().toLowerCase();
   const cleanPath = pagePath.startsWith("/") ? pagePath : `/${pagePath}`;
+  const pathSuffix = cleanPath === "/" ? "" : cleanPath;
   const envDomain =
     options?.siteDomain ??
     (typeof import.meta !== "undefined" ? import.meta.env?.VITE_SITE_DOMAIN : undefined);
   if (envDomain) {
     const root = stripPort(envDomain).replace(/^\*\./, "");
-    const protocol = root === "localhost" || root.endsWith(".localhost") ? "http" : "https";
-    return `${protocol}://${cleanSub}.${root}${cleanPath === "/" ? "" : cleanPath}`;
+    if (!root.endsWith(".up.railway.app")) {
+      const protocol = root === "localhost" || root.endsWith(".localhost") ? "http" : "https";
+      return `${protocol}://${cleanSub}.${root}${pathSuffix}`;
+    }
   }
 
   const origin =
     options?.currentOrigin ??
     (typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+  const previewOrigin =
+    options?.previewOrigin ??
+    (typeof import.meta !== "undefined" ? import.meta.env?.VITE_PREVIEW_ORIGIN : undefined);
   try {
     const url = new URL(origin);
+    if (previewOrigin || url.hostname.endsWith(".up.railway.app")) {
+      const sitesOrigin = (previewOrigin || origin).trim().replace(/\/+$/, "");
+      return `${sitesOrigin}/sites/${encodeURIComponent(cleanSub)}${pathSuffix}`;
+    }
     const existingSub = extractSubdomain(url.host);
     const baseHost = existingSub
       ? url.host.slice(existingSub.length + 1)
       : url.host.startsWith("www.")
         ? url.host.slice(4)
         : url.host;
-    return `${url.protocol}//${cleanSub}.${baseHost}${cleanPath === "/" ? "" : cleanPath}`;
+    return `${url.protocol}//${cleanSub}.${baseHost}${pathSuffix}`;
   } catch {
-    return `https://${cleanSub}.localhost:3000${cleanPath === "/" ? "" : cleanPath}`;
+    return `https://${cleanSub}.localhost:3000${pathSuffix}`;
   }
 }
 

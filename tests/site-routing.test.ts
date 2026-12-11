@@ -102,6 +102,14 @@ test("buildPublicSiteUrl constructs local and configured domain URLs", () => {
     buildPublicSiteUrl("glaze", "/", { siteDomain: "webbuilder.app" }),
     "https://glaze.webbuilder.app",
   );
+  assert.equal(
+    buildPublicSiteUrl("test123", "/", {
+      currentOrigin: "https://webbuilder-editor-production.up.railway.app",
+      siteDomain: "",
+      previewOrigin: "https://webbuilder-sites-production.up.railway.app",
+    }),
+    "https://webbuilder-sites-production.up.railway.app/sites/test123",
+  );
 });
 
 test("PreviewElementLoader rewrites ?page links via SiteNavigationProvider in both preview and domain modes", () => {
