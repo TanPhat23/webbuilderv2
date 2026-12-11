@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { auth } from "@clerk/tanstack-react-start/server";
+import { verifySameOriginRequest } from "@webbuilder/site-runtime/supabase-auth";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { readDocument } from "@webbuilder/site-runtime/interactions/logicSnapshot";
 import {
@@ -79,6 +81,13 @@ export const Route = createFileRoute("/api/generate-code")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!verifySameOriginRequest(request)) {
+          return Response.json({ error: "Cross-site requests are not allowed" }, { status: 403 });
+        }
+        const { userId } = await auth();
+        if (!userId) {
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
+        }
         try {
           const rawBody: unknown = await request.json();
           const body = isRecord(rawBody) ? rawBody : undefined;

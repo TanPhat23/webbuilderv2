@@ -1038,6 +1038,10 @@ export async function handleAuthCallback(
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "frame-ancestors 'none'",
+          "Referrer-Policy": "no-referrer",
           "Set-Cookie": buildCallbackCsrfSetCookie(projectId, csrf, secure),
         },
       },
@@ -1049,6 +1053,10 @@ export async function handleAuthCallback(
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "frame-ancestors 'none'",
+      "Referrer-Policy": "no-referrer",
     },
   });
 }

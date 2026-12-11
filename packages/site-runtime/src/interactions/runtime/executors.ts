@@ -323,5 +323,10 @@ export function editorPlatform(
         description: "Navigation runs in Preview.",
       });
     },
+    runCode: () => {
+      sonner.info("Custom code step skipped", {
+        description: "Custom code runs in Preview.",
+      });
+    },
   };
 }

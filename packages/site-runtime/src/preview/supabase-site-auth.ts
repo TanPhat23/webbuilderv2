@@ -120,9 +120,9 @@ export function requestOriginOf(request: Request): string {
     ?.split(",")[0]
     ?.trim();
   const forwardedHost =
+    trustProxy &&
     forwardedHostRaw &&
-    SAFE_HOST_HEADER.test(forwardedHostRaw) &&
-    (trustProxy || isKnownAppHost(forwardedHostRaw))
+    SAFE_HOST_HEADER.test(forwardedHostRaw)
       ? forwardedHostRaw
       : undefined;
   const headerHost = request.headers.get("host")?.trim();
@@ -165,6 +165,9 @@ export function verifySameOriginRequest(request: Request): boolean {
 }
 
 function resolveRateLimitClientIp(request: Request): string {
+  if (!isTrustedProxyEnvironment()) {
+    return "unknown";
+  }
   const directHeader =
     request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-real-ip")?.trim();
