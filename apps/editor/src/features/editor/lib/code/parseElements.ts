@@ -1272,8 +1272,23 @@ function withoutKey(node: t.JSXElement): t.JSXElement {
 function readCallbackBody(fn: t.ArrowFunctionExpression | t.FunctionExpression): RepeatSource["body"] | null {
   let returned: t.Node | null | undefined = fn.body;
   if (t.isBlockStatement(fn.body)) {
-    const only = fn.body.body.length === 1 ? fn.body.body[0] : undefined;
-    returned = only && t.isReturnStatement(only) ? only.argument : null;
+    if (fn.body.body.length !== 1 || !t.isReturnStatement(fn.body.body[0])) {
+      const hasJsx = fn.body.body.some(
+        (stmt) =>
+          t.isReturnStatement(stmt) &&
+          stmt.argument !== null &&
+          stmt.argument !== undefined &&
+          (t.isJSXElement(unparen(stmt.argument)) || t.isJSXFragment(unparen(stmt.argument))),
+      );
+      if (hasJsx || fn.body.body.length > 1) {
+        throw new CodeError(
+          "A .map() callback in JSX must return a single element, fragment, or {cond && <El />} directly — do not use a { ...; return ... } block body with local variables.",
+          fn.body.loc,
+        );
+      }
+      return null;
+    }
+    returned = fn.body.body[0].argument;
   }
   if (!returned || !t.isExpression(returned)) return null;
   const expr = unparen(returned);
