@@ -50,8 +50,7 @@ export function ColumnsEditor({ table, schema, onEdit, onSelectTable, disabled }
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
-        Every table also has <code>id</code>, <code>created_at</code>, <code>updated_at</code> and{" "}
-        <code>owner_id</code>, added automatically.
+        Define the fields for each item in this list. Unique IDs and timestamps are handled automatically.
       </p>
       {incoming.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
