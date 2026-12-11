@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './app/__root'
 import { Route as IndexRouteImport } from './app/index'
+import { Route as ApiAppDataQueryRouteImport } from './app/api/app-data/query'
 import { Route as ApiPreviewEnterRouteImport } from './app/api/preview/enter'
 import { Route as ApiSiteAuthCallbackRouteImport } from './app/api/site-auth/callback'
 import { Route as ApiSiteAuthChangePasswordRouteImport } from './app/api/site-auth/change-password'
@@ -26,17 +27,25 @@ import { Route as PreviewIdIndexRouteImport } from './app/preview/$id/index'
 import { Route as PreviewIdSplatRouteImport } from './app/preview/$id/$'
 import { Route as SitesSubdomainIndexRouteImport } from './app/sites/$subdomain/index'
 import { Route as SitesSubdomainSplatRouteImport } from './app/sites/$subdomain/$'
+import { Route as ApiAppDataActionsActionRouteImport } from './app/api/app-data/actions/$action'
 import { Route as ApiCmsContentTypeIdIndexRouteImport } from './app/api/cms/$contentTypeId/index'
 import { Route as ApiCmsContentTypeIdSubmitRouteImport } from './app/api/cms/$contentTypeId/submit'
 import { Route as ApiDataContentTypeIdIndexRouteImport } from './app/api/data/$contentTypeId/index'
 import { Route as ApiDataContentTypeIdSchemaRouteImport } from './app/api/data/$contentTypeId/schema'
 import { Route as ApiDataContentTypeIdSubmitRouteImport } from './app/api/data/$contentTypeId/submit'
+import { Route as ApiAppDataRowsTableIndexRouteImport } from './app/api/app-data/rows/$table/index'
+import { Route as ApiAppDataRowsTableIdRouteImport } from './app/api/app-data/rows/$table/$id'
 import { Route as ApiCmsContentTypeIdItemSplatRouteImport } from './app/api/cms/$contentTypeId/item/$'
 import { Route as ApiDataContentTypeIdItemSplatRouteImport } from './app/api/data/$contentTypeId/item/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppDataQueryRoute = ApiAppDataQueryRouteImport.update({
+  id: '/api/app-data/query',
+  path: '/api/app-data/query',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPreviewEnterRoute = ApiPreviewEnterRouteImport.update({
@@ -123,6 +132,11 @@ const SitesSubdomainSplatRoute = SitesSubdomainSplatRouteImport.update({
   path: '/sites/$subdomain/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppDataActionsActionRoute = ApiAppDataActionsActionRouteImport.update({
+  id: '/api/app-data/actions/$action',
+  path: '/api/app-data/actions/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCmsContentTypeIdIndexRoute =
   ApiCmsContentTypeIdIndexRouteImport.update({
     id: '/api/cms/$contentTypeId/',
@@ -153,6 +167,17 @@ const ApiDataContentTypeIdSubmitRoute =
     path: '/api/data/$contentTypeId/submit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAppDataRowsTableIndexRoute =
+  ApiAppDataRowsTableIndexRouteImport.update({
+    id: '/api/app-data/rows/$table/',
+    path: '/api/app-data/rows/$table/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAppDataRowsTableIdRoute = ApiAppDataRowsTableIdRouteImport.update({
+  id: '/api/app-data/rows/$table/$id',
+  path: '/api/app-data/rows/$table/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCmsContentTypeIdItemSplatRoute =
   ApiCmsContentTypeIdItemSplatRouteImport.update({
     id: '/api/cms/$contentTypeId/item/$',
@@ -168,6 +193,7 @@ const ApiDataContentTypeIdItemSplatRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/app-data/query': typeof ApiAppDataQueryRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
   '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
@@ -184,16 +210,20 @@ export interface FileRoutesByFullPath {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId/': typeof ApiCmsContentTypeIdIndexRoute
   '/api/data/$contentTypeId/': typeof ApiDataContentTypeIdIndexRoute
+  '/api/app-data/rows/$table/$id': typeof ApiAppDataRowsTableIdRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
   '/api/data/$contentTypeId/item/$': typeof ApiDataContentTypeIdItemSplatRoute
+  '/api/app-data/rows/$table/': typeof ApiAppDataRowsTableIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/app-data/query': typeof ApiAppDataQueryRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
   '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
@@ -210,17 +240,21 @@ export interface FileRoutesByTo {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id': typeof PreviewIdIndexRoute
   '/sites/$subdomain': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId': typeof ApiCmsContentTypeIdIndexRoute
   '/api/data/$contentTypeId': typeof ApiDataContentTypeIdIndexRoute
+  '/api/app-data/rows/$table/$id': typeof ApiAppDataRowsTableIdRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
   '/api/data/$contentTypeId/item/$': typeof ApiDataContentTypeIdItemSplatRoute
+  '/api/app-data/rows/$table': typeof ApiAppDataRowsTableIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/app-data/query': typeof ApiAppDataQueryRoute
   '/api/preview/enter': typeof ApiPreviewEnterRoute
   '/api/site-auth/callback': typeof ApiSiteAuthCallbackRoute
   '/api/site-auth/change-password': typeof ApiSiteAuthChangePasswordRoute
@@ -237,18 +271,22 @@ export interface FileRoutesById {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
   '/api/cms/$contentTypeId/': typeof ApiCmsContentTypeIdIndexRoute
   '/api/data/$contentTypeId/': typeof ApiDataContentTypeIdIndexRoute
+  '/api/app-data/rows/$table/$id': typeof ApiAppDataRowsTableIdRoute
   '/api/cms/$contentTypeId/item/$': typeof ApiCmsContentTypeIdItemSplatRoute
   '/api/data/$contentTypeId/item/$': typeof ApiDataContentTypeIdItemSplatRoute
+  '/api/app-data/rows/$table/': typeof ApiAppDataRowsTableIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/api/app-data/query'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
     | '/api/site-auth/change-password'
@@ -265,16 +303,20 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
     | '/api/cms/$contentTypeId/'
     | '/api/data/$contentTypeId/'
+    | '/api/app-data/rows/$table/$id'
     | '/api/cms/$contentTypeId/item/$'
     | '/api/data/$contentTypeId/item/$'
+    | '/api/app-data/rows/$table/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/api/app-data/query'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
     | '/api/site-auth/change-password'
@@ -291,16 +333,20 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id'
     | '/sites/$subdomain'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
     | '/api/cms/$contentTypeId'
     | '/api/data/$contentTypeId'
+    | '/api/app-data/rows/$table/$id'
     | '/api/cms/$contentTypeId/item/$'
     | '/api/data/$contentTypeId/item/$'
+    | '/api/app-data/rows/$table'
   id:
     | '__root__'
     | '/'
+    | '/api/app-data/query'
     | '/api/preview/enter'
     | '/api/site-auth/callback'
     | '/api/site-auth/change-password'
@@ -317,17 +363,21 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
     | '/api/cms/$contentTypeId/'
     | '/api/data/$contentTypeId/'
+    | '/api/app-data/rows/$table/$id'
     | '/api/cms/$contentTypeId/item/$'
     | '/api/data/$contentTypeId/item/$'
+    | '/api/app-data/rows/$table/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiAppDataQueryRoute: typeof ApiAppDataQueryRoute
   ApiPreviewEnterRoute: typeof ApiPreviewEnterRoute
   ApiSiteAuthCallbackRoute: typeof ApiSiteAuthCallbackRoute
   ApiSiteAuthChangePasswordRoute: typeof ApiSiteAuthChangePasswordRoute
@@ -344,13 +394,16 @@ export interface RootRouteChildren {
   SitesSubdomainSplatRoute: typeof SitesSubdomainSplatRoute
   PreviewIdIndexRoute: typeof PreviewIdIndexRoute
   SitesSubdomainIndexRoute: typeof SitesSubdomainIndexRoute
+  ApiAppDataActionsActionRoute: typeof ApiAppDataActionsActionRoute
   ApiCmsContentTypeIdSubmitRoute: typeof ApiCmsContentTypeIdSubmitRoute
   ApiDataContentTypeIdSchemaRoute: typeof ApiDataContentTypeIdSchemaRoute
   ApiDataContentTypeIdSubmitRoute: typeof ApiDataContentTypeIdSubmitRoute
   ApiCmsContentTypeIdIndexRoute: typeof ApiCmsContentTypeIdIndexRoute
   ApiDataContentTypeIdIndexRoute: typeof ApiDataContentTypeIdIndexRoute
+  ApiAppDataRowsTableIdRoute: typeof ApiAppDataRowsTableIdRoute
   ApiCmsContentTypeIdItemSplatRoute: typeof ApiCmsContentTypeIdItemSplatRoute
   ApiDataContentTypeIdItemSplatRoute: typeof ApiDataContentTypeIdItemSplatRoute
+  ApiAppDataRowsTableIndexRoute: typeof ApiAppDataRowsTableIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -360,6 +413,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-data/query': {
+      id: '/api/app-data/query'
+      path: '/api/app-data/query'
+      fullPath: '/api/app-data/query'
+      preLoaderRoute: typeof ApiAppDataQueryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/preview/enter': {
@@ -474,6 +534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSubdomainSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app-data/actions/$action': {
+      id: '/api/app-data/actions/$action'
+      path: '/api/app-data/actions/$action'
+      fullPath: '/api/app-data/actions/$action'
+      preLoaderRoute: typeof ApiAppDataActionsActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cms/$contentTypeId/': {
       id: '/api/cms/$contentTypeId/'
       path: '/api/cms/$contentTypeId'
@@ -509,6 +576,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDataContentTypeIdSubmitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app-data/rows/$table/': {
+      id: '/api/app-data/rows/$table/'
+      path: '/api/app-data/rows/$table'
+      fullPath: '/api/app-data/rows/$table/'
+      preLoaderRoute: typeof ApiAppDataRowsTableIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-data/rows/$table/$id': {
+      id: '/api/app-data/rows/$table/$id'
+      path: '/api/app-data/rows/$table/$id'
+      fullPath: '/api/app-data/rows/$table/$id'
+      preLoaderRoute: typeof ApiAppDataRowsTableIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cms/$contentTypeId/item/$': {
       id: '/api/cms/$contentTypeId/item/$'
       path: '/api/cms/$contentTypeId/item/$'
@@ -528,6 +609,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiAppDataQueryRoute: ApiAppDataQueryRoute,
   ApiPreviewEnterRoute: ApiPreviewEnterRoute,
   ApiSiteAuthCallbackRoute: ApiSiteAuthCallbackRoute,
   ApiSiteAuthChangePasswordRoute: ApiSiteAuthChangePasswordRoute,
@@ -544,13 +626,16 @@ const rootRouteChildren: RootRouteChildren = {
   SitesSubdomainSplatRoute: SitesSubdomainSplatRoute,
   PreviewIdIndexRoute: PreviewIdIndexRoute,
   SitesSubdomainIndexRoute: SitesSubdomainIndexRoute,
+  ApiAppDataActionsActionRoute: ApiAppDataActionsActionRoute,
   ApiCmsContentTypeIdSubmitRoute: ApiCmsContentTypeIdSubmitRoute,
   ApiDataContentTypeIdSchemaRoute: ApiDataContentTypeIdSchemaRoute,
   ApiDataContentTypeIdSubmitRoute: ApiDataContentTypeIdSubmitRoute,
   ApiCmsContentTypeIdIndexRoute: ApiCmsContentTypeIdIndexRoute,
   ApiDataContentTypeIdIndexRoute: ApiDataContentTypeIdIndexRoute,
+  ApiAppDataRowsTableIdRoute: ApiAppDataRowsTableIdRoute,
   ApiCmsContentTypeIdItemSplatRoute: ApiCmsContentTypeIdItemSplatRoute,
   ApiDataContentTypeIdItemSplatRoute: ApiDataContentTypeIdItemSplatRoute,
+  ApiAppDataRowsTableIndexRoute: ApiAppDataRowsTableIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

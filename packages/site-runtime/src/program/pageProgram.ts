@@ -13,6 +13,11 @@ export interface ProgramEnv {
   readonly collection: (query: CollectionQuery) => Records;
   /** The project's theme tokens, page code's `@/theme`. */
   readonly theme?: Readonly<Record<string, unknown>>;
+  /** Optional route context for `@/route` (`useRoute`). */
+  readonly route?: {
+    readonly pathname?: string;
+    readonly params?: Readonly<Record<string, string>>;
+  };
 }
 
 const noop = safe((): void => undefined);
@@ -81,12 +86,42 @@ const REACT = namespace({
 const TEXT = (value: unknown): string =>
   value === null || value === undefined || typeof value === "boolean" ? "" : String(value);
 
-function moduleTable(env: ProgramEnv, useCollection: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+/**
+ * `useTable` where page code is read but not run (the editor canvas, server-side reads): the table
+ * is empty and changes do nothing, so code that uses it still compiles and shows its empty state.
+ */
+const INERT_TABLE_RESULT = Object.freeze({ ok: false, error: "Tables are not available while editing." });
+const useTable = safe(() =>
+  Object.freeze({
+    rows: Object.freeze([]),
+    total: null,
+    loading: false,
+    error: null,
+    insert: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    update: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    remove: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+    refresh: noop,
+  }),
+);
+
+const INERT_ACTION_RESULT = Object.freeze({ ok: false, error: "Server actions are not available while editing." });
+const useAction = safe(() =>
+  Object.freeze({
+    run: safe(() => Promise.resolve(INERT_ACTION_RESULT)),
+    loading: false,
+    error: null,
+    data: null,
+  }),
+);
+
+function moduleTable(env: ProgramEnv, useCollection: unknown, useRoute: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
   const theme = env.theme ?? {};
   const clsxFn = safe((...args: unknown[]) => clsx(...(args as never[])));
   return {
     react: { ...REACT, default: REACT, "*": REACT },
     "@/cms": { useCollection, "*": namespace({ useCollection }) },
+    "@/data": { useTable, useAction, "*": namespace({ useTable, useAction }) },
+    "@/route": { useRoute, "*": namespace({ useRoute }) },
     clsx: { clsx: clsxFn, default: clsxFn, "*": namespace({ clsx: clsxFn, default: clsxFn }) },
     "tailwind-merge": { twMerge: safe((...args: unknown[]) => twMerge(...(args as never[]))) },
     "@/theme": { theme, default: theme, "*": namespace({ theme, default: theme }) },
@@ -98,8 +133,14 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     const query = normalizeCollectionQuery(collection, options);
     return query ? env.collection(query) : [];
   });
+  const routeValue = Object.freeze({
+    pathname: env.route?.pathname ?? "/",
+    params: Object.freeze({ ...(env.route?.params ?? {}) }),
+    navigate: noop,
+  });
+  const useRoute = safe(() => routeValue);
   return {
-    __modules: moduleTable(env, useCollection),
+    __modules: moduleTable(env, useCollection, useRoute),
     undefined,
     NaN,
     Infinity,
@@ -120,6 +161,9 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     cn: safe((...args: unknown[]) => runtimeCn(...(args as never[]))),
     React: REACT,
     useCollection,
+    useTable,
+    useAction,
+    useRoute,
   };
 }
 

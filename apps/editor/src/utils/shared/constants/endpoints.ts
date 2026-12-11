@@ -68,6 +68,18 @@ export const API_ENDPOINTS = {
     GENERATE_CONTENT_STREAM: "/api/v1/ai/generate-content-stream",
     GENERATE: "/api/1.0.0/ai/generate",
   },
+  APP_DATA: {
+    SCHEMA: (projectId: string) => `/api/v1/projects/${projectId}/app-data/schema`,
+    PLAN: (projectId: string) =>
+      `/api/v1/projects/${projectId}/app-data/schema/plan`,
+    QUERY: (projectId: string) => `/api/v1/projects/${projectId}/app-data/query`,
+    ROWS: (projectId: string, table: string) =>
+      `/api/v1/projects/${projectId}/app-data/tables/${encodeURIComponent(table)}/rows`,
+    ROW: (projectId: string, table: string, id: string) =>
+      `/api/v1/projects/${projectId}/app-data/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(id)}`,
+    PAYOS: (projectId: string) =>
+      `/api/v1/projects/${projectId}/app-data/integrations/payos`,
+  },
   CMS: {
     CONTENT_TYPES: {
       GET: "/api/v1/content-types",

@@ -31,6 +31,7 @@ import {
   CMSItemEditorDrawer,
   type ItemDrawerState,
 } from "./CMSItemEditorDrawer";
+import { AppDataWorkspace } from "@/features/appdata";
 import { CMSMcpView } from "./CMSMcpView";
 import {
   CMSNavigationRail,
@@ -218,6 +219,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
       <CMSNavigationRail
         activeSection={activeSection}
         onSelectCollections={() => setActiveSection("collections")}
+        onSelectTables={() => setActiveSection("tables")}
         onSelectWebhooks={() => setActiveSection("webhooks")}
         onSelectMcp={() => setActiveSection("mcp")}
         isAdding={isAddingType}
@@ -225,7 +227,13 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {activeSection === "webhooks" ? (
+        {activeSection === "tables" ? (
+          projectId ? (
+            <AppDataWorkspace projectId={projectId} />
+          ) : (
+            <p className="p-6 text-xs text-muted-foreground">No project selected.</p>
+          )
+        ) : activeSection === "webhooks" ? (
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/60 px-6">
               <Webhook className="size-4 text-primary" />

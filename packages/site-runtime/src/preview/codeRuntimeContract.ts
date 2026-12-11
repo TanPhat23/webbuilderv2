@@ -12,6 +12,8 @@ export const RUNTIME_ALLOWED_MODULES = [
   "lodash-es",
   "@/theme",
   "@/cms",
+  "@/data",
+  "@/route",
 ] as const;
 
 export type RuntimeModuleSpecifier = (typeof RUNTIME_ALLOWED_MODULES)[number];

@@ -8,11 +8,12 @@ import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useCMSContext } from "../provider/CMSProvider";
 import { DeleteConfirm } from "./DeleteConfirm";
 
-export type StudioSection = "collections" | "webhooks" | "mcp";
+export type StudioSection = "collections" | "tables" | "webhooks" | "mcp";
 
 interface CMSNavigationRailProps {
   readonly activeSection: StudioSection;
   readonly onSelectCollections: () => void;
+  readonly onSelectTables: () => void;
   readonly onSelectWebhooks: () => void;
   readonly onSelectMcp: () => void;
   readonly isAdding: boolean;
@@ -22,6 +23,7 @@ interface CMSNavigationRailProps {
 export function CMSNavigationRail({
   activeSection,
   onSelectCollections,
+  onSelectTables,
   onSelectWebhooks,
   onSelectMcp,
   isAdding,
@@ -240,6 +242,22 @@ export function CMSNavigationRail({
 
       <div className="flex shrink-0 flex-col gap-1.5 border-t border-border/50 p-3">
         <span className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          App database
+        </span>
+        <button
+          type="button"
+          onClick={onSelectTables}
+          className={cn(
+            "flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors",
+            activeSection === "tables"
+              ? "bg-accent font-medium text-accent-foreground"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          )}
+        >
+          <Table2 className="size-3.5 shrink-0" />
+          <span>Tables</span>
+        </button>
+        <span className="mt-1 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Integrations
         </span>
         <button
