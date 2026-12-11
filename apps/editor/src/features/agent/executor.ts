@@ -32,6 +32,7 @@ import {
   type WorkspacePageSummary,
 } from "@/features/editor/lib/workspace/virtualFs";
 import { applyEdits } from "./editOps";
+import { collectResponsiveWarnings } from "./responsiveWarnings";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
 import {
   findColorPreset,
@@ -404,7 +405,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
     isCompPageOverride?: boolean,
     autoCreateOverride?: unknown,
   ): Promise<
-    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string; readonly fieldWarnings?: readonly string[] }
+    | { readonly ok: true; readonly createdComponents: readonly string[]; readonly runtimeError?: string; readonly fieldWarnings?: readonly string[]; readonly responsiveWarnings?: readonly string[] }
     | { readonly ok: false; readonly outcome: AgentOutcome }
   > {
     if (!code) {
@@ -518,11 +519,13 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
         : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
     );
+    const responsiveWarnings = collectResponsiveWarnings(finalElements);
     return {
       ok: true,
       createdComponents: parsed.extractedComponents.map((c) => c.name),
       ...(runtime.ok ? {} : { runtimeError: runtime.error }),
       ...(await fieldWarningsFor(finalElements)),
+      ...(responsiveWarnings.length > 0 ? { responsiveWarnings } : {}),
     };
   }
 
@@ -723,6 +726,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           ...(applied.createdComponents.length > 0 ? { createdComponents: applied.createdComponents } : {}),
           ...runtimeWarning(applied.runtimeError),
           ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
+          ...(applied.responsiveWarnings ? { responsiveWarnings: applied.responsiveWarnings } : {}),
         },
       };
     }
@@ -977,7 +981,15 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           host.replaceTree(result.elements);
           host.notifyChanged(summary);
         }
-        return { ok: true, result: { summary, created: result.created } };
+        const responsiveWarnings = collectResponsiveWarnings(result.elements);
+        return {
+          ok: true,
+          result: {
+            summary,
+            created: result.created,
+            ...(responsiveWarnings.length > 0 ? { responsiveWarnings } : {}),
+          },
+        };
       }
       case "set_code": {
         if (typeof args.code !== "string") return error("invalid_edit", "Nothing was applied.", [{ path: "code", message: "the code is empty" }]);
@@ -992,6 +1004,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
               : {}),
             ...runtimeWarning(applied.runtimeError),
             ...(applied.fieldWarnings ? { fieldWarnings: applied.fieldWarnings } : {}),
+            ...(applied.responsiveWarnings ? { responsiveWarnings: applied.responsiveWarnings } : {}),
           },
         };
       }
