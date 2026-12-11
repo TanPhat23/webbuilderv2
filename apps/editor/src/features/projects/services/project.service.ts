@@ -1,6 +1,6 @@
 import { URLBuilder } from "@/utils/urlbuilder";
 import { Page } from "@/features/pages";
-import { Project } from "@webbuilder/site-runtime/projects/project.interface";
+import type { Project, PublishSnapshotSummary } from "@webbuilder/site-runtime/projects/project.interface";
 import { API_ENDPOINTS } from "@/utils/shared/constants/endpoints";
 import apiClient from "@/services/apiclient";
 import type { PersistedCodePreamble } from "@webbuilder/site-runtime/types/site";
@@ -72,6 +72,36 @@ export const projectService = {
       .setPath(API_ENDPOINTS.PROJECTS.GET_BY_ID(id))
       .build();
     return apiClient.get<Project>(url, undefined, token);
+  },
+
+  publishProject: (id: string, note: string | undefined, token: string): Promise<{ snapshot: PublishSnapshotSummary; project: Project }> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.PUBLISH(id)).build();
+    return apiClient.post<{ snapshot: PublishSnapshotSummary; project: Project }>(url, note ? { note } : {}, undefined, token);
+  },
+
+  unpublishProject: (id: string, token: string): Promise<Project> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.UNPUBLISH(id)).build();
+    return apiClient.post<Project>(url, {}, undefined, token);
+  },
+
+  listPublishSnapshots: (id: string, token: string): Promise<PublishSnapshotSummary[]> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.PUBLISH_SNAPSHOTS(id)).build();
+    return apiClient.get<PublishSnapshotSummary[]>(url, undefined, token);
+  },
+
+  rollbackPublishSnapshot: (id: string, snapshotId: string, token: string): Promise<Project> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.ROLLBACK_SNAPSHOT(id, snapshotId)).build();
+    return apiClient.post<Project>(url, {}, undefined, token);
+  },
+
+  updateCustomDomain: (id: string, customDomain: string, token: string): Promise<Project> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.UPDATE_DOMAIN(id)).build();
+    return apiClient.patch<Project>(url, { customDomain }, undefined, token);
+  },
+
+  verifyCustomDomain: (id: string, token: string): Promise<Project> => {
+    const url = new URLBuilder("api").setPath(API_ENDPOINTS.PROJECTS.VERIFY_DOMAIN(id)).build();
+    return apiClient.post<Project>(url, {}, undefined, token);
   },
 
   listProjectPages: (id: string, token: string): Promise<Page[]> => {

@@ -46,6 +46,13 @@ export const API_ENDPOINTS = {
       `/api/v1/projects/public/by-subdomain/${encodeURIComponent(subdomain)}`,
     ACCESS: (id: string) => `/api/v1/projects/${id}/access`,
     PREVIEW_TICKET: (id: string) => `/api/v1/projects/${id}/preview-ticket`,
+    PUBLISH: (id: string) => `/api/v1/projects/${id}/publish`,
+    UNPUBLISH: (id: string) => `/api/v1/projects/${id}/unpublish`,
+    PUBLISH_SNAPSHOTS: (id: string) => `/api/v1/projects/${id}/publish-snapshots`,
+    ROLLBACK_SNAPSHOT: (id: string, snapshotId: string) =>
+      `/api/v1/projects/${id}/publish-snapshots/${encodeURIComponent(snapshotId)}/rollback`,
+    UPDATE_DOMAIN: (id: string) => `/api/v1/projects/${id}/domain`,
+    VERIFY_DOMAIN: (id: string) => `/api/v1/projects/${id}/domain/verify`,
   },
   PAGES: {
     CREATE: (projectId: string) => `/api/v1/pages/${projectId}`,

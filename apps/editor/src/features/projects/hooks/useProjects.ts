@@ -8,6 +8,12 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  publishProjectSnapshot,
+  unpublishProject,
+  listPublishSnapshots,
+  rollbackPublishSnapshot,
+  updateProjectDomain,
+  verifyProjectDomain,
 } from "@/features/projects/api/project.api";
 import { QUERY_CONFIG } from "@/utils/query/queryConfig";
 import { showSuccessToast } from "@/utils/errors/errorToast";
@@ -27,6 +33,8 @@ export const projectKeys = {
   userProjects: () => [...projectKeys.all, "user"] as const,
   pages: (projectId: string) =>
     [...projectKeys.detail(projectId), "pages"] as const,
+  publishSnapshots: (projectId: string) =>
+    [...projectKeys.detail(projectId), "publishSnapshots"] as const,
 };
 
 export function useUserProjects() {
@@ -134,23 +142,81 @@ export function usePublishProject() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       projectId,
       publish,
+      note,
     }: {
       projectId: string;
       publish: boolean;
-    }) =>
-      updateProject({ data: { projectId, updates: { published: publish } } }),
+      note?: string;
+    }) => {
+      if (publish) {
+        const res = await publishProjectSnapshot({ data: { projectId, note } });
+        return res.project;
+      }
+      return unpublishProject({ data: { projectId } });
+    },
     onSuccess: (data, { projectId, publish }) => {
       queryClient.setQueryData(projectKeys.detail(projectId), data);
       queryClient.invalidateQueries({ queryKey: projectKeys.userProjects() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.publishSnapshots(projectId) });
       showSuccessToast(
         publish
-          ? "Project published successfully!"
+          ? "Site published successfully!"
           : "Project unpublished successfully!",
       );
     },
-    onError: createMutationErrorHandler("Failed to update project"),
+    onError: createMutationErrorHandler("Failed to update publish status"),
+  });
+}
+
+export function usePublishSnapshots(projectId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: projectKeys.publishSnapshots(projectId || ""),
+    queryFn: () => listPublishSnapshots({ data: { projectId: projectId! } }),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useRollbackPublishSnapshot() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ projectId, snapshotId }: { projectId: string; snapshotId: string }) =>
+      rollbackPublishSnapshot({ data: { projectId, snapshotId } }),
+    onSuccess: (data, { projectId }) => {
+      queryClient.setQueryData(projectKeys.detail(projectId), data);
+      queryClient.invalidateQueries({ queryKey: projectKeys.publishSnapshots(projectId) });
+      showSuccessToast("Rolled back to selected version!");
+    },
+    onError: createMutationErrorHandler("Failed to rollback version"),
+  });
+}
+
+export function useUpdateCustomDomain() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ projectId, customDomain }: { projectId: string; customDomain: string }) =>
+      updateProjectDomain({ data: { projectId, customDomain } }),
+    onSuccess: (data, { projectId }) => {
+      queryClient.setQueryData(projectKeys.detail(projectId), data);
+      showSuccessToast("Custom domain saved");
+    },
+    onError: createMutationErrorHandler("Failed to save custom domain"),
+  });
+}
+
+export function useVerifyCustomDomain() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (projectId: string) => verifyProjectDomain({ data: { projectId } }),
+    onSuccess: (data, projectId) => {
+      queryClient.setQueryData(projectKeys.detail(projectId), data);
+      showSuccessToast("Custom domain verified!");
+    },
+    onError: createMutationErrorHandler("DNS verification failed"),
   });
 }

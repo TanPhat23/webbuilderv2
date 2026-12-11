@@ -158,6 +158,12 @@ export function fetchPublicProjectBySubdomain(
   );
 }
 
+export function fetchPublicProjectByDomain(domain: string): Promise<Project> {
+  return fetchPublicGoJson<Project>(
+    `/api/v1/projects/public/by-domain/${encodeURIComponent(domain)}`,
+  );
+}
+
 export function fetchPublicPages(
   projectId: string,
   previewCache = false,

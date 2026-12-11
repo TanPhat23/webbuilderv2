@@ -11,11 +11,27 @@ type JsonObject = {
   [key: string]: JsonValue;
 };
 
+export interface PublishSnapshotSummary {
+  id: string;
+  projectId: string;
+  version: number;
+  note: string;
+  publishedBy: string;
+  createdAt: string;
+  isActive: boolean;
+}
+
 export interface Project {
   id: string;
   name: string;
   description?: string | null;
   subdomain?: string | null;
+  activeSnapshotId?: string | null;
+  publishedAt?: string | null;
+  hasUnpublishedChanges?: boolean;
+  customDomain?: string | null;
+  customDomainVerified?: boolean;
+  customDomainToken?: string | null;
   published: boolean;
   ownerId: string;
   styles?: JsonObject | null;

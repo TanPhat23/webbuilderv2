@@ -43,6 +43,7 @@ import {
   fetchPublicElements,
   fetchPublicPages,
   fetchPublicProject,
+  fetchPublicProjectByDomain,
   fetchPublicProjectBySubdomain,
   readPreviewTokenFromCookieHeader,
 } from "./go-api";
@@ -218,6 +219,106 @@ export const getPreviewSite = createServerFn({
     }
   });
 
+async function loadPublishedSiteByLookup(
+  lookupKey: string,
+  lookupProject: (key: string) => Promise<Project>,
+  pathname?: string,
+) {
+  setResponseHeader(
+    "Cache-Control",
+    "public, max-age=30, stale-while-revalidate=60",
+  );
+  let resolvedProjectId = "";
+  let resolvedAccessToken: string | undefined;
+  const data = await fetchSubdomainSite(
+    lookupKey,
+    {
+      projectBySubdomain: async (key) => {
+        const project = await lookupProject(key);
+        resolvedProjectId = project.id ?? "";
+        return project;
+      },
+      pages: (projectId) => fetchPublicPages(projectId, true),
+      elements: (projectId) => fetchPublicElements(projectId, true),
+      cmsItem: async (contentTypeId, slug, siteUser) => {
+        try {
+          if (resolvedProjectId) {
+            const cookieHeader = getRequestHeader("cookie");
+            const visitorHeaders = siteUser
+              ? await buildVisitorAuthHeaders(
+                  resolvedProjectId,
+                  siteUser,
+                  cookieHeader,
+                  resolvedAccessToken,
+                )
+              : {};
+            return await coerceOneWith(
+              projectSchema(resolvedProjectId, contentTypeId),
+              fetchProjectCmsItem(resolvedProjectId, contentTypeId, slug, visitorHeaders),
+            );
+          }
+          return await fetchPublicCmsItem(contentTypeId, slug);
+        } catch (error) {
+          if (isApiError(error) && error.status === 404) return null;
+          throw error;
+        }
+      },
+      resolveAuth: async (project, page, matchedPath) => {
+        const outcome = await resolveSiteAuthForRequest(project, page, matchedPath, {
+          kind: "domain",
+          subdomain: lookupKey,
+        });
+        resolvedAccessToken = outcome.accessToken;
+        return outcome.auth;
+      },
+      compileCss: (elements) => compileProjectTailwindCss(elements),
+    },
+    pathname,
+  );
+  const projectId = resolvedProjectId || data.project.id || "";
+  if (!projectId) return data;
+  const visitorHeaders = data.user
+    ? await buildVisitorAuthHeaders(projectId, data.user, getRequestHeader("cookie"), resolvedAccessToken).catch(() => ({}))
+    : {};
+  return await withPrefetchedCollections(data, (query) => runProjectQuery(projectId, query, visitorHeaders));
+}
+
+function isCustomDomainHost(hostHeader: string | undefined): string | null {
+  if (!hostHeader) return null;
+  const host = hostHeader.split(":")[0]?.trim().toLowerCase() ?? "";
+  if (
+    !host ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".up.railway.app")
+  ) {
+    return null;
+  }
+  return host;
+}
+
+export const getCustomDomainSite = createServerFn({
+  method: "GET",
+  strict: { output: false },
+}).handler(async () => {
+  const domain = isCustomDomainHost(getRequestHeader("host"));
+  if (!domain) return null;
+  try {
+    return await loadPublishedSiteByLookup(domain, fetchPublicProjectByDomain);
+  } catch (error) {
+    if (error instanceof AuthRedirectError) {
+      throw redirect({ href: error.location });
+    }
+    if (error instanceof AuthForbiddenError) {
+      setResponseStatus(403);
+      throw error;
+    }
+    if (isApiError(error) && error.status === 404) return null;
+    throw error;
+  }
+});
+
 export const getSubdomainSite = createServerFn({
   method: "GET",
   strict: { output: false },
@@ -233,64 +334,8 @@ export const getSubdomainSite = createServerFn({
     return { subdomain: clean, pathname: data?.pathname };
   })
   .handler(async ({ data: { subdomain, pathname } }) => {
-    setResponseHeader(
-      "Cache-Control",
-      "public, max-age=30, stale-while-revalidate=60",
-    );
-    let resolvedProjectId = "";
-    let resolvedAccessToken: string | undefined;
     try {
-      const data = await fetchSubdomainSite(
-        subdomain,
-        {
-          projectBySubdomain: async (sub) => {
-            const project = await fetchPublicProjectBySubdomain(sub);
-            resolvedProjectId = project.id ?? "";
-            return project;
-          },
-          pages: (projectId) => fetchPublicPages(projectId, true),
-          elements: (projectId) => fetchPublicElements(projectId, true),
-          cmsItem: async (contentTypeId, slug, siteUser) => {
-            try {
-              if (resolvedProjectId) {
-                const cookieHeader = getRequestHeader("cookie");
-                const visitorHeaders = siteUser
-                  ? await buildVisitorAuthHeaders(
-                      resolvedProjectId,
-                      siteUser,
-                      cookieHeader,
-                      resolvedAccessToken,
-                    )
-                  : {};
-                return await coerceOneWith(
-                  projectSchema(resolvedProjectId, contentTypeId),
-                  fetchProjectCmsItem(resolvedProjectId, contentTypeId, slug, visitorHeaders),
-                );
-              }
-              return await fetchPublicCmsItem(contentTypeId, slug);
-            } catch (error) {
-              if (isApiError(error) && error.status === 404) return null;
-              throw error;
-            }
-          },
-          resolveAuth: async (project, page, matchedPath) => {
-            const outcome = await resolveSiteAuthForRequest(project, page, matchedPath, {
-              kind: "domain",
-              subdomain,
-            });
-            resolvedAccessToken = outcome.accessToken;
-            return outcome.auth;
-          },
-          compileCss: (elements) => compileProjectTailwindCss(elements),
-        },
-        pathname,
-      );
-      const projectId = resolvedProjectId || data.project.id || "";
-      if (!projectId) return data;
-      const visitorHeaders = data.user
-        ? await buildVisitorAuthHeaders(projectId, data.user, getRequestHeader("cookie"), resolvedAccessToken).catch(() => ({}))
-        : {};
-      return await withPrefetchedCollections(data, (query) => runProjectQuery(projectId, query, visitorHeaders));
+      return await loadPublishedSiteByLookup(subdomain, fetchPublicProjectBySubdomain, pathname);
     } catch (error) {
       if (error instanceof AuthRedirectError) {
         throw redirect({ href: error.location });

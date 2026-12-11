@@ -3,7 +3,7 @@ import { projectService } from "@/features/projects/services/project.service";
 import { auth } from "@clerk/tanstack-react-start/server";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import type { Page } from "@/features/pages";
-import type { Project } from "@webbuilder/site-runtime/projects/project.interface";
+import type { Project, PublishSnapshotSummary } from "@webbuilder/site-runtime/projects/project.interface";
 import {
   CreateProjectInput,
   CreateProjectSchema,
@@ -69,4 +69,55 @@ export const getProjectPages = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<Page[]> => {
     const { token } = await getAuthToken();
     return projectService.listProjectPages(data.projectId, token);
+  });
+
+export const publishProjectSnapshot = createServerFn({ method: "POST" })
+  .validator((data: { projectId: string; note?: string }) => ({
+    projectId: ProjectIdSchema.parse({ projectId: data.projectId }).projectId,
+    note: typeof data.note === "string" ? data.note : undefined,
+  }))
+  .handler(async ({ data }): Promise<{ snapshot: PublishSnapshotSummary; project: Project }> => {
+    const { token } = await getAuthToken();
+    return projectService.publishProject(data.projectId, data.note, token);
+  });
+
+export const unpublishProject = createServerFn({ method: "POST" })
+  .validator((data: ProjectIdInput) => ProjectIdSchema.parse(data))
+  .handler(async ({ data }): Promise<Project> => {
+    const { token } = await getAuthToken();
+    return projectService.unpublishProject(data.projectId, token);
+  });
+
+export const listPublishSnapshots = createServerFn({ method: "GET" })
+  .validator((data: ProjectIdInput) => ProjectIdSchema.parse(data))
+  .handler(async ({ data }): Promise<PublishSnapshotSummary[]> => {
+    const { token } = await getAuthToken();
+    return projectService.listPublishSnapshots(data.projectId, token);
+  });
+
+export const rollbackPublishSnapshot = createServerFn({ method: "POST" })
+  .validator((data: { projectId: string; snapshotId: string }) => ({
+    projectId: ProjectIdSchema.parse({ projectId: data.projectId }).projectId,
+    snapshotId: data.snapshotId.trim(),
+  }))
+  .handler(async ({ data }): Promise<Project> => {
+    const { token } = await getAuthToken();
+    return projectService.rollbackPublishSnapshot(data.projectId, data.snapshotId, token);
+  });
+
+export const updateProjectDomain = createServerFn({ method: "POST" })
+  .validator((data: { projectId: string; customDomain: string }) => ({
+    projectId: ProjectIdSchema.parse({ projectId: data.projectId }).projectId,
+    customDomain: typeof data.customDomain === "string" ? data.customDomain : "",
+  }))
+  .handler(async ({ data }): Promise<Project> => {
+    const { token } = await getAuthToken();
+    return projectService.updateCustomDomain(data.projectId, data.customDomain, token);
+  });
+
+export const verifyProjectDomain = createServerFn({ method: "POST" })
+  .validator((data: ProjectIdInput) => ProjectIdSchema.parse(data))
+  .handler(async ({ data }): Promise<Project> => {
+    const { token } = await getAuthToken();
+    return projectService.verifyCustomDomain(data.projectId, token);
   });
