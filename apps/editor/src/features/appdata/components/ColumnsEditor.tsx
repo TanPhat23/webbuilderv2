@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Link2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +13,7 @@ import {
   type OnDelete,
 } from "../interfaces/appdata.interface";
 import { addColumn, defaultColumn, nameProblem, removeColumn, toName, updateColumn } from "../lib/schema-editing";
+import { incomingRelations, suggestRelationColumnName } from "../lib/schema-relations";
 
 const TYPE_LABELS: Record<ColumnType, string> = {
   text: "Short text",
@@ -35,12 +36,16 @@ interface Props {
   readonly table: AppTable;
   readonly schema: AppSchema;
   readonly onEdit: (fn: (current: AppSchema) => AppSchema) => void;
+  readonly onSelectTable?: (tableId: string) => void;
   readonly disabled?: boolean;
 }
 
-export function ColumnsEditor({ table, schema, onEdit, disabled }: Props): React.ReactElement {
+export function ColumnsEditor({ table, schema, onEdit, onSelectTable, disabled }: Props): React.ReactElement {
   const patch = (c: AppColumn, p: Partial<Omit<AppColumn, "id">>) =>
     onEdit((s) => updateColumn(s, table.id, c.id, p));
+  const incoming = incomingRelations(schema, table.id);
+  const defaultRelationTarget =
+    schema.tables.find((t) => t.id !== table.id) ?? schema.tables[0];
 
   return (
     <div className="flex flex-col gap-3">
@@ -48,6 +53,22 @@ export function ColumnsEditor({ table, schema, onEdit, disabled }: Props): React
         Every table also has <code>id</code>, <code>created_at</code>, <code>updated_at</code> and{" "}
         <code>owner_id</code>, added automatically.
       </p>
+      {incoming.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          <Link2 className="size-3.5 shrink-0 text-primary" />
+          <span>Referenced by:</span>
+          {incoming.map((edge) => (
+            <button
+              key={edge.id}
+              type="button"
+              onClick={() => onSelectTable?.(edge.fromTableId)}
+              className="rounded bg-background px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:text-primary"
+            >
+              {edge.fromTableName}.{edge.columnName} ({edge.onDelete})
+            </button>
+          ))}
+        </div>
+      )}
       {table.columns.length === 0 && (
         <p className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
           No columns yet. Add the first one below.
@@ -125,21 +146,45 @@ export function ColumnsEditor({ table, schema, onEdit, disabled }: Props): React
         );
       })}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="self-start"
-        disabled={disabled}
-        onClick={() => {
-          const taken = new Set(table.columns.map((c) => c.name));
-          let name = "new_column";
-          for (let i = 2; taken.has(name); i++) name = `new_column_${i}`;
-          onEdit((s) => addColumn(s, table.id, defaultColumn("text", toName(name))));
-        }}
-      >
-        <Plus className="size-3.5" /> Add column
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => {
+            const taken = new Set(table.columns.map((c) => c.name));
+            let name = "new_column";
+            for (let i = 2; taken.has(name); i++) name = `new_column_${i}`;
+            onEdit((s) => addColumn(s, table.id, defaultColumn("text", toName(name))));
+          }}
+        >
+          <Plus className="size-3.5" /> Add column
+        </Button>
+        {defaultRelationTarget && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => {
+              const name = suggestRelationColumnName(
+                defaultRelationTarget.name,
+                table.columns.map((c) => c.name),
+              );
+              const col = defaultColumn("relation", name);
+              onEdit((s) =>
+                addColumn(s, table.id, {
+                  ...col,
+                  config: { target: defaultRelationTarget.id, onDelete: "restrict" },
+                }),
+              );
+            }}
+          >
+            <Link2 className="size-3.5" /> Add relation
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
