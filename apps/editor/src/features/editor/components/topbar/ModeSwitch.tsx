@@ -1,3 +1,5 @@
+import type { ReactElement } from "react";
+import { Code2, Database, LayoutTemplate, Paintbrush, type LucideIcon } from "lucide-react";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import {
   fromSurface,
@@ -6,14 +8,14 @@ import {
 } from "@/features/editor/lib/editor-surface";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 
-const SURFACES: { id: EditorSurface; label: string }[] = [
-  { id: "design", label: "Design" },
-  { id: "wireframe", label: "Wireframe" },
-  { id: "code", label: "Code" },
-  { id: "cms", label: "CMS" },
+const SURFACES: readonly { id: EditorSurface; label: string; icon: LucideIcon }[] = [
+  { id: "design", label: "Design", icon: Paintbrush },
+  { id: "wireframe", label: "Wireframe", icon: LayoutTemplate },
+  { id: "code", label: "Code", icon: Code2 },
+  { id: "cms", label: "CMS", icon: Database },
 ];
 
-export default function ModeSwitch() {
+export default function ModeSwitch(): ReactElement {
   const { mode, setMode, editingMode, setEditingMode } = useEditorContext();
   const current = toSurface(mode, editingMode);
 
@@ -21,29 +23,33 @@ export default function ModeSwitch() {
     <div
       role="radiogroup"
       aria-label="Editor mode"
-      className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/50 p-0.5"
+      className="flex h-8 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
     >
-      {SURFACES.map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          role="radio"
-          aria-checked={current === s.id}
-          onClick={() => {
-            const next = fromSurface(s.id);
-            setEditingMode(next.editingMode);
-            setMode(next.mode);
-          }}
-          className={cn(
-            "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
-            current === s.id
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {s.label}
-        </button>
-      ))}
+      {SURFACES.map(({ id, label, icon: Icon }) => {
+        const active = current === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => {
+              const next = fromSurface(id);
+              setEditingMode(next.editingMode);
+              setMode(next.mode);
+            }}
+            className={cn(
+              "inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all",
+              active
+                ? "bg-background text-foreground shadow-xs ring-1 ring-border/60"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon className={cn("size-3.5", active ? "text-foreground" : "opacity-65")} />
+            <span className="hidden md:inline">{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-
-import React, { useState } from "react";
+import React, { useState, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,16 +9,16 @@ import {
 } from "@/components/ui/dialog";
 import { Users, UserPlus } from "lucide-react";
 import { CollaborationSettingsPanel } from "@/features/collaboration";
-import { useAuth } from '@clerk/tanstack-react-start';
+import { useAuth } from "@clerk/tanstack-react-start";
 import { useProject } from "@/features/projects/hooks/useProjects";
 
 interface CollaborationButtonProps {
-  projectId: string;
+  readonly projectId: string;
 }
 
 export default function CollaborationButton({
   projectId,
-}: CollaborationButtonProps) {
+}: CollaborationButtonProps): ReactElement | null {
   const [isOpen, setIsOpen] = useState(false);
   const { userId } = useAuth();
   const { data: project } = useProject(projectId);
@@ -34,17 +33,19 @@ export default function CollaborationButton({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button
-          variant="outline"
+          type="button"
+          variant="ghost"
           size="sm"
-          className="h-7 px-2.5 text-xs font-medium"
+          className="h-8 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
-          Share
+          <Users data-icon="inline-start" />
+          <span className="hidden sm:inline">Share</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[40vw]! min-w-[20vw] max-h-[95vh] overflow-hidden flex flex-col">
+      <DialogContent className="flex max-h-[95vh] min-w-[20vw] max-w-[40vw]! flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5" />
+            <UserPlus className="size-5" />
             Project Collaboration
           </DialogTitle>
         </DialogHeader>
@@ -56,4 +57,4 @@ export default function CollaborationButton({
       </DialogContent>
     </Dialog>
   );
-} 
+}

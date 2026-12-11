@@ -6,6 +6,7 @@ import {
   computeEffectiveZoom,
   useCanvasViewportStore,
 } from "@/features/editor/store/canvas-viewport-store";
+import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
@@ -55,43 +56,55 @@ export default function ViewportControls({
   const activeView = currentView ?? (preset === "custom" ? null : preset);
 
   return (
-    <div className={cn("flex items-center gap-1.5 shrink-0", className)}>
-      <div className="flex items-center rounded-lg bg-muted/50 border border-border p-0.5 gap-0.5">
-        {VIEWPORT_OPTIONS.map(({ view, icon: Icon, label }) => (
-          <Tooltip key={view}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={() => {
-                  useCanvasViewportStore.getState().setPreset(view);
-                  setCurrentView?.(view);
-                }}
-                aria-pressed={activeView === view}
-                aria-label={label}
-                className={cn(
-                  "inline-flex items-center justify-center h-7 w-7 rounded-md transition-all duration-150",
-                  activeView === view
-                    ? "bg-background shadow-sm text-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/60",
-                )}
-              >
-                <Icon className="w-3.5 h-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{label}</TooltipContent>
-          </Tooltip>
-        ))}
+    <div
+      className={cn(
+        "flex h-8 shrink-0 items-center rounded-lg border border-border/80 bg-muted/40 p-0.5",
+        className,
+      )}
+    >
+      <div className="flex h-full items-center gap-0.5">
+        {VIEWPORT_OPTIONS.map(({ view, icon: Icon, label }) => {
+          const active = activeView === view;
+          return (
+            <Tooltip key={view}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => {
+                    useCanvasViewportStore.getState().setPreset(view);
+                    setCurrentView?.(view);
+                  }}
+                  aria-pressed={active}
+                  aria-label={label}
+                  className={cn(
+                    "inline-flex size-7 items-center justify-center rounded-md transition-all",
+                    active
+                      ? "bg-background text-foreground shadow-xs ring-1 ring-border/60"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{label}</TooltipContent>
+            </Tooltip>
+          );
+        })}
       </div>
+
+      <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
 
       <span
         aria-label={`Active viewport width: ${frameWidthPx}px`}
-        className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/40 border border-border/50 text-[10px] text-muted-foreground font-mono select-none"
+        className="hidden items-center gap-1 px-1.5 font-mono text-[11px] text-muted-foreground tabular-nums select-none sm:inline-flex"
       >
         <span>{frameWidthPx}px</span>
-        <span className="font-sans font-medium text-foreground/80">
+        <span className="font-sans text-[10px] font-medium text-foreground/75">
           {BREAKPOINT_LABELS[activeBreakpoint]}
         </span>
       </span>
+
+      <Separator orientation="vertical" className="mx-0.5 h-4" />
 
       <Tooltip>
         <TooltipTrigger asChild>
@@ -100,10 +113,10 @@ export default function ViewportControls({
             onClick={() => resetZoomToFit()}
             aria-label="Reset zoom to fit"
             className={cn(
-              "inline-flex items-center px-1.5 py-0.5 rounded border border-border/50 text-[10px] font-mono transition-colors select-none",
+              "inline-flex h-full items-center rounded-md px-2 font-mono text-[11px] tabular-nums transition-colors select-none",
               zoomMode === "fit"
-                ? "bg-muted/40 text-muted-foreground hover:text-foreground"
-                : "bg-background text-foreground border-border hover:bg-muted/60",
+                ? "text-muted-foreground hover:text-foreground"
+                : "bg-background text-foreground shadow-xs ring-1 ring-border/60",
             )}
           >
             {Math.round(effectiveZoom * 100)}%

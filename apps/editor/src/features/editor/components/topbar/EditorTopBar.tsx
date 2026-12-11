@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { ExternalLink, HelpCircle, Loader2, Play } from "lucide-react";
+import { HelpCircle, Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -16,22 +16,29 @@ import CollaboratorIndicator from "../editor/CollaboratorIndicator";
 import CollaborationButton from "../editor/CollaborationButton";
 import ModeSwitch from "./ModeSwitch";
 import CommentsToggle from "./CommentsToggle";
+import PublishButton from "./PublishButton";
+import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { toSurface } from "@/features/editor/lib/editor-surface";
 import { useCurrentPage, useProject } from "@/features/projects/hooks/useProjects";
 import { useDynamicPagePreview } from "@/features/editor/hooks/useDynamicPagePreview";
 import { buildPublicSiteUrl } from "@webbuilder/site-runtime/routing";
 import { createPreviewLaunchUrl } from "@/features/preview/api/preview-ticket.api";
 import { errorMessage } from "@webbuilder/site-runtime/api-error";
-import PublishButton from "./PublishButton";
 
 interface EditorTopBarProps {
-  projectId: string;
-  onShowShortcuts: () => void;
+  readonly projectId: string;
+  readonly onShowShortcuts: () => void;
 }
 
 export default function EditorTopBar({
   projectId,
   onShowShortcuts,
 }: EditorTopBarProps): ReactElement {
+  const { mode, editingMode } = useEditorContext();
+  const surface = toSurface(mode, editingMode);
+  const showCanvasControls = surface === "design";
+  const showCommentControls = surface === "design" || surface === "wireframe";
+
   const currentPage = useCurrentPage();
   const { previewPath } = useDynamicPagePreview();
   const { data: project } = useProject(projectId);
@@ -80,29 +87,34 @@ export default function EditorTopBar({
   }, []);
 
   return (
-    <header className="relative z-40 flex h-11 shrink-0 items-center gap-3 border-b border-border bg-card px-3">
+    <header className="relative z-40 flex h-12 shrink-0 items-center gap-3 border-b border-border/80 bg-card/95 px-3 backdrop-blur-xs">
+      {/* Left: Back to projects + Project / Page switcher */}
       <div className="flex min-w-0 flex-1 items-center">
         <ProjectBreadcrumb onNavigate={() => setNavOpen(true)} />
       </div>
 
+      {/* Center: Mode switcher + Design-only viewport controls */}
       <div className="flex shrink-0 items-center gap-2">
         <ModeSwitch />
-        <ViewportControls />
+        {showCanvasControls && <ViewportControls />}
       </div>
 
+      {/* Right: Contextual tools + Collaborators + Preview & Live/Publish */}
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-        <EventModeToggle />
-        <CommentsToggle />
+        {showCanvasControls && <EventModeToggle />}
+        {showCommentControls && <CommentsToggle />}
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               aria-label="Keyboard shortcuts"
               onClick={onShowShortcuts}
-              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+              className="size-8 text-muted-foreground hover:text-foreground"
             >
-              <HelpCircle className="h-3.5 w-3.5" />
+              <HelpCircle className="size-4" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
@@ -114,6 +126,7 @@ export default function EditorTopBar({
 
         <CollaboratorIndicator projectId={projectId} />
         <CollaborationButton projectId={projectId} />
+
         {!isMaster && (
           <Button
             type="button"
@@ -121,30 +134,18 @@ export default function EditorTopBar({
             size="sm"
             disabled={openingPreview}
             onClick={() => void handleOpenPreview()}
-            className="h-7 gap-1.5 px-2.5 text-xs font-medium"
+            className="h-8 gap-1.5 px-2.5 text-xs font-medium"
           >
             {openingPreview ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Loader2 data-icon="inline-start" className="animate-spin" />
             ) : (
-              <Play className="h-3 w-3" />
+              <Play data-icon="inline-start" />
             )}
             Preview
           </Button>
         )}
-        {!isMaster && liveSiteUrl && (
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <a href={liveSiteUrl} target="_blank" rel="noreferrer">
-              Live
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </Button>
-        )}
-        <PublishButton projectId={projectId} />
+
+        <PublishButton projectId={projectId} liveSiteUrl={isMaster ? null : liveSiteUrl} />
       </div>
 
       <PageNavigationCommand open={navOpen} setOpen={setNavOpen} />
