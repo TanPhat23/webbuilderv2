@@ -4,6 +4,7 @@ import type { PageProgram } from "../program/types";
 import { evaluatePageProgram } from "../program/pageProgram";
 import { useCollectionCache } from "./collectionCache";
 import { collectionQueryKey } from "./collectionQuery";
+import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
 
 /**
  * The data-only half of page bindings: a store of element bindings and the page program that
@@ -78,18 +79,28 @@ export function useElementCodeBindings(elementId: string): RuntimeElementBinding
 /** The bindings a page program computes with the collection items this page has loaded. */
 export function useProgramBindings(program: PageProgram | undefined, theme: Readonly<Record<string, unknown>>): RuntimeBindingsMap {
   const cache = useCollectionCache();
+  const nav = useSiteNavigationOptional();
   // Recomputed as the page's collections load.
   const version = useSyncExternalStore(cache.subscribe, cache.getVersion, cache.getVersion);
+  const route = useMemo(() => {
+    if (!nav) return undefined;
+    const params =
+      nav.itemSlug && (!nav.params || nav.params.slug === undefined)
+        ? { ...nav.params, slug: nav.itemSlug }
+        : nav.params;
+    return { pathname: nav.currentPath, params };
+  }, [nav]);
   return useMemo(
     () =>
       program
         ? evaluatePageProgram(program, {
             collection: (query) => cache.read(collectionQueryKey(query))?.data ?? [],
             theme,
+            route,
           })
         : EMPTY_BINDINGS,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version stands for the cache's contents
-    [program, cache, theme, version],
+    [program, cache, theme, route, version],
   );
 }
 

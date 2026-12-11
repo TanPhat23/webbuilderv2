@@ -24,6 +24,7 @@ import { AccessEditor } from "./AccessEditor";
 import { ColumnsEditor } from "./ColumnsEditor";
 import { RowsView } from "./RowsView";
 import { StorefrontPageCode } from "./StorefrontPageCode";
+import { PayOSSettingsDialog } from "./PayOSSettingsDialog";
 
 type Pane = "columns" | "access" | "rows";
 
@@ -125,7 +126,10 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
             </button>
           ))}
           {s.saved.tables.some((x) => x.name === "products") && s.saved.tables.some((x) => x.name === "orders") && (
-            <StorefrontPageCode />
+            <>
+              <StorefrontPageCode />
+              <PayOSSettingsDialog projectId={projectId} canEdit={canEdit} />
+            </>
           )}
           {canEdit &&
             (newName === null ? (

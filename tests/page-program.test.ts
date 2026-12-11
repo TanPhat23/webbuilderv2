@@ -263,3 +263,18 @@ test('useTable can be used without importing it, like useCollection', () => {
   const { value } = single("const t = useTable('orders');", "<span>{t.rows.length}</span>");
   assert.equal(value()?.text, '0');
 });
+
+test('useRoute in the data-only program returns pathname and params cleanly', () => {
+  const { value, program } = single(
+    "const route = useRoute(); const slug = route.params.slug ?? 'missing';",
+    "<span>{route.pathname}:{slug}</span>",
+    "import { useRoute } from '@/route';",
+  );
+  assert.ok(program, 'a page that reads useRoute must produce a program');
+  assert.equal(value()?.text, '/:missing');
+});
+
+test('useRoute can be used without importing it', () => {
+  const { value } = single("const route = useRoute();", "<span>{route.pathname}</span>");
+  assert.equal(value()?.text, '/');
+});

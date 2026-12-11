@@ -165,6 +165,8 @@ export function createAppDataClient(options: AppDataClientOptions) {
       call("PATCH", `rows/${encodeURIComponent(table)}/${encodeURIComponent(id)}`, values, readRow),
     remove: (table: string, id: string): Promise<TableResult<null>> =>
       call("DELETE", `rows/${encodeURIComponent(table)}/${encodeURIComponent(id)}`, undefined, () => null),
+    action: (name: string, payload: Readonly<Record<string, unknown>>): Promise<TableResult<TableRow>> =>
+      call("POST", `actions/${encodeURIComponent(name)}`, payload, readRow),
   };
 }
 

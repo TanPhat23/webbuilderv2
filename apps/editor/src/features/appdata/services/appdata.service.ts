@@ -6,6 +6,8 @@ import type {
   ApplySchemaResult,
   AppRow,
   AppSchema,
+  PayOSConfigInput,
+  PayOSStatus,
   RowQuery,
   RowQueryResult,
   SchemaPlan,
@@ -45,4 +47,13 @@ export const appDataService = {
 
   deleteRow: (projectId: string, table: string, id: string, token: string): Promise<boolean> =>
     apiClient.delete(url(API_ENDPOINTS.APP_DATA.ROW(projectId, table, id)), undefined, token),
+
+  getPayOSStatus: (projectId: string, token: string): Promise<PayOSStatus> =>
+    apiClient.get<PayOSStatus>(url(API_ENDPOINTS.APP_DATA.PAYOS(projectId)), undefined, token),
+
+  savePayOSConfig: (projectId: string, input: PayOSConfigInput, token: string): Promise<PayOSStatus> =>
+    apiClient.put<PayOSStatus, PayOSConfigInput>(url(API_ENDPOINTS.APP_DATA.PAYOS(projectId)), input, undefined, token),
+
+  deletePayOSConfig: (projectId: string, token: string): Promise<boolean> =>
+    apiClient.delete(url(API_ENDPOINTS.APP_DATA.PAYOS(projectId)), undefined, token),
 };

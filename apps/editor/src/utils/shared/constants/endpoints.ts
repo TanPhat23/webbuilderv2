@@ -77,6 +77,8 @@ export const API_ENDPOINTS = {
       `/api/v1/projects/${projectId}/app-data/tables/${encodeURIComponent(table)}/rows`,
     ROW: (projectId: string, table: string, id: string) =>
       `/api/v1/projects/${projectId}/app-data/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(id)}`,
+    PAYOS: (projectId: string) =>
+      `/api/v1/projects/${projectId}/app-data/integrations/payos`,
   },
   CMS: {
     CONTENT_TYPES: {

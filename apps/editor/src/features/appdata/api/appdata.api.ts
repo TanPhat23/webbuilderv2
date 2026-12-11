@@ -6,6 +6,8 @@ import type {
   ApplySchemaResult,
   AppRow,
   AppSchema,
+  PayOSConfigInput,
+  PayOSStatus,
   RowQuery,
   RowQueryResult,
   SchemaPlan,
@@ -97,4 +99,35 @@ export const deleteAppRow = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<boolean> => {
     const { token } = await getAuthToken();
     return appDataService.deleteRow(data.projectId, data.table, data.id, token);
+  });
+
+export const getPayOSStatus = createServerFn({ method: "GET" })
+  .validator((data: { projectId: string }) => ProjectSchema.parse(data))
+  .handler(async ({ data }): Promise<PayOSStatus> => {
+    const { token } = await getAuthToken();
+    return appDataService.getPayOSStatus(data.projectId, token);
+  });
+
+export const savePayOSConfig = createServerFn({ method: "POST" })
+  .validator((data: { projectId: string } & PayOSConfigInput) =>
+    ProjectSchema.extend({
+      clientId: z.string().min(1, "Client ID is required"),
+      apiKey: z.string().min(1, "API key is required"),
+      checksumKey: z.string().min(1, "Checksum key is required"),
+    }).parse(data),
+  )
+  .handler(async ({ data }): Promise<PayOSStatus> => {
+    const { token } = await getAuthToken();
+    return appDataService.savePayOSConfig(
+      data.projectId,
+      { clientId: data.clientId, apiKey: data.apiKey, checksumKey: data.checksumKey },
+      token,
+    );
+  });
+
+export const deletePayOSConfig = createServerFn({ method: "POST" })
+  .validator((data: { projectId: string }) => ProjectSchema.parse(data))
+  .handler(async ({ data }): Promise<boolean> => {
+    const { token } = await getAuthToken();
+    return appDataService.deletePayOSConfig(data.projectId, token);
   });

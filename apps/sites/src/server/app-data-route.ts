@@ -7,6 +7,7 @@
 const SAFE_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SAFE_TABLE = /^[a-z][a-z0-9_]{0,40}$/;
 const SAFE_ROW_ID = /^[A-Za-z0-9-]{1,64}$/;
+const SAFE_ACTION = /^[a-z][a-z0-9-]{0,40}$/;
 /** Matches the API's own limit; refusing early saves a round trip. */
 export const MAX_APP_DATA_BODY_BYTES = 256 * 1024;
 
@@ -33,6 +34,7 @@ export interface AppDataRouteDeps {
 
 export type AppDataTarget =
   | { readonly kind: "query" }
+  | { readonly kind: "action"; readonly action: string }
   | { readonly kind: "insert"; readonly table: string }
   | { readonly kind: "update" | "delete"; readonly table: string; readonly id: string };
 
@@ -53,6 +55,8 @@ export function upstreamPath(projectId: string, target: AppDataTarget): string |
   switch (target.kind) {
     case "query":
       return `${base}/query`;
+    case "action":
+      return SAFE_ACTION.test(target.action) ? `${base}/actions/${target.action}` : null;
     case "insert":
       return SAFE_TABLE.test(target.table) ? `${base}/tables/${target.table}/rows` : null;
     case "update":
@@ -63,7 +67,7 @@ export function upstreamPath(projectId: string, target: AppDataTarget): string |
   }
 }
 
-const METHODS = { query: "POST", insert: "POST", update: "PATCH", delete: "DELETE" } as const;
+const METHODS = { query: "POST", action: "POST", insert: "POST", update: "PATCH", delete: "DELETE" } as const;
 
 export async function handleAppDataRequest(
   request: Request,

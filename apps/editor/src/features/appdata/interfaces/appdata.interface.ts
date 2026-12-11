@@ -157,4 +157,16 @@ export interface RowQueryResult {
 export type AppDataErrorCode =
   | "needs_confirmation"
   | "version_conflict"
-  | "data_conflict";
+  | "data_conflict"
+  | "insufficient_stock";
+
+export interface PayOSStatus {
+  configured: boolean;
+  clientIdHint?: string;
+}
+
+export interface PayOSConfigInput {
+  clientId: string;
+  apiKey: string;
+  checksumKey: string;
+}

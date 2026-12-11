@@ -13,6 +13,11 @@ export interface ProgramEnv {
   readonly collection: (query: CollectionQuery) => Records;
   /** The project's theme tokens, page code's `@/theme`. */
   readonly theme?: Readonly<Record<string, unknown>>;
+  /** Optional route context for `@/route` (`useRoute`). */
+  readonly route?: {
+    readonly pathname?: string;
+    readonly params?: Readonly<Record<string, string>>;
+  };
 }
 
 const noop = safe((): void => undefined);
@@ -99,13 +104,24 @@ const useTable = safe(() =>
   }),
 );
 
-function moduleTable(env: ProgramEnv, useCollection: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+const INERT_ACTION_RESULT = Object.freeze({ ok: false, error: "Server actions are not available while editing." });
+const useAction = safe(() =>
+  Object.freeze({
+    run: safe(() => Promise.resolve(INERT_ACTION_RESULT)),
+    loading: false,
+    error: null,
+    data: null,
+  }),
+);
+
+function moduleTable(env: ProgramEnv, useCollection: unknown, useRoute: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
   const theme = env.theme ?? {};
   const clsxFn = safe((...args: unknown[]) => clsx(...(args as never[])));
   return {
     react: { ...REACT, default: REACT, "*": REACT },
     "@/cms": { useCollection, "*": namespace({ useCollection }) },
-    "@/data": { useTable, "*": namespace({ useTable }) },
+    "@/data": { useTable, useAction, "*": namespace({ useTable, useAction }) },
+    "@/route": { useRoute, "*": namespace({ useRoute }) },
     clsx: { clsx: clsxFn, default: clsxFn, "*": namespace({ clsx: clsxFn, default: clsxFn }) },
     "tailwind-merge": { twMerge: safe((...args: unknown[]) => twMerge(...(args as never[]))) },
     "@/theme": { theme, default: theme, "*": namespace({ theme, default: theme }) },
@@ -117,8 +133,14 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     const query = normalizeCollectionQuery(collection, options);
     return query ? env.collection(query) : [];
   });
+  const routeValue = Object.freeze({
+    pathname: env.route?.pathname ?? "/",
+    params: Object.freeze({ ...(env.route?.params ?? {}) }),
+    navigate: noop,
+  });
+  const useRoute = safe(() => routeValue);
   return {
-    __modules: moduleTable(env, useCollection),
+    __modules: moduleTable(env, useCollection, useRoute),
     undefined,
     NaN,
     Infinity,
@@ -140,6 +162,8 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     React: REACT,
     useCollection,
     useTable,
+    useAction,
+    useRoute,
   };
 }
 

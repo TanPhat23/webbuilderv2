@@ -5,10 +5,12 @@ import { shopTemplate } from "../apps/editor/src/features/appdata/lib/templates"
 import { parseCode } from "../apps/editor/src/features/editor/lib/code/parseCode";
 import { compilePageRuntime } from "../apps/editor/src/features/editor/lib/code/compileRuntime";
 
-const page = shopPages({ currency: "VND" })[0]!;
+const pages = shopPages({ currency: "VND" });
+const storefront = pages.find((p) => p.id === "shop")!;
+const detail = pages.find((p) => p.id === "product")!;
 
 test("the storefront reads as page code and compiles to the runtime", () => {
-  const parsed = parseCode(page.source, [], "p", {});
+  const parsed = parseCode(storefront.source, [], "p", {});
   assert.ok(parsed.ok, parsed.ok ? "" : `${parsed.diagnostic.message}`);
   if (!parsed.ok) return;
   const repeats: string[] = [];
@@ -27,35 +29,52 @@ test("the storefront reads as page code and compiles to the runtime", () => {
   assert.ok(types.includes("Textarea"), "shipping address");
   const compiled = compilePageRuntime(parsed.runtimePreamble, parsed.elements);
   assert.ok(compiled.ok, compiled.ok ? "" : compiled.error);
+  if (compiled.ok) {
+    assert.ok(compiled.compiledJs.includes('__require("@/data").useAction'));
+    assert.ok(compiled.compiledJs.includes('__require("@/route").useRoute'));
+  }
 });
 
-/** Pulls `useTable('x'` and the object keys written to `x.insert({...})` out of the source. */
+test("the product detail page reads route.params.slug, compiles, and uses place-order", () => {
+  assert.equal(detail.suggestedPath, "/products/[slug]");
+  const parsed = parseCode(detail.source, [], "p", {});
+  assert.ok(parsed.ok, parsed.ok ? "" : `${parsed.diagnostic.message}`);
+  if (!parsed.ok) return;
+  const compiled = compilePageRuntime(parsed.runtimePreamble, parsed.elements);
+  assert.ok(compiled.ok, compiled.ok ? "" : compiled.error);
+  if (compiled.ok) {
+    assert.ok(compiled.compiledJs.includes('__require("@/route").useRoute'));
+    assert.ok(compiled.compiledJs.includes('__require("@/data").useAction'));
+  }
+  assert.match(detail.source, /route\.params\.slug/);
+  assert.match(detail.source, /useAction\('place-order'\)/);
+});
+
+/** Pulls `useTable('x'` out of the source. */
 function tablesRead(source: string): string[] {
   return [...source.matchAll(/useTable\('([a-z_]+)'/g)].map((m) => m[1]!);
 }
-function insertKeys(source: string, handle: string): string[] {
-  const m = source.match(new RegExp(`${handle}\\.insert\\(\\{([^}]*)\\}`));
-  return m ? [...m[1]!.matchAll(/([a-z_]+):/g)].map((k) => k[1]!) : [];
-}
 
-test("every table and column the storefront touches exists in the shop template", () => {
+test("every table and column the shop pages touch exists in the shop template", () => {
   const schema = shopTemplate({ currency: "VND" });
   const columns = (table: string) => new Set(schema.tables.find((t) => t.name === table)?.columns.map((c) => c.name));
-  for (const table of tablesRead(page.source)) assert.ok(schema.tables.some((t) => t.name === table), `table ${table}`);
-  for (const [handle, table] of [["orders", "orders"], ["lines", "order_items"]] as const) {
-    const keys = insertKeys(page.source, handle);
-    assert.ok(keys.length > 0, `${handle} insert is written`);
-    for (const key of keys) assert.ok(columns(table).has(key), `${table}.${key}`);
+  for (const page of pages) {
+    for (const table of tablesRead(page.source)) {
+      assert.ok(schema.tables.some((t) => t.name === table), `${page.id}: table ${table}`);
+    }
   }
-  for (const name of ["name", "price", "image", "stock"]) assert.ok(columns("products").has(name), `products.${name}`);
+  for (const name of ["name", "slug", "price", "image", "stock", "description"]) {
+    assert.ok(columns("products").has(name), `products.${name}`);
+  }
 });
 
-test("the storefront never writes what the server owns, and it uses the template's currency", () => {
-  for (const owned of ["id:", "owner_id:", "created_at:", "updated_at:", "status:"]) {
-    for (const handle of ["orders", "lines"]) assert.ok(!insertKeys(page.source, handle).includes(owned.slice(0, -1)), `${handle} ${owned}`);
+test("the shop pages submit via place-order without client totals, and use the template's currency", () => {
+  for (const page of pages) {
+    assert.match(page.source, /useAction\('place-order'\)/);
+    assert.doesNotMatch(page.source, /orders\.insert\(/);
+    assert.match(page.source, /currency: 'VND'/);
   }
-  assert.match(page.source, /currency: 'VND'/);
-  assert.ok(SHOP_PAGE_NOTES.some((n) => /payment/i.test(n)) && SHOP_PAGE_NOTES.some((n) => /server does not check/i.test(n)));
+  assert.ok(SHOP_PAGE_NOTES.some((n) => /payOS/i.test(n)));
 });
 
 test("an invalid currency falls back to USD instead of reaching the source", () => {

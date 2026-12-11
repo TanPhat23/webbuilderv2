@@ -27,6 +27,7 @@ import { Route as PreviewIdIndexRouteImport } from './app/preview/$id/index'
 import { Route as PreviewIdSplatRouteImport } from './app/preview/$id/$'
 import { Route as SitesSubdomainIndexRouteImport } from './app/sites/$subdomain/index'
 import { Route as SitesSubdomainSplatRouteImport } from './app/sites/$subdomain/$'
+import { Route as ApiAppDataActionsActionRouteImport } from './app/api/app-data/actions/$action'
 import { Route as ApiCmsContentTypeIdIndexRouteImport } from './app/api/cms/$contentTypeId/index'
 import { Route as ApiCmsContentTypeIdSubmitRouteImport } from './app/api/cms/$contentTypeId/submit'
 import { Route as ApiDataContentTypeIdIndexRouteImport } from './app/api/data/$contentTypeId/index'
@@ -131,6 +132,11 @@ const SitesSubdomainSplatRoute = SitesSubdomainSplatRouteImport.update({
   path: '/sites/$subdomain/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAppDataActionsActionRoute = ApiAppDataActionsActionRouteImport.update({
+  id: '/api/app-data/actions/$action',
+  path: '/api/app-data/actions/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCmsContentTypeIdIndexRoute =
   ApiCmsContentTypeIdIndexRouteImport.update({
     id: '/api/cms/$contentTypeId/',
@@ -204,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id': typeof PreviewIdIndexRoute
   '/sites/$subdomain': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
@@ -263,6 +271,7 @@ export interface FileRoutesById {
   '/sites/$subdomain/$': typeof SitesSubdomainSplatRoute
   '/preview/$id/': typeof PreviewIdIndexRoute
   '/sites/$subdomain/': typeof SitesSubdomainIndexRoute
+  '/api/app-data/actions/$action': typeof ApiAppDataActionsActionRoute
   '/api/cms/$contentTypeId/submit': typeof ApiCmsContentTypeIdSubmitRoute
   '/api/data/$contentTypeId/schema': typeof ApiDataContentTypeIdSchemaRoute
   '/api/data/$contentTypeId/submit': typeof ApiDataContentTypeIdSubmitRoute
@@ -294,6 +303,7 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id'
     | '/sites/$subdomain'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/sites/$subdomain/$'
     | '/preview/$id/'
     | '/sites/$subdomain/'
+    | '/api/app-data/actions/$action'
     | '/api/cms/$contentTypeId/submit'
     | '/api/data/$contentTypeId/schema'
     | '/api/data/$contentTypeId/submit'
@@ -382,6 +394,7 @@ export interface RootRouteChildren {
   SitesSubdomainSplatRoute: typeof SitesSubdomainSplatRoute
   PreviewIdIndexRoute: typeof PreviewIdIndexRoute
   SitesSubdomainIndexRoute: typeof SitesSubdomainIndexRoute
+  ApiAppDataActionsActionRoute: typeof ApiAppDataActionsActionRoute
   ApiCmsContentTypeIdSubmitRoute: typeof ApiCmsContentTypeIdSubmitRoute
   ApiDataContentTypeIdSchemaRoute: typeof ApiDataContentTypeIdSchemaRoute
   ApiDataContentTypeIdSubmitRoute: typeof ApiDataContentTypeIdSubmitRoute
@@ -521,6 +534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSubdomainSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/app-data/actions/$action': {
+      id: '/api/app-data/actions/$action'
+      path: '/api/app-data/actions/$action'
+      fullPath: '/api/app-data/actions/$action'
+      preLoaderRoute: typeof ApiAppDataActionsActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cms/$contentTypeId/': {
       id: '/api/cms/$contentTypeId/'
       path: '/api/cms/$contentTypeId'
@@ -606,6 +626,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitesSubdomainSplatRoute: SitesSubdomainSplatRoute,
   PreviewIdIndexRoute: PreviewIdIndexRoute,
   SitesSubdomainIndexRoute: SitesSubdomainIndexRoute,
+  ApiAppDataActionsActionRoute: ApiAppDataActionsActionRoute,
   ApiCmsContentTypeIdSubmitRoute: ApiCmsContentTypeIdSubmitRoute,
   ApiDataContentTypeIdSchemaRoute: ApiDataContentTypeIdSchemaRoute,
   ApiDataContentTypeIdSubmitRoute: ApiDataContentTypeIdSubmitRoute,

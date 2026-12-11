@@ -77,8 +77,36 @@ interface TableHandle {
 /** A table of this site's own database. Who may see or change rows is set in the table's access rules. */
 declare function useTable(table: string, options?: TableOptions): TableHandle;
 
+interface ActionHandle {
+  /** Runs a server-side app action (e.g. "place-order"). Never throws: check ok. */
+  run(payload: Record<string, unknown>): TableChange<Record<string, any>>;
+  readonly loading: boolean;
+  readonly error: string | null;
+  readonly data: Record<string, any> | null;
+}
+
+/** Runs a transactional server-side action on this site's database (such as "place-order"). */
+declare function useAction(action: string): ActionHandle;
+
 declare module "@/data" {
   export const useTable: typeof useTable;
+  export const useAction: typeof useAction;
+}
+
+interface RouteHandle {
+  /** Current path, e.g. "/products/wireless-headphones". */
+  readonly pathname: string;
+  /** Matched dynamic route parameters, e.g. params.slug. */
+  readonly params: Readonly<Record<string, string>>;
+  /** Navigate to another page on this site. */
+  readonly navigate: (href: string, opts?: { readonly newTab?: boolean; readonly replace?: boolean }) => void;
+}
+
+/** Current route path, dynamic params (such as slug), and navigation helper. */
+declare function useRoute(): RouteHandle;
+
+declare module "@/route" {
+  export const useRoute: typeof useRoute;
 }
 `;
 }

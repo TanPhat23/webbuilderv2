@@ -47,6 +47,7 @@ test("a table read is forwarded with the visitor's identity, privately, with any
 
 test("each kind of request goes to its own API route and method", async () => {
   const cases: Array<[AppDataTarget, string, string, string]> = [
+    [{ kind: "action", action: "place-order" }, "POST", "/api/v1/public/projects/p1/app-data/actions/place-order", "{}"],
     [{ kind: "insert", table: "orders" }, "POST", "/api/v1/public/projects/p1/app-data/tables/orders/rows", "{}"],
     [{ kind: "update", table: "orders", id: "abc-123" }, "PATCH", "/api/v1/public/projects/p1/app-data/tables/orders/rows/abc-123", "{}"],
     [{ kind: "delete", table: "orders", id: "abc-123" }, "DELETE", "/api/v1/public/projects/p1/app-data/tables/orders/rows/abc-123", ""],
@@ -89,6 +90,9 @@ test("anything that becomes part of the upstream URL is validated first", async 
     ["projectId=../../admin", QUERY],
     ["projectId=p1/../x", QUERY],
     ["projectId=p%2F1", QUERY],
+    ["projectId=p1", { kind: "action", action: "../admin" }],
+    ["projectId=p1", { kind: "action", action: "PlaceOrder" }],
+    ["projectId=p1", { kind: "action", action: "" }],
     ["projectId=p1", { kind: "insert", table: "../secrets" }],
     ["projectId=p1", { kind: "insert", table: "Orders" }],
     ["projectId=p1", { kind: "insert", table: "a/b" }],

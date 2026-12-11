@@ -274,6 +274,23 @@ test("useTable is available without an import, and from @/data, and is the runti
 test("a module that is not allowlisted is still refused next to @/data", () => {
   const require = createRuntimeRequire({});
   assert.equal(typeof require("@/data").useTable, "function");
+  assert.equal(typeof require("@/route").useRoute, "function");
   assert.throws(() => require("@/data/extra"), /Disallowed/);
   assert.throws(() => require("@/database"), /Disallowed/);
+  assert.throws(() => require("@/route/extra"), /Disallowed/);
+});
+
+test("useRoute is available without an import, and from @/route, and returns route defaults outside navigation", () => {
+  const ambient = compileOk(
+    preamble({ body: "const route = useRoute();" }),
+    [el("r", { codeText: [{ expr: "route.pathname + ':' + (route.params.slug ?? 'none') + ':' + typeof route.navigate" }] })],
+  );
+  assert.ok(ambient.includes('__require("@/route").useRoute'), ambient);
+  assert.deepEqual(firstBindings(ambient), { r: { text: "/:none:function" } });
+
+  const imported = compileOk(
+    preamble({ imports: 'import { useRoute } from "@/route";', body: "const route = useRoute();" }),
+    [el("r", { codeText: [{ expr: "route.pathname" }] })],
+  );
+  assert.deepEqual(firstBindings(imported), { r: { text: "/" } });
 });
