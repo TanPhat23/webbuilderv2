@@ -33,7 +33,7 @@ type ViewMode = "table" | "diagram";
  */
 export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.ReactElement {
   const s = useAppSchema(projectId);
-  const [viewMode, setViewMode] = useState<ViewMode>("table");
+  const [viewMode, setViewMode] = useState<ViewMode>("diagram");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pane, setPane] = useState<Pane>("columns");
   const [newName, setNewName] = useState<string | null>(null);
@@ -43,6 +43,10 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
   const savedTable = table ? s.saved.tables.find((t) => t.id === table.id) ?? null : null;
   const diff = useMemo(() => summarizeSchemaDiff(s.saved, s.draft), [s.saved, s.draft]);
   const relationCount = useMemo(() => listSchemaRelations(s.draft).length, [s.draft]);
+  const hasShopTables = useMemo(
+    () => s.saved.tables.some((x) => x.name === "products") && s.saved.tables.some((x) => x.name === "orders"),
+    [s.saved.tables],
+  );
 
   if (s.isLoading) {
     return <div className="p-6 text-xs text-muted-foreground">Loading tables…</div>;
@@ -137,44 +141,58 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
 
   return (
     <div className="flex h-full w-full min-h-0 flex-row overflow-hidden bg-background text-foreground">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-card/50">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/50 px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Database className="size-4" />
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-semibold tracking-tight">Tables</span>
-              <span className="truncate text-[11px] text-muted-foreground">Your app&apos;s database</span>
-            </div>
+      <aside className="flex w-56 shrink-0 flex-col border-r border-border/60 bg-card/35">
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/50 px-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Database className="size-3.5 shrink-0 text-primary" />
+            <span className="truncate text-xs font-semibold tracking-tight">App Database</span>
           </div>
-          <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+          <Badge variant="outline" className="h-5 shrink-0 px-1.5 font-mono text-[10px]">
             v{s.version}
           </Badge>
         </div>
 
-        <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+        <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-2.5">
           {s.draft.tables.length > 0 && (
             <button
               type="button"
               onClick={() => setViewMode("diagram")}
               className={cn(
-                "mb-1.5 flex items-center gap-2 rounded-md border border-transparent px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent",
-                viewMode === "diagram" && "border-primary/30 bg-primary/10 font-medium text-primary",
+                "mb-2 flex items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/70",
+                viewMode === "diagram" && "border-primary/25 bg-primary/10 font-medium text-primary",
               )}
             >
               <GitBranch className="size-3.5 shrink-0" />
-              <span className="truncate">Schema &amp; Relations</span>
+              <span className="truncate">Schema Map</span>
               {relationCount > 0 && (
-                <span className="ml-auto rounded bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+                <span className="ml-auto rounded-full bg-background/80 px-1.5 font-mono text-[10px] text-muted-foreground">
                   {relationCount}
                 </span>
               )}
             </button>
           )}
 
+          <div className="flex items-center justify-between px-2 pt-1 pb-1">
+            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              Tables
+            </span>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setNewName("")}
+                title="New table"
+                aria-label="New table"
+                className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Plus className="size-3.5" />
+              </button>
+            )}
+          </div>
+
           {s.draft.tables.map((t) => {
-            const isNew = !s.saved.tables.some((x) => x.id === t.id);
+            const prev = s.saved.tables.find((x) => x.id === t.id);
+            const isNew = !prev;
+            const isEdited = Boolean(prev) && JSON.stringify(prev) !== JSON.stringify(t);
             const isActive = viewMode === "table" && t.id === table?.id;
             return (
               <button
@@ -182,50 +200,40 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
                 type="button"
                 onClick={() => selectTable(t.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent",
-                  isActive && "bg-accent font-medium",
+                  "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/70",
+                  isActive ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Table2 className="size-3.5 shrink-0 text-muted-foreground" />
+                <Table2 className="size-3.5 shrink-0 opacity-70" />
                 <span className="truncate">{t.label || t.name}</span>
-                {isNew && (
-                  <span className="ml-auto rounded bg-primary/15 px-1.5 text-[10px] text-primary">new</span>
-                )}
+                <span className="ml-auto flex items-center gap-1.5">
+                  {isNew && <span className="size-1.5 rounded-full bg-sky-400" title="New table" />}
+                  {isEdited && <span className="size-1.5 rounded-full bg-amber-400" title="Modified" />}
+                  <span className="font-mono text-[10px] text-muted-foreground/70">{t.columns.length}</span>
+                </span>
               </button>
             );
           })}
 
-          {s.saved.tables.some((x) => x.name === "products") && s.saved.tables.some((x) => x.name === "orders") && (
-            <>
-              <StorefrontPageCode />
-              <PayOSSettingsDialog projectId={projectId} canEdit={canEdit} />
-            </>
+          {canEdit && newName !== null && (
+            <form onSubmit={createTable} className="mt-1 flex flex-col gap-2 rounded-lg border border-border/70 bg-background p-2.5">
+              <Input
+                autoFocus
+                className="h-7 text-xs"
+                placeholder="Table name, e.g. Products"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+              <div className="flex justify-end gap-1.5">
+                <Button type="button" variant="ghost" size="xs" onClick={() => setNewName(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="xs">
+                  Create
+                </Button>
+              </div>
+            </form>
           )}
-
-          {canEdit &&
-            (newName === null ? (
-              <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => setNewName("")}>
-                <Plus className="size-3.5" /> New table
-              </Button>
-            ) : (
-              <form onSubmit={createTable} className="flex flex-col gap-2 rounded-lg border border-border/70 bg-background p-2.5">
-                <Input
-                  autoFocus
-                  className="h-8 text-xs"
-                  placeholder="Table name, e.g. Products"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                />
-                <div className="flex justify-end gap-1.5">
-                  <Button type="button" variant="ghost" size="xs" onClick={() => setNewName(null)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" size="xs">
-                    Create
-                  </Button>
-                </div>
-              </form>
-            ))}
         </div>
       </aside>
 
@@ -255,16 +263,22 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
           </div>
         ) : viewMode === "diagram" ? (
           <>
-            <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/60 px-5">
+            <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border/60 bg-card/30 px-4">
               <div className="flex items-center gap-2">
-                <GitBranch className="size-4 text-primary" />
-                <h2 className="text-sm font-semibold">Schema &amp; Relations</h2>
+                <GitBranch className="size-3.5 text-primary" />
+                <h2 className="text-xs font-semibold tracking-tight">Schema Map</h2>
+                <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                  Drag cards to arrange · Double-click to edit
+                </span>
               </div>
-              <span className="text-xs text-muted-foreground">
-                Click any table to edit columns, or link tables with foreign keys.
-              </span>
+              {hasShopTables && (
+                <div className="flex items-center gap-2">
+                  <StorefrontPageCode compact />
+                  <PayOSSettingsDialog projectId={projectId} canEdit={canEdit} />
+                </div>
+              )}
             </header>
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <SchemaDiagramView
                 saved={s.saved}
                 draft={s.draft}
@@ -276,7 +290,7 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
           </>
         ) : table ? (
           <>
-            <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/60 px-5">
+            <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border/60 bg-card/30 px-4">
               <div className="flex min-w-0 flex-col">
                 <Input
                   value={table.name}
