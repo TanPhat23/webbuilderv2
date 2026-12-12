@@ -10,13 +10,20 @@ import {
   EmptyMedia,
   EmptyDescription,
 } from "@/components/ui/empty";
-import { ImageIcon } from "lucide-react";
+import { Database, ImageIcon } from "lucide-react";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { mergeRuntimeElementProps } from "@webbuilder/site-runtime/preview/runtimeElementProps";
+import { useSelectedElementId } from "@/features/editor/store/selectors/selection-selectors";
 import {
   useCanvasElement,
   useMediaDrop,
   DropOverlay,
 } from "./shared";
+import {
+  hasDynamicCodeProp,
+  shouldHideCanvasElement,
+  useResolvedCanvasBinding,
+} from "./shared/canvasCodeBindings";
 
 /** Below this width the empty placeholder collapses to just its icon. */
 const DETAILED_PLACEHOLDER_MIN_WIDTH = 160;
@@ -45,8 +52,16 @@ function useRoomForDetails(enabled: boolean) {
 }
 
 const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
-  const { rootProps } = useCanvasElement(element);
-  const { ref: placeholderRef, hasRoom } = useRoomForDetails(!element.src);
+  const { rootProps, eventsActive } = useCanvasElement(element);
+  const selectedElementId = useSelectedElementId();
+  const binding = useResolvedCanvasBinding(element.id, data);
+  const boundSrc =
+    typeof binding?.props?.src === "string" && binding.props.src.trim().length > 0
+      ? binding.props.src
+      : undefined;
+  const effectiveSrc = boundSrc ?? element.src;
+  const isDynamicSrc = hasDynamicCodeProp(element.settings, "src");
+  const { ref: placeholderRef, hasRoom } = useRoomForDetails(!effectiveSrc);
   const { isDragOver, dragTarget, handleDragOver, handleDragLeave, handleDrop } =
     useMediaDrop({
       element,
@@ -59,15 +74,21 @@ const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
     onDrop: handleDrop,
   };
 
-  const wrapperProps = { ...rootProps, ...dragHandlers };
+  const boundRootProps = binding?.props
+    ? mergeRuntimeElementProps(rootProps, binding.props)
+    : rootProps;
+  const wrapperProps = { ...boundRootProps, ...dragHandlers };
 
   if (element.type !== "Image") return null;
-  if (element.src) {
+  if (shouldHideCanvasElement(element, binding, eventsActive, selectedElementId)) return null;
+  if (effectiveSrc) {
+    const resolvedElement =
+      effectiveSrc === element.src ? element : { ...element, src: effectiveSrc };
     return (
       <>
-        <ImageView element={element} data={data} mode="edit" rootProps={{
+        <ImageView element={resolvedElement} data={data} mode={eventsActive ? "preview" : "edit"} rootProps={{
           ...wrapperProps,
-          className: cn(rootProps.className, isDragOver && "ring-2 ring-primary ring-offset-2"),
+          className: cn(boundRootProps.className, isDragOver && "ring-2 ring-primary ring-offset-2"),
         }} />
         {dragTarget && <MediaDropOverlay target={dragTarget} label="Drop to replace image" />}
       </>
@@ -79,7 +100,7 @@ const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
       {...wrapperProps}
       ref={placeholderRef}
       className={cn(
-        rootProps.className,
+        boundRootProps.className,
         "overflow-hidden",
         isDragOver && "ring-2 ring-primary ring-offset-2",
       )}
@@ -88,18 +109,24 @@ const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
         <Empty className="w-full h-full min-w-56 md:p-6">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <ImageIcon />
+              {isDynamicSrc ? <Database /> : <ImageIcon />}
             </EmptyMedia>
-            <EmptyTitle>No image selected</EmptyTitle>
+            <EmptyTitle>{isDynamicSrc ? "Dynamic image" : "No image selected"}</EmptyTitle>
             <EmptyDescription className="text-xs">
-              Drag an image from the sidebar to add it here
+              {isDynamicSrc
+                ? "Loads automatically from live data"
+                : "Drag an image from the sidebar to add it here"}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <Empty className="w-full h-full min-w-0 gap-0 p-1 md:p-1">
           <EmptyMedia variant="icon" className="mb-0 size-7">
-            <ImageIcon className="size-4" aria-label="No image selected" />
+            {isDynamicSrc ? (
+              <Database className="size-4" aria-label="Dynamic image" />
+            ) : (
+              <ImageIcon className="size-4" aria-label="No image selected" />
+            )}
           </EmptyMedia>
         </Empty>
       )}

@@ -1,0 +1,161 @@
+import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
+import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
+import {
+  resolveElementBindings,
+  type RuntimeElementBindings,
+} from "@webbuilder/site-runtime/preview/elementBindings";
+import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/ProgramBindings";
+import { applyRuntimeText } from "@webbuilder/site-runtime/preview/runtimeElementProps";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import { readCodeText } from "@/features/editor/lib/code/customCode";
+
+const JS_METHOD_NAMES: ReadonlySet<string> = new Set([
+  "toFixed",
+  "toUpperCase",
+  "toLowerCase",
+  "toLocaleString",
+  "toString",
+  "trim",
+  "join",
+  "map",
+  "filter",
+  "reduce",
+  "find",
+  "some",
+  "every",
+  "length",
+  "slice",
+  "replace",
+  "split",
+  "includes",
+  "startsWith",
+  "endsWith",
+  "concat",
+]);
+
+const JS_GLOBAL_NAMES: ReadonlySet<string> = new Set([
+  "String",
+  "Number",
+  "Boolean",
+  "Array",
+  "Object",
+  "Math",
+  "JSON",
+  "Date",
+  "Intl",
+  "undefined",
+  "null",
+  "true",
+  "false",
+]);
+
+function humanizeIdentifier(raw: string): string {
+  const spaced = raw
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .trim();
+  if (!spaced) return "Dynamic text";
+  return spaced
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
+ * Turns a raw JS expression from `settings.codeText` (e.g. `String(cat.name || "")`)
+ * into a concise, end-user-friendly label (e.g. `Name`) for unresolved canvas previews.
+ */
+export function humanizeCodeExpression(expr: string): string {
+  const trimmed = expr.trim();
+  if (!trimmed) return "Dynamic text";
+
+  const propMatches = [...trimmed.matchAll(/\.([a-zA-Z_$][a-zA-Z0-9_$]*)/g)];
+  for (let i = propMatches.length - 1; i >= 0; i -= 1) {
+    const prop = propMatches[i]?.[1];
+    if (prop && !JS_METHOD_NAMES.has(prop)) {
+      return humanizeIdentifier(prop);
+    }
+  }
+
+  const identMatches = [...trimmed.matchAll(/\b([a-zA-Z_$][a-zA-Z0-9_$]*)\b/g)];
+  for (const match of identMatches) {
+    const ident = match[1];
+    if (ident && !JS_GLOBAL_NAMES.has(ident) && !JS_METHOD_NAMES.has(ident)) {
+      return humanizeIdentifier(ident);
+    }
+  }
+
+  return "Dynamic text";
+}
+
+/**
+ * Returns a human-readable fallback string when an element has `settings.codeText`
+ * that could not be evaluated on the design canvas.
+ */
+export function formatFriendlyCodeText(settings: unknown): string | undefined {
+  const segments = readCodeText(settings);
+  if (!segments) return undefined;
+  return segments
+    .map((segment) => (typeof segment === "string" ? segment : humanizeCodeExpression(segment.expr)))
+    .join("");
+}
+
+/** Returns true when `settings.codeProps` defines a dynamic binding for `propName`. */
+export function hasDynamicCodeProp(settings: unknown, propName: string): boolean {
+  if (typeof settings !== "object" || settings === null || Array.isArray(settings)) return false;
+  const codeProps = (settings as Readonly<Record<string, unknown>>).codeProps;
+  if (!Array.isArray(codeProps)) return false;
+  const prefix = `${propName}=`;
+  return codeProps.some(
+    (entry) => typeof entry === "string" && entry.trimStart().startsWith(prefix),
+  );
+}
+
+/** Resolves an element's runtime code bindings using the current canvas list scope. */
+export function useResolvedCanvasBinding(
+  elementId: string,
+  data: Readonly<Record<string, unknown>> | undefined,
+): RuntimeElementBindings | undefined {
+  return resolveElementBindings(useElementCodeBindings(elementId), data, useCmsItemScope());
+}
+
+/**
+ * Applies resolved `binding.text` on the canvas, or replaces raw `{expr}` placeholders
+ * with a friendly label so JS syntax never leaks onto the visual design canvas.
+ */
+export function applyCanvasBindingText<T extends EditorElement>(
+  element: T,
+  binding: RuntimeElementBindings | undefined,
+  showsCode: boolean,
+): T {
+  if (!showsCode) return element;
+  if (binding?.text !== undefined) {
+    return applyRuntimeText(element, binding.text) as T;
+  }
+  const friendly = formatFriendlyCodeText(element.settings);
+  if (friendly !== undefined) {
+    return applyRuntimeText(element, friendly) as T;
+  }
+  return element;
+}
+
+export function containsElementId(element: EditorElement, targetId: string): boolean {
+  if (element.id === targetId) return true;
+  const children = getViewChildren(element);
+  if (!children?.length) return false;
+  for (const child of children) {
+    if (containsElementId(child, targetId)) return true;
+  }
+  return false;
+}
+
+export function shouldHideCanvasElement(
+  element: EditorElement,
+  binding: RuntimeElementBindings | undefined,
+  eventsActive: boolean,
+  selectedElementId: string | undefined,
+): boolean {
+  if (binding?.visible !== false) return false;
+  if (eventsActive) return true;
+  return !(selectedElementId !== undefined && containsElementId(element, selectedElementId));
+}

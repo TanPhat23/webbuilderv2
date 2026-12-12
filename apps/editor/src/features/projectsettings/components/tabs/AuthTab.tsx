@@ -23,6 +23,7 @@ import {
 } from "@webbuilder/site-runtime/auth";
 
 import { SiteUsersManager } from "./SiteUsersManager";
+import { SupabaseConnectPanel } from "./SupabaseConnectPanel";
 
 interface AuthTabProps {
   readonly projectId: string;
@@ -199,6 +200,16 @@ export function AuthTab({
 
             {authProvider === "supabase" && (
               <>
+            <SupabaseConnectPanel
+              projectId={projectId}
+              disabled={disabled}
+              onLinked={(url, anonKey) => {
+                onSupabaseUrlChange(url);
+                onSupabaseAnonKeyChange(anonKey);
+                setTestResult({ status: "idle" });
+              }}
+            />
+
             <div className="flex flex-col gap-2">
               <Label htmlFor="supabase-url">Supabase Project URL</Label>
               <Input

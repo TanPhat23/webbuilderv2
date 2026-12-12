@@ -2,10 +2,7 @@ import React from "react";
 import type { EditorComponentProps } from "@/features/editor/interfaces/editor.interface";
 import { getView } from "@webbuilder/site-runtime/elements/registry";
 import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
-import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/ProgramBindings";
-import { resolveElementBindings } from "@webbuilder/site-runtime/preview/elementBindings";
-import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
-import { applyRuntimeText, mergeRuntimeElementProps } from "@webbuilder/site-runtime/preview/runtimeElementProps";
+import { mergeRuntimeElementProps } from "@webbuilder/site-runtime/preview/runtimeElementProps";
 import { useInteractionVariables } from "@webbuilder/site-runtime/interactions/components/InteractionHost";
 import { resolveElementConditions } from "@webbuilder/site-runtime/interactions/conditions";
 import { runtimeCn } from "@webbuilder/site-runtime/preview/runtimeCn";
@@ -16,27 +13,23 @@ import type {
   DrawerElement,
   PopoverElement,
 } from "@webbuilder/site-runtime/types/elements";
-
-function isOverlayNode(
-  element: EditorElement,
-): element is DialogElement | DrawerElement | PopoverElement {
-  return isOverlayElement(element.type);
-}
 import { ChildElements } from "../context/ChildElementLoaderContext";
 import { useCanvasElement } from "./shared/useCanvasElement";
+import {
+  applyCanvasBindingText,
+  containsElementId,
+  shouldHideCanvasElement,
+  useResolvedCanvasBinding,
+} from "./shared/canvasCodeBindings";
 import {
   useSelectedElementId,
   useSetSelectedElement,
 } from "@/features/editor/store/selectors/selection-selectors";
 
-function containsElementId(element: EditorElement, targetId: string): boolean {
-  if (element.id === targetId) return true;
-  const children = getViewChildren(element);
-  if (!children?.length) return false;
-  for (const child of children) {
-    if (containsElementId(child, targetId)) return true;
-  }
-  return false;
+function isOverlayNode(
+  element: EditorElement,
+): element is DialogElement | DrawerElement | PopoverElement {
+  return isOverlayElement(element.type);
 }
 
 export default function CanvasView({ element: sourceElement, data }: EditorComponentProps) {
@@ -45,7 +38,7 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
   const setSelectedElement = useSetSelectedElement();
   // While editing, the canvas shows what the code computes (texts, classes, links) for the
   // item or sample around the element, but keeps hidden elements visible so they can be edited.
-  const binding = resolveElementBindings(useElementCodeBindings(sourceElement.id), data, useCmsItemScope());
+  const binding = useResolvedCanvasBinding(sourceElement.id, data);
   const showsCode = eventsActive || !isEditing;
   const vars = useInteractionVariables();
   const condResult =
@@ -54,19 +47,10 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
       : null;
   const View = getView(sourceElement.type);
   if (!View) return null;
-  if (binding?.visible === false) {
-    if (eventsActive) return null;
-    const isSelectedOrContainsSelected =
-      selectedElementId !== undefined &&
-      containsElementId(sourceElement, selectedElementId);
-    if (!isSelectedOrContainsSelected) return null;
-  }
+  if (shouldHideCanvasElement(sourceElement, binding, eventsActive, selectedElementId)) return null;
   if (condResult && !condResult.visible) return null;
 
-  const element =
-    showsCode && binding?.text !== undefined
-      ? applyRuntimeText(sourceElement, binding.text)
-      : sourceElement;
+  const element = applyCanvasBindingText(sourceElement, binding, showsCode);
   const condRootProps = condResult
     ? {
         ...rootProps,

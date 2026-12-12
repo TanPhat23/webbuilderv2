@@ -11,12 +11,20 @@ import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "@webbuilder
 import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionTypes";
 import type { ContentItem } from "@/features/cms/interfaces/cms.interface";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
+import { useResolvedCanvasBinding } from "./shared/canvasCodeBindings";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
 import { useAppRows } from "@/features/appdata/hooks/useAppRows";
 
 /** Values a `.map()` shows on the canvas when it has no collection items to show: its card, once. */
-const ONE_SAMPLE: ReadonlyArray<Record<string, unknown>> = [{}];
+const ONE_SAMPLE: ReadonlyArray<unknown> = [{}];
+
+function toRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
 
 /** The collection's items as page code sees them: flat records with typed values. */
 function useCodeRecords(contentTypeId: string | undefined, items: readonly ContentItem[]): Record<string, unknown>[] {
@@ -31,6 +39,7 @@ function useCodeRecords(contentTypeId: string | undefined, items: readonly Conte
 const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
   const cmsElement = element as CMSContentListElement;
   const scope = useCmsItemScope();
+  const binding = useResolvedCanvasBinding(cmsElement.id, data);
   const { rootProps } = useCanvasElement(cmsElement);
   const settings = cmsElement.settings || {};
   const {
@@ -67,25 +76,35 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
   const records = useCodeRecords(contentTypeId, repeat ? limitedItems : []);
   if (repeat) {
     // Written as items.map(...) in page code: the cards sit directly in the parent's layout, each
-    // showing its item's values. A collection or table the canvas cannot load (or an empty one) still
-    // shows its card once to edit.
+    // showing its item's values. Prefer the page program's evaluated `items` (handles filtered,
+    // grouped, and nested arrays), then fall back to raw CMS/table rows or a single sample card.
+    const boundItems = Array.isArray(binding?.props?.items) ? binding.props.items : [];
     const appRecords = (appRowsQuery.data?.rows ?? []) as ReadonlyArray<Record<string, unknown>>;
-    const samples: ReadonlyArray<Record<string, unknown>> =
-      contentTypeId && records.length > 0
-        ? records
-        : appTable && appRecords.length > 0
-          ? appRecords
-          : ONE_SAMPLE;
+    const samples: ReadonlyArray<unknown> =
+      boundItems.length > 0
+        ? boundItems
+        : contentTypeId && records.length > 0
+          ? records
+          : appTable && appRecords.length > 0
+            ? appRecords
+            : ONE_SAMPLE;
     return (
       <div {...rootProps} style={{ ...rootProps.style, display: "contents" }}>
-        {samples.map((item, index) => (
-          <CmsItemScopeProvider
-            key={typeof item.id === "string" ? item.id : index}
-            value={scopeForItem(scope, item, index, item, repeat.params)}
-          >
-            <ChildElements elements={cmsElement.elements ?? []} data={item} />
-          </CmsItemScopeProvider>
-        ))}
+        {samples.map((item, index) => {
+          const record = toRecord(item);
+          const key =
+            typeof record.id === "string" || typeof record.id === "number"
+              ? record.id
+              : index;
+          return (
+            <CmsItemScopeProvider
+              key={key}
+              value={scopeForItem(scope, item, index, record, repeat.params)}
+            >
+              <ChildElements elements={cmsElement.elements ?? []} data={record} />
+            </CmsItemScopeProvider>
+          );
+        })}
       </div>
     );
   }

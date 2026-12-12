@@ -1,0 +1,74 @@
+import apiClient from "@/services/apiclient";
+import { URLBuilder } from "@/utils/urlbuilder";
+
+export interface SupabaseIntegrationStatus {
+  readonly available: boolean;
+  readonly connected: boolean;
+  readonly accountHandle?: string;
+  readonly updatedAt?: string;
+}
+
+export interface SupabaseProjectSummary {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly name: string;
+  readonly region: string;
+  readonly status: string;
+}
+
+export interface SupabaseLinkResult {
+  readonly projectRef: string;
+  readonly supabaseUrl: string;
+  readonly supabaseAnonKey: string;
+  readonly redirectUrlsConfigured?: readonly string[];
+  readonly redirectUrlWarning?: string;
+}
+
+function apiUrl(path: string): string {
+  return new URLBuilder("api").setPath(path).build();
+}
+
+export function getApiOrigin(): string {
+  try {
+    return new URL(apiUrl("/api/v1/integrations/supabase")).origin;
+  } catch {
+    return "";
+  }
+}
+
+export async function getSupabaseIntegrationStatus(): Promise<SupabaseIntegrationStatus> {
+  return apiClient.get<SupabaseIntegrationStatus>(apiUrl("/api/v1/integrations/supabase"));
+}
+
+export async function startSupabaseOAuth(returnOrigin: string): Promise<string> {
+  const res = await apiClient.post<
+    { readonly authorizeUrl: string },
+    { readonly returnOrigin: string }
+  >(apiUrl("/api/v1/integrations/supabase/authorize"), { returnOrigin });
+  return res.authorizeUrl;
+}
+
+export async function disconnectSupabase(): Promise<boolean> {
+  return apiClient.delete(apiUrl("/api/v1/integrations/supabase"));
+}
+
+export async function listSupabaseProjects(): Promise<readonly SupabaseProjectSummary[]> {
+  const res = await apiClient.get<{ readonly projects?: readonly SupabaseProjectSummary[] }>(
+    apiUrl("/api/v1/integrations/supabase/projects"),
+  );
+  return Array.isArray(res?.projects) ? res.projects : [];
+}
+
+export async function linkSupabaseProject(
+  projectId: string,
+  projectRef: string,
+  configureRedirectUrls = true,
+): Promise<SupabaseLinkResult> {
+  return apiClient.post<
+    SupabaseLinkResult,
+    { readonly projectRef: string; readonly configureRedirectUrls: boolean }
+  >(
+    apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/link`),
+    { projectRef, configureRedirectUrls },
+  );
+}
