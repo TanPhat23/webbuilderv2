@@ -21,6 +21,7 @@ import {
   generatePkcePair,
   isSecureRequest,
   readCookieFromHeader,
+  requestOriginOf,
   resolveAuthenticatedSession,
   safeCallbackCsrfCookieName,
   safePkceCookieName,
@@ -288,6 +289,52 @@ async function prepareAuthenticatedAuthRequest<
   return { ok: true, data: prepared.data, cfg: prepared.cfg, session };
 }
 
+function joinSiteBasePath(basePath: string, targetPath: string): string {
+  const cleanBase = basePath.replace(/\/+$/, "");
+  if (!cleanBase || cleanBase === "/") return targetPath;
+  if (targetPath === "/") return cleanBase;
+  return `${cleanBase}${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`;
+}
+
+function resolveSiteRedirectPath(
+  request: Request,
+  nextRaw: string | null | undefined,
+  fallback: string,
+  siteBasePath?: string,
+): string {
+  const safeNext = sanitizeRedirectPath(nextRaw, fallback);
+  if (safeNext.startsWith("/preview/") || safeNext.startsWith("/sites/")) {
+    return safeNext;
+  }
+
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      const refUrl = new URL(referer);
+      if (refUrl.origin === requestOriginOf(request)) {
+        const previewMatch = /^\/preview\/([^/]+)/.exec(refUrl.pathname);
+        if (previewMatch?.[1]) {
+          return joinSiteBasePath(`/preview/${previewMatch[1]}`, safeNext);
+        }
+        const sitesMatch = /^\/sites\/([^/]+)/.exec(refUrl.pathname);
+        if (sitesMatch?.[1]) {
+          return joinSiteBasePath(`/sites/${sitesMatch[1]}`, safeNext);
+        }
+      }
+    } catch {
+      // ignore malformed referer
+    }
+  }
+
+  if (
+    siteBasePath &&
+    (siteBasePath.startsWith("/preview/") || siteBasePath.startsWith("/sites/"))
+  ) {
+    return joinSiteBasePath(siteBasePath, safeNext);
+  }
+  return safeNext;
+}
+
 export async function handleLogin(
   request: Request,
   loadConfig: ProjectAuthConfigLoader,
@@ -316,7 +363,12 @@ export async function handleLogin(
     return jsonError(result.message, result.status);
   }
 
-  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const redirectTo = resolveSiteRedirectPath(
+    request,
+    data.next,
+    cfg.afterLoginPath ?? "/",
+    cfg.siteBasePath,
+  );
   const cookie = buildSessionSetCookie(
     data.projectId,
     result.session,
@@ -343,7 +395,12 @@ export async function handleSignup(
   if (!prepared.ok) return prepared.response;
 
   const { data, cfg } = prepared;
-  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const redirectTo = resolveSiteRedirectPath(
+    request,
+    data.next,
+    cfg.afterLoginPath ?? "/",
+    cfg.siteBasePath,
+  );
   const callbackUrl = buildMagicLinkCallbackUrl(request, data.projectId, redirectTo);
   const result =
     cfg.provider === "webbuilder"
@@ -401,7 +458,12 @@ export async function handleMagicLink(
   if (!prepared.ok) return prepared.response;
 
   const { data, cfg } = prepared;
-  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const redirectTo = resolveSiteRedirectPath(
+    request,
+    data.next,
+    cfg.afterLoginPath ?? "/",
+    cfg.siteBasePath,
+  );
   const callbackUrl = buildMagicLinkCallbackUrl(
     request,
     data.projectId,
@@ -460,7 +522,12 @@ export async function handleSessionHandoff(
     return jsonError("Invalid or expired session token", 401);
   }
 
-  const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const redirectTo = resolveSiteRedirectPath(
+    request,
+    data.next,
+    cfg.afterLoginPath ?? "/",
+    cfg.siteBasePath,
+  );
   const cookie = buildSessionSetCookie(
     data.projectId,
     {
@@ -968,7 +1035,12 @@ async function handleOtpCallbackPost(
     });
   }
 
-  const redirectTo = sanitizeRedirectPath(nextRaw, cfg.afterLoginPath ?? "/");
+  const redirectTo = resolveSiteRedirectPath(
+    request,
+    nextRaw,
+    cfg.afterLoginPath ?? "/",
+    cfg.siteBasePath,
+  );
   const headers = new Headers({
     Location: redirectTo,
     "Cache-Control": "private, no-store",
@@ -1087,9 +1159,11 @@ export async function handleAuthCallback(
         "Set-Cookie": buildClearPkceCookie(projectId, secure),
       });
     }
-    const redirectTo = sanitizeRedirectPath(
+    const redirectTo = resolveSiteRedirectPath(
+      request,
       nextParam,
       cfg.afterLoginPath ?? "/",
+      cfg.siteBasePath,
     );
     const headers = new Headers({
       Location: redirectTo,

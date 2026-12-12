@@ -466,6 +466,43 @@ export async function serveCmsReadRequest<T>(params: {
   }
 }
 
+function computeBareHostSiteBasePath(
+  request: Request,
+  projectId: string,
+  project: { readonly subdomain?: string | null; readonly customDomain?: string | null } | null,
+  hasPreviewToken: boolean,
+): string | undefined {
+  const hostHeader = (
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")?.trim() ||
+    ""
+  )
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  if (!hostHeader) return undefined;
+
+  const customDomain = project?.customDomain?.trim().toLowerCase();
+  if (customDomain && hostHeader === customDomain) return undefined;
+
+  const subdomain = project?.subdomain?.trim().toLowerCase();
+  if (subdomain && hostHeader.startsWith(`${subdomain}.`)) return undefined;
+
+  const platformHost = process.env.RAILWAY_PUBLIC_DOMAIN?.trim().toLowerCase();
+  const isBareHost =
+    hostHeader === "localhost" ||
+    hostHeader === "127.0.0.1" ||
+    (platformHost ? hostHeader === platformHost : false);
+  if (!isBareHost) return undefined;
+
+  if (hasPreviewToken) {
+    return `/preview/${encodeURIComponent(projectId)}`;
+  }
+  if (subdomain) {
+    return `/sites/${encodeURIComponent(subdomain)}`;
+  }
+  return `/preview/${encodeURIComponent(projectId)}`;
+}
+
 export async function loadProjectAuthConfigForRequest(
   projectId: string,
   request: Request,
@@ -474,20 +511,42 @@ export async function loadProjectAuthConfigForRequest(
     request.headers.get("cookie"),
     projectId,
   );
+  let loadedProject: {
+    readonly subdomain?: string | null;
+    readonly customDomain?: string | null;
+  } | null = null;
+
   const resolved = await resolveProjectAuthConfig(
-    () => fetchPublicProject(projectId),
-    previewToken ? () => fetchPreviewProject(projectId, previewToken) : undefined,
+    async () => {
+      const p = await fetchPublicProject(projectId);
+      loadedProject = p;
+      return p;
+    },
+    previewToken
+      ? async () => {
+          const p = await fetchPreviewProject(projectId, previewToken);
+          if (p) loadedProject = p;
+          return p;
+        }
+      : undefined,
   );
   if (!resolved) {
     return null;
   }
+  const siteBasePath = computeBareHostSiteBasePath(
+    request,
+    projectId,
+    loadedProject,
+    Boolean(previewToken),
+  );
   if (resolved.provider === "webbuilder") {
     return {
       ...resolved,
       apiBaseUrl: goServerBaseUrl(),
+      ...(siteBasePath ? { siteBasePath } : {}),
     };
   }
-  return resolved;
+  return siteBasePath ? { ...resolved, siteBasePath } : resolved;
 }
 
 /** Sends a table request to the API's visitor routes. */

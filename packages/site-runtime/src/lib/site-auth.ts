@@ -82,6 +82,7 @@ export interface SupabaseProjectAuthConfig {
   readonly afterLoginPath?: string;
   readonly resetPasswordPath?: string;
   readonly oauthProviders?: readonly OAuthProvider[];
+  readonly siteBasePath?: string;
 }
 
 export interface WebBuilderProjectAuthConfig {
@@ -92,6 +93,7 @@ export interface WebBuilderProjectAuthConfig {
   readonly resetPasswordPath?: string;
   readonly oauthProviders?: readonly OAuthProvider[];
   readonly requireEmailConfirmation?: boolean;
+  readonly siteBasePath?: string;
 }
 
 export type ProjectAuthConfig = SupabaseProjectAuthConfig | WebBuilderProjectAuthConfig;
