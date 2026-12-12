@@ -1,10 +1,9 @@
+import { resolveGoServerBaseUrl } from "@webbuilder/site-runtime/lib/go-api-client";
+
 export type URLType = "ai" | "api" | "export" | "next" | "none";
 
 const urlMap: Record<Exclude<URLType, "none">, string> = {
-  api:
-    process.env.GO_SERVER_URL ||
-    (import.meta.env ? import.meta.env.VITE_GO_SERVER_URL : undefined) ||
-    "http://localhost:8080",
+  api: resolveGoServerBaseUrl(),
   ai:
     process.env.AI_SERVER_URL ||
     (import.meta.env ? import.meta.env.VITE_AI_SERVER_URL : undefined) ||

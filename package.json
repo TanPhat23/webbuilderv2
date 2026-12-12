@@ -34,7 +34,8 @@
     "test:unit": "node --import tsx --test --test-concurrency=2 tests/*.test.ts",
     "test:integration": "bash scripts/it-realtime.sh",
     "harness": "node --import tsx tests/harness/serve.ts",
-    "interactions:schema": "node --import tsx scripts/interactions-schema.ts"
+    "interactions:schema": "node --import tsx scripts/interactions-schema.ts",
+    "check:element-sync": "bun test tests/element-specs-sync.test.ts"
   },
   "devDependencies": {
     "@clerk/testing": "^2.3.0",

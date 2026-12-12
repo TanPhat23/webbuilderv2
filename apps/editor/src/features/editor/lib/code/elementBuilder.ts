@@ -1,15 +1,24 @@
 import type { AuthVisibility } from "@webbuilder/site-runtime/lib/site-auth";
 import type { ComponentSetting } from "@webbuilder/site-runtime/projects/components";
 import type {
+  AccordionSettings,
+  AlertSettings,
   AudioSettings,
+  AvatarSettings,
+  BadgeSettings,
   BlockquoteSettings,
+  BreadcrumbSettings,
   ButtonSettings,
   CarouselSettings,
+  ChartSettings,
   CheckboxSettings,
   CMSContentSettings,
   CodeSettings,
+  CollapsibleSettings,
+  CountdownSettings,
   DialogSettings,
   DrawerSettings,
+  FileUploadSettings,
   PopoverSettings,
   ElementEvents,
   FormSettings,
@@ -19,11 +28,17 @@ import type {
   ImageSettings,
   InputSettings,
   LabelSettings,
+  MarqueeSettings,
   ProgressSettings,
   RadioSettings,
+  RatingSettings,
   ResponsiveStyles,
   SelectSettings,
+  SkeletonSettings,
+  SliderSettings,
+  SwitchSettings,
   TableSettings,
+  TabsSettings,
   TextareaSettings,
   VideoSettings,
 } from "@webbuilder/site-runtime/types/elements";
@@ -283,6 +298,56 @@ export function instantiateElement(type: ElementType, f: BuiltElementFields): Ed
         settings: wrapSettings<PopoverSettings>({}, f.settings),
         elements: children,
       };
+    case "Tabs":
+      return {
+        ...common,
+        type: "Tabs",
+        settings: wrapSettings<TabsSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Accordion":
+      return {
+        ...common,
+        type: "Accordion",
+        settings: wrapSettings<AccordionSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Collapsible":
+      return {
+        ...common,
+        type: "Collapsible",
+        settings: wrapSettings<CollapsibleSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Badge":
+      return { ...common, type: "Badge", settings: wrapSettings<BadgeSettings>({}, f.settings) };
+    case "Avatar":
+      return { ...common, type: "Avatar", settings: wrapSettings<AvatarSettings>({}, f.settings) };
+    case "Alert":
+      return { ...common, type: "Alert", settings: wrapSettings<AlertSettings>({}, f.settings) };
+    case "Breadcrumb":
+      return { ...common, type: "Breadcrumb", settings: wrapSettings<BreadcrumbSettings>({}, f.settings) };
+    case "Skeleton":
+      return { ...common, type: "Skeleton", settings: wrapSettings<SkeletonSettings>({}, f.settings) };
+    case "Switch":
+      return { ...common, type: "Switch", settings: wrapSettings<SwitchSettings>({}, f.settings) };
+    case "Slider":
+      return { ...common, type: "Slider", settings: wrapSettings<SliderSettings>({}, f.settings) };
+    case "Rating":
+      return { ...common, type: "Rating", settings: wrapSettings<RatingSettings>({}, f.settings) };
+    case "FileUpload":
+      return { ...common, type: "FileUpload", settings: wrapSettings<FileUploadSettings>({}, f.settings) };
+    case "Chart":
+      return { ...common, type: "Chart", settings: wrapSettings<ChartSettings>({}, f.settings) };
+    case "Marquee":
+      return {
+        ...common,
+        type: "Marquee",
+        settings: wrapSettings<MarqueeSettings>({}, f.settings),
+        elements: children,
+      };
+    case "Countdown":
+      return { ...common, type: "Countdown", settings: wrapSettings<CountdownSettings>({}, f.settings) };
   }
 }
 

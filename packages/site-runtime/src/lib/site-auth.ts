@@ -74,7 +74,7 @@ export type FormAuthAction =
   | "update-profile"
   | "change-password";
 
-export interface ProjectAuthConfig {
+export interface SupabaseProjectAuthConfig {
   readonly provider: "supabase";
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
@@ -83,6 +83,17 @@ export interface ProjectAuthConfig {
   readonly resetPasswordPath?: string;
   readonly oauthProviders?: readonly OAuthProvider[];
 }
+
+export interface WebBuilderProjectAuthConfig {
+  readonly provider: "webbuilder";
+  readonly apiBaseUrl?: string;
+  readonly loginPath?: string;
+  readonly afterLoginPath?: string;
+  readonly resetPasswordPath?: string;
+  readonly oauthProviders?: readonly OAuthProvider[];
+}
+
+export type ProjectAuthConfig = SupabaseProjectAuthConfig | WebBuilderProjectAuthConfig;
 
 export interface SiteAuthUser {
   readonly id: string;
@@ -225,13 +236,6 @@ export function sanitizeRedirectPath(
 
 export function parseProjectAuthConfig(raw: unknown): ProjectAuthConfig | null {
   if (!isRecord(raw)) return null;
-  if (raw.provider !== "supabase") return null;
-  if (typeof raw.supabaseUrl !== "string" || typeof raw.supabaseAnonKey !== "string") {
-    return null;
-  }
-  const checkedUrl = validateSupabaseUrl(raw.supabaseUrl);
-  const checkedKey = validateSupabaseAnonKey(raw.supabaseAnonKey);
-  if (!checkedUrl.valid || !checkedKey.valid) return null;
 
   const loginPath = sanitizeRedirectPath(
     typeof raw.loginPath === "string" ? raw.loginPath : "/login",
@@ -247,6 +251,24 @@ export function parseProjectAuthConfig(raw: unknown): ProjectAuthConfig | null {
       : "/reset-password",
     "/reset-password",
   );
+
+  if (raw.provider === "webbuilder") {
+    return {
+      provider: "webbuilder",
+      loginPath,
+      afterLoginPath,
+      resetPasswordPath,
+    };
+  }
+
+  if (raw.provider !== "supabase") return null;
+  if (typeof raw.supabaseUrl !== "string" || typeof raw.supabaseAnonKey !== "string") {
+    return null;
+  }
+  const checkedUrl = validateSupabaseUrl(raw.supabaseUrl);
+  const checkedKey = validateSupabaseAnonKey(raw.supabaseAnonKey);
+  if (!checkedUrl.valid || !checkedKey.valid) return null;
+
   const oauthProviders = parseOAuthProviders(raw.oauthProviders);
 
   return {

@@ -18,6 +18,10 @@ export const CONTAINER_ELEMENT_TYPES = [
   "Dialog",
   "Drawer",
   "Popover",
+  "Tabs",
+  "Accordion",
+  "Collapsible",
+  "Marquee",
 ] as const;
 
 export const OVERLAY_ELEMENT_TYPES = [
@@ -38,6 +42,8 @@ export const EDITABLE_ELEMENT_TYPES = [
   "Textarea",
   "Select",
   "Link",
+  "Badge",
+  "Alert",
 ] as const;
 
 export const ALL_ELEMENT_TYPES = [
@@ -52,6 +58,15 @@ export const ALL_ELEMENT_TYPES = [
   "Checkbox",
   "Radio",
   "Progress",
+  "Avatar",
+  "Breadcrumb",
+  "Skeleton",
+  "Switch",
+  "Slider",
+  "Rating",
+  "FileUpload",
+  "Chart",
+  "Countdown",
 ] as const satisfies readonly ElementType[];
 
 export type ContainerElementType = (typeof CONTAINER_ELEMENT_TYPES)[number];

@@ -1,5 +1,6 @@
 export * from "./component-setting";
 export * from "./element-ops";
+export * from "./element-specs";
 export * from "./element-types";
 export * from "./elements";
 export * from "./event-constants";

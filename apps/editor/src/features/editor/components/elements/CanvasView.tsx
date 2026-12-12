@@ -54,7 +54,13 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
       : null;
   const View = getView(sourceElement.type);
   if (!View) return null;
-  if (eventsActive && binding?.visible === false) return null;
+  if (binding?.visible === false) {
+    if (eventsActive) return null;
+    const isSelectedOrContainsSelected =
+      selectedElementId !== undefined &&
+      containsElementId(sourceElement, selectedElementId);
+    if (!isSelectedOrContainsSelected) return null;
+  }
   if (condResult && !condResult.visible) return null;
 
   const element =

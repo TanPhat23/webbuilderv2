@@ -1,3 +1,5 @@
+import { resolveGoServerBaseUrl } from "@webbuilder/site-runtime/lib/go-api-client";
+
 interface WSTicketResponse {
   readonly ticket: string;
   readonly expiresIn: number;
@@ -20,16 +22,12 @@ function isWSTicketResponse(value: unknown): value is WSTicketResponse {
  */
 export function resolveApiBaseUrl(wsUrl: string): string {
   const env = typeof import.meta !== "undefined" ? import.meta.env : undefined;
-  const goServerUrl =
-    env && typeof env.VITE_GO_SERVER_URL === "string"
-      ? env.VITE_GO_SERVER_URL.trim()
-      : "";
   const apiUrl =
     env && typeof env.VITE_API_URL === "string"
       ? env.VITE_API_URL.trim()
       : "";
-  const raw = goServerUrl || apiUrl || wsUrl.replace(/^ws(s?):/i, "http$1");
-  return raw.replace(/\/+$/, "");
+  const fallback = apiUrl || wsUrl.replace(/^ws(s?):/i, "http$1");
+  return resolveGoServerBaseUrl(undefined, fallback);
 }
 
 /**

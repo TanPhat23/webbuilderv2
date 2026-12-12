@@ -85,6 +85,10 @@ function sampleFor(type: ElementType): EditorElement {
     case "Dialog":
     case "Drawer":
     case "Popover":
+    case "Tabs":
+    case "Accordion":
+    case "Collapsible":
+    case "Marquee":
     case "CMSContentList":
     case "CMSContentGrid":
     case "CMSContentItem":
@@ -93,13 +97,35 @@ function sampleFor(type: ElementType): EditorElement {
         ...(type.startsWith("CMS") ? { settings: { contentTypeId: "posts", limit: 6 } } : {}),
         elements: [{ id: `child_${type}`, type: "Span", pageId: PAGE, parentId: `el_${type}`, content: "Inner", styles: {}, settings: null }],
       } as unknown as EditorElement;
+    case "Badge":
+      return { ...base, content: "New", settings: { variant: "default" } } as unknown as EditorElement;
+    case "Alert":
+      return { ...base, content: "Heads up", settings: { variant: "info", title: "Notice" } } as unknown as EditorElement;
+    case "Avatar":
+      return { ...base, src: "https://example.com/a.png", settings: { initials: "JD", size: "md" } } as unknown as EditorElement;
+    case "Breadcrumb":
+      return { ...base, settings: { separator: "/" } } as unknown as EditorElement;
+    case "Skeleton":
+      return { ...base, settings: { variant: "rect", animated: true } } as unknown as EditorElement;
+    case "Switch":
+      return { ...base, settings: { name: "notify", defaultChecked: true } } as unknown as EditorElement;
+    case "Slider":
+      return { ...base, settings: { name: "range", min: 0, max: 100, defaultValue: 50 } } as unknown as EditorElement;
+    case "Rating":
+      return { ...base, settings: { name: "stars", value: 4, max: 5 } } as unknown as EditorElement;
+    case "FileUpload":
+      return { ...base, settings: { name: "files", accept: "image/*" } } as unknown as EditorElement;
+    case "Chart":
+      return { ...base, settings: { chartType: "bar", title: "Sales" } } as unknown as EditorElement;
+    case "Countdown":
+      return { ...base, settings: { label: "Launch", variant: "boxes" } } as unknown as EditorElement;
     default:
       throw new Error(`no sample element for ${type}; add a case to sampleFor`);
   }
 }
 
 test("every ElementType in ALL_ELEMENT_TYPES has a codec and round-trips with zero diff", async () => {
-  assert.equal(ALL_ELEMENT_TYPES.length, 37);
+  assert.equal(ALL_ELEMENT_TYPES.length, 52);
   for (const type of ALL_ELEMENT_TYPES) {
     assert.ok(ELEMENT_CODECS[type], `missing codec for ${type}`);
     const tree = [sampleFor(type)];

@@ -24,6 +24,7 @@ import {
 
 interface AuthTabProps {
   readonly authEnabled: boolean;
+  readonly authProvider: "webbuilder" | "supabase";
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
   readonly loginPath: string;
@@ -32,6 +33,7 @@ interface AuthTabProps {
   readonly oauthProviders: readonly OAuthProvider[];
   readonly disabled: boolean;
   readonly onAuthEnabledChange: (enabled: boolean) => void;
+  readonly onAuthProviderChange: (provider: "webbuilder" | "supabase") => void;
   readonly onSupabaseUrlChange: (value: string) => void;
   readonly onSupabaseAnonKeyChange: (value: string) => void;
   readonly onLoginPathChange: (value: string) => void;
@@ -63,6 +65,7 @@ function readBooleanField(body: unknown, key: string): boolean {
 
 export function AuthTab({
   authEnabled,
+  authProvider,
   supabaseUrl,
   supabaseAnonKey,
   loginPath,
@@ -71,6 +74,7 @@ export function AuthTab({
   oauthProviders,
   disabled,
   onAuthEnabledChange,
+  onAuthProviderChange,
   onSupabaseUrlChange,
   onSupabaseAnonKeyChange,
   onLoginPathChange,
@@ -138,11 +142,11 @@ export function AuthTab({
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="size-4 text-primary" />
-                Supabase Site Authentication
+                Site Authentication
               </CardTitle>
               <CardDescription className="mt-1">
-                Delegate visitor login, sign-up, magic links, and protected pages to
-                your Supabase project using server-verified HttpOnly cookies.
+                Enable visitor login, sign-up, and role-protected pages using WebBuilder
+                Built-in Auth (zero config) or your own Supabase project.
               </CardDescription>
             </div>
             <Switch
@@ -160,6 +164,37 @@ export function AuthTab({
 
         {authEnabled && (
           <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label>Authentication Provider</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={authProvider === "webbuilder" ? "default" : "outline"}
+                  disabled={disabled}
+                  onClick={() => onAuthProviderChange("webbuilder")}
+                >
+                  WebBuilder Built-in
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={authProvider === "supabase" ? "default" : "outline"}
+                  disabled={disabled}
+                  onClick={() => onAuthProviderChange("supabase")}
+                >
+                  Supabase Auth
+                </Button>
+              </div>
+              {authProvider === "webbuilder" && (
+                <p className="text-[11px] text-muted-foreground">
+                  Accounts and sessions are managed directly by WebBuilder with zero external keys.
+                </p>
+              )}
+            </div>
+
+            {authProvider === "supabase" && (
+              <>
             <div className="flex flex-col gap-2">
               <Label htmlFor="supabase-url">Supabase Project URL</Label>
               <Input
@@ -238,6 +273,8 @@ export function AuthTab({
                 </span>
               )}
             </div>
+              </>
+            )}
 
             <Separator />
 

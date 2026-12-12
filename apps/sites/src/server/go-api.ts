@@ -6,9 +6,14 @@ import type {
 } from "@webbuilder/site-runtime";
 import {
   isApiError,
-  networkError,
   parseErrorResponse,
 } from "@webbuilder/site-runtime/api-error";
+import {
+  DEFAULT_GO_REQUEST_TIMEOUT_MS as REQUEST_TIMEOUT_MS,
+  encodeSlugPath,
+  fetchGoJson,
+  resolveGoServerBaseUrl,
+} from "@webbuilder/site-runtime/lib/go-api-client";
 import type { ProjectAuthConfig } from "@webbuilder/site-runtime/auth";
 import {
   extractAccessTokenFromCookieHeader,
@@ -20,61 +25,7 @@ import {
   signSiteUserAssertion,
 } from "@webbuilder/site-runtime/supabase-auth";
 
-const REQUEST_TIMEOUT_MS = 15_000;
-
-function goServerBaseUrl(): string {
-  const raw =
-    process.env.GO_SERVER_URL ||
-    (typeof import.meta !== "undefined" ? import.meta.env?.VITE_GO_SERVER_URL : undefined) ||
-    "http://localhost:8080";
-  return raw.replace(/\/+$/, "");
-}
-
-function encodeSlugPath(slug: string): string {
-  return slug
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map(encodeURIComponent)
-    .join("/");
-}
-
-async function fetchGoJson<T>(
-  path: string,
-  init: {
-    readonly method?: "GET" | "POST" | "DELETE";
-    readonly headers?: Readonly<Record<string, string>>;
-    readonly body?: unknown;
-  } = {},
-): Promise<T> {
-  const method = init.method ?? "GET";
-  const url = `${goServerBaseUrl()}${path}`;
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
-    ...(init.headers ?? {}),
-  };
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers,
-      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch (cause: unknown) {
-    throw networkError(cause, { method, url });
-  }
-
-  const text = await response.text().catch(() => "");
-  if (!response.ok) {
-    throw parseErrorResponse(response.status, text, { method, url });
-  }
-  if (!text) {
-    return undefined as T;
-  }
-  return JSON.parse(text) as T;
-}
+const goServerBaseUrl = resolveGoServerBaseUrl;
 
 export interface PreviewExchangeResult {
   readonly token: string;
@@ -523,10 +474,20 @@ export async function loadProjectAuthConfigForRequest(
     request.headers.get("cookie"),
     projectId,
   );
-  return resolveProjectAuthConfig(
+  const resolved = await resolveProjectAuthConfig(
     () => fetchPublicProject(projectId),
     previewToken ? () => fetchPreviewProject(projectId, previewToken) : undefined,
   );
+  if (!resolved) {
+    return null;
+  }
+  if (resolved.provider === "webbuilder") {
+    return {
+      ...resolved,
+      apiBaseUrl: goServerBaseUrl(),
+    };
+  }
+  return resolved;
 }
 
 /** Sends a table request to the API's visitor routes. */

@@ -27,6 +27,7 @@ export interface ProjectSettingsState {
   shadowStyle: string;
   autoCreateComponents?: boolean;
   authEnabled?: boolean;
+  authProvider?: "webbuilder" | "supabase";
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   authLoginPath?: string;
@@ -116,8 +117,9 @@ export function extractProjectSettings(
         ? project.header.autoCreateComponents
         : true,
     authEnabled: parsedAuth !== null,
-    supabaseUrl: parsedAuth?.supabaseUrl ?? "",
-    supabaseAnonKey: parsedAuth?.supabaseAnonKey ?? "",
+    authProvider: parsedAuth?.provider ?? "webbuilder",
+    supabaseUrl: parsedAuth?.provider === "supabase" ? parsedAuth.supabaseUrl : "",
+    supabaseAnonKey: parsedAuth?.provider === "supabase" ? parsedAuth.supabaseAnonKey : "",
     authLoginPath: parsedAuth?.loginPath ?? "/login",
     authAfterLoginPath: parsedAuth?.afterLoginPath ?? "/",
     authResetPasswordPath: parsedAuth?.resetPasswordPath ?? "/reset-password",
@@ -170,6 +172,7 @@ export function areProjectSettingsEqual(
     a.shadowStyle !== b.shadowStyle ||
     (a.autoCreateComponents ?? true) !== (b.autoCreateComponents ?? true) ||
     Boolean(a.authEnabled) !== Boolean(b.authEnabled) ||
+    (a.authProvider ?? "webbuilder") !== (b.authProvider ?? "webbuilder") ||
     (a.supabaseUrl ?? "") !== (b.supabaseUrl ?? "") ||
     (a.supabaseAnonKey ?? "") !== (b.supabaseAnonKey ?? "") ||
     (a.authLoginPath ?? "/login") !== (b.authLoginPath ?? "/login") ||
@@ -209,22 +212,33 @@ export function buildProjectUpdatePayload<
   const includeAuthConfig =
     includeSubdomain && state.authEnabled !== undefined;
 
+  const authProvider = state.authProvider ?? "webbuilder";
   const normalizedOAuthProviders = parseOAuthProviders(state.oauthProviders);
   const builtAuthConfig: ProjectAuthConfig | null = state.authEnabled
-    ? {
-        provider: "supabase",
-        supabaseUrl: (state.supabaseUrl ?? "").trim(),
-        supabaseAnonKey: (state.supabaseAnonKey ?? "").trim(),
-        loginPath: sanitizeRedirectPath(state.authLoginPath, "/login"),
-        afterLoginPath: sanitizeRedirectPath(state.authAfterLoginPath, "/"),
-        resetPasswordPath: sanitizeRedirectPath(
-          state.authResetPasswordPath,
-          "/reset-password",
-        ),
-        ...(normalizedOAuthProviders.length > 0
-          ? { oauthProviders: normalizedOAuthProviders }
-          : {}),
-      }
+    ? authProvider === "supabase"
+      ? {
+          provider: "supabase",
+          supabaseUrl: (state.supabaseUrl ?? "").trim(),
+          supabaseAnonKey: (state.supabaseAnonKey ?? "").trim(),
+          loginPath: sanitizeRedirectPath(state.authLoginPath, "/login"),
+          afterLoginPath: sanitizeRedirectPath(state.authAfterLoginPath, "/"),
+          resetPasswordPath: sanitizeRedirectPath(
+            state.authResetPasswordPath,
+            "/reset-password",
+          ),
+          ...(normalizedOAuthProviders.length > 0
+            ? { oauthProviders: normalizedOAuthProviders }
+            : {}),
+        }
+      : {
+          provider: "webbuilder",
+          loginPath: sanitizeRedirectPath(state.authLoginPath, "/login"),
+          afterLoginPath: sanitizeRedirectPath(state.authAfterLoginPath, "/"),
+          resetPasswordPath: sanitizeRedirectPath(
+            state.authResetPasswordPath,
+            "/reset-password",
+          ),
+        }
     : null;
 
   return {

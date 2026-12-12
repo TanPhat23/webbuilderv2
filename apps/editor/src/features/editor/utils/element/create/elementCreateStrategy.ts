@@ -877,3 +877,240 @@ export class CMSContentGridElementCreateStrategy implements ElementCreateStrateg
     }) as CMSContentGridElement;
   }
 }
+
+export class TabsElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        variant: "underline",
+        orientation: "horizontal",
+        defaultTab: "overview",
+        items: [
+          { id: "overview", label: "Overview", content: "Overview content goes here." },
+          { id: "specs", label: "Specifications", content: "Detailed specifications." },
+          { id: "reviews", label: "Reviews", content: "Customer reviews and ratings." },
+        ],
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class AccordionElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        variant: "bordered",
+        allowMultiple: false,
+        defaultOpenIds: ["acc-1"],
+        items: [
+          { id: "acc-1", title: "How does shipping work?", content: "Orders ship within 24 hours with tracking." },
+          { id: "acc-2", title: "What is your return policy?", content: "Free 30-day returns on all items." },
+        ],
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class CollapsibleElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        title: "Show more details",
+        defaultOpen: true,
+        disabled: false,
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class BadgeElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      content: "New",
+      settings: {
+        variant: "default",
+        size: "md",
+        dot: false,
+      },
+    });
+  }
+}
+
+export class AvatarElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        initials: "JD",
+        alt: "User avatar",
+        size: "md",
+        shape: "circle",
+        status: "online",
+      },
+    });
+  }
+}
+
+export class AlertElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      content: "Your changes have been saved and are ready to publish.",
+      settings: {
+        variant: "info",
+        title: "Heads up!",
+        dismissible: false,
+        showIcon: true,
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class BreadcrumbElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        separator: "/",
+        items: [
+          { id: "c1", label: "Home", href: "/" },
+          { id: "c2", label: "Products", href: "/products" },
+          { id: "c3", label: "Details" },
+        ],
+      },
+    });
+  }
+}
+
+export class SkeletonElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        variant: "card",
+        lines: 3,
+        animated: true,
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class SwitchElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      content: "Enable notifications",
+      settings: {
+        name: "switch",
+        label: "Enable notifications",
+        defaultChecked: true,
+        size: "md",
+        disabled: false,
+      },
+    });
+  }
+}
+
+export class SliderElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        name: "slider",
+        label: "Price range",
+        min: 0,
+        max: 100,
+        step: 1,
+        defaultValue: 50,
+        showValue: true,
+        unit: "%",
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class RatingElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        name: "rating",
+        value: 4,
+        max: 5,
+        readonly: false,
+        size: "md",
+        showValue: true,
+        color: "#f59e0b",
+      },
+    });
+  }
+}
+
+export class FileUploadElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        name: "files",
+        label: "Drop files here or click to upload",
+        description: "PNG, JPG, PDF up to 10MB",
+        multiple: false,
+        maxSizeMb: 10,
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class ChartElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        chartType: "bar",
+        title: "Monthly Revenue",
+        showValues: true,
+        showLegend: false,
+        showGrid: true,
+        height: 220,
+        data: [
+          { label: "Jan", value: 42 },
+          { label: "Feb", value: 58 },
+          { label: "Mar", value: 74 },
+          { label: "Apr", value: 65 },
+          { label: "May", value: 92 },
+          { label: "Jun", value: 86 },
+        ],
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class MarqueeElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    return createBaseElement(state, {
+      settings: {
+        speed: 25,
+        direction: "left",
+        pauseOnHover: true,
+        gap: 24,
+        items: ["Acme Corp", "Northstar", "Kanso Studio", "Linear Labs", "Orbit Cloud"],
+      },
+      tailwindStyles: "w-full",
+    });
+  }
+}
+
+export class CountdownElementCreateStrategy implements ElementCreateStrategy {
+  buildElement(state: BuilderState): EditorElement {
+    const sevenDaysLater = new Date(Date.now() + 7 * 86400 * 1000).toISOString();
+    return createBaseElement(state, {
+      settings: {
+        targetDate: sevenDaysLater,
+        label: "Launch Countdown",
+        variant: "boxes",
+        showDays: true,
+        showSeconds: true,
+        completedText: "Live Now!",
+      },
+    });
+  }
+}

@@ -56,15 +56,56 @@ function CloseableAIChat() {
   return renderAiPanel ? <>{renderAiPanel(closePanel)}</> : null;
 }
 
-/** Insert shows the element list in Design and the Sections library in Wireframe. */
+/** Insert shows Elements & Blocks tabs in Design mode, and the Sections library in Wireframe mode. */
 function InsertPanel() {
   const { mode } = useEditorContext();
+  const [tab, setTab] = React.useState<"elements" | "blocks">("elements");
+
+  if (mode === "wireframe") {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="px-2.5 pt-2">
+          <FigmaImportButton />
+        </div>
+        <div className="min-h-0 flex-1">
+          <SectionsLibrary />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <div className="px-2.5 pt-2">
+      <div className="px-2.5 pt-2 flex flex-col gap-2">
         <FigmaImportButton />
+        <div className="grid grid-cols-2 rounded-lg bg-muted/50 p-0.5">
+          <button
+            type="button"
+            onClick={() => setTab("elements")}
+            className={`rounded-md py-1 text-xs font-medium transition-colors ${
+              tab === "elements"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Elements
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("blocks")}
+            className={`rounded-md py-1 text-xs font-medium transition-colors ${
+              tab === "blocks"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Blocks
+          </button>
+        </div>
       </div>
-      <div className="min-h-0 flex-1">{mode === "wireframe" ? <SectionsLibrary /> : <ElementSelector />}</div>
+      <div className="min-h-0 flex-1">
+        {tab === "blocks" ? <SectionsLibrary /> : <ElementSelector />}
+      </div>
     </div>
   );
 }

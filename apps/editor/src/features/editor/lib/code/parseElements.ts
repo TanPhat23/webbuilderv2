@@ -3,10 +3,13 @@ import { generate } from "@babel/generator";
 import { isEqual } from "lodash-es";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
-import type {
-  FrameElement,
-  TableColumnDefinition,
-  TextElement,
+import {
+  LEAF_ELEMENT_TYPES,
+  SETTINGS_CARRYING_ELEMENT_TYPES,
+  TITLE_SETTING_ELEMENT_TYPES,
+  type FrameElement,
+  type TableColumnDefinition,
+  type TextElement,
 } from "@webbuilder/site-runtime/types/elements";
 import type { EditorElement, ElementType } from "@webbuilder/site-runtime/types/global.type";
 import {
@@ -50,53 +53,10 @@ import {
 } from "./normalize/staticEval";
 import { findUnboundIdentifier } from "./normalize/unboundIdentifiers";
 
-const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> = new Set([
-  "Heading",
-  "Label",
-  "Blockquote",
-  "Code",
-  "Icon",
-  "Image",
-  "Video",
-  "Audio",
-  "IFrame",
-  "Button",
-  "Input",
-  "Textarea",
-  "Checkbox",
-  "Radio",
-  "Progress",
-  "Select",
-  "Form",
-  "Table",
-  "Carousel",
-  "Dialog",
-  "Drawer",
-  "Popover",
-  "CMSContentList",
-  "CMSContentItem",
-  "CMSContentGrid",
-]);
+const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> =
+  SETTINGS_CARRYING_ELEMENT_TYPES;
 
-const LEAF_TYPES: ReadonlySet<ElementType> = new Set([
-  "Text",
-  "Span",
-  "Heading",
-  "Label",
-  "Blockquote",
-  "Code",
-  "Separator",
-  "Icon",
-  "Image",
-  "Video",
-  "Audio",
-  "IFrame",
-  "Input",
-  "Textarea",
-  "Checkbox",
-  "Radio",
-  "Progress",
-]);
+const LEAF_TYPES: ReadonlySet<ElementType> = LEAF_ELEMENT_TYPES;
 
 const TABLE_MODELED_ATTRIBUTES: readonly string[] = [
   "data-bordered",
@@ -145,6 +105,7 @@ export interface ParseContext {
   readonly staticConsts?: ReadonlyMap<string, StaticValue>;
   /** Variables holding `useCollection("<id>")` records, to their collection id. */
   readonly collectionSources?: ReadonlyMap<string, string>;
+  readonly tableSources?: ReadonlyMap<string, string>;
 }
 
 const EMPTY_BOUND: ReadonlySet<string> = new Set();
@@ -281,7 +242,7 @@ function claimExisting(
 function modeledAttributesFor(type: ElementType, tag: string): ReadonlySet<string> {
   if (tag === "img") return new Set(["src", "alt"]);
   if (tag === "a") return new Set(["href"]);
-  if (tag === "video" || tag === "audio" || tag === "iframe") return new Set(["src"]);
+  if (tag === "video" || tag === "audio" || tag === "iframe" || type === "Avatar") return new Set(["src"]);
   if (tag === "button") return new Set(["data-href"]);
   if (type === "Checkbox" || type === "Radio") return new Set(["type"]);
   if (type === "Heading") return new Set(["level"]);
@@ -417,7 +378,7 @@ function ownClasses(
 }
 
 /** Overlays read settings.title as their accessible name, so title stays a setting on them. */
-const TITLE_SETTING_TYPES: ReadonlySet<string> = new Set(["Dialog", "Drawer", "Popover"]);
+const TITLE_SETTING_TYPES: ReadonlySet<string> = TITLE_SETTING_ELEMENT_TYPES;
 
 /**
  * Plain HTML attributes no view reads from settings. They stay code props on every
@@ -1344,6 +1305,112 @@ function readMapCall(node: t.Node): Omit<RepeatSource, "visible"> | null {
   return { items: callee.object, params, body };
 }
 
+function isEmptyJsxBranch(expr: t.Expression): boolean {
+  const u = unparen(expr);
+  return (
+    t.isNullLiteral(u) ||
+    (t.isBooleanLiteral(u) && u.value === false) ||
+    t.isIdentifier(u, { name: "undefined" })
+  );
+}
+
+function hasJsxOrMapBranch(expr: t.Expression): boolean {
+  const u = unparen(expr);
+  if (t.isJSXElement(u) || t.isJSXFragment(u)) return true;
+  if (t.isConditionalExpression(u)) {
+    return hasJsxOrMapBranch(u.consequent) || hasJsxOrMapBranch(u.alternate);
+  }
+  if (t.isLogicalExpression(u) && u.operator === "&&") {
+    return hasJsxOrMapBranch(u.right);
+  }
+  return Boolean(readMapCall(u));
+}
+
+function negateCondition(cond: t.Expression): t.Expression {
+  const u = unparen(cond);
+  if (t.isUnaryExpression(u) && u.operator === "!") return u.argument;
+  return t.unaryExpression("!", t.parenthesizedExpression(u));
+}
+
+function andConditions(a: t.Expression | null, b: t.Expression): t.Expression {
+  return a ? t.logicalExpression("&&", a, b) : b;
+}
+
+function flattenConditionalBranch(
+  expr: t.Expression,
+  cond: t.Expression,
+  loc: t.SourceLocation | null | undefined,
+  out: t.JSXElement["children"],
+): void {
+  const u = unparen(expr);
+  if (isEmptyJsxBranch(u)) return;
+  if (t.isConditionalExpression(u)) {
+    flattenConditionalBranch(u.consequent, andConditions(cond, u.test), loc, out);
+    flattenConditionalBranch(u.alternate, andConditions(cond, negateCondition(u.test)), loc, out);
+    return;
+  }
+  if (t.isJSXElement(u) || readMapCall(u)) {
+    out.push(t.jsxExpressionContainer(t.logicalExpression("&&", cond, u)));
+    return;
+  }
+  if (t.isJSXFragment(u)) {
+    for (const child of u.children) {
+      if (t.isJSXText(child) && cleanJsxText(child.value).trim() === "") continue;
+      if (t.isJSXExpressionContainer(child) && t.isJSXEmptyExpression(child.expression)) continue;
+      if (t.isJSXElement(child)) {
+        out.push(t.jsxExpressionContainer(t.logicalExpression("&&", cond, child)));
+        continue;
+      }
+      if (t.isJSXExpressionContainer(child) && !t.isJSXEmptyExpression(child.expression)) {
+        flattenConditionalBranch(child.expression, cond, child.loc ?? loc, out);
+        continue;
+      }
+      throw new CodeError(
+        'Ternaries in JSX cannot return text fragments like <>...</>. Use {cond ? "textA" : "textB"} for text or {cond && <El />} for elements.',
+        child.loc ?? loc,
+      );
+    }
+    return;
+  }
+  throw new CodeError(
+    "A ternary in JSX cannot mix elements and text. Use separate {cond && <El />} branches instead.",
+    u.loc ?? loc,
+  );
+}
+
+/**
+ * Desugars `{cond ? <A /> : <B />}` (including nested ternaries and `.map()` branches) into
+ * `{cond && <A />}` / `{!(cond) && <B />}` children so they compile to visual elements instead
+ * of falling back to raw code text. Text-only ternaries like `{ok ? "Yes" : "No"}` are untouched.
+ */
+function desugarConditionalJsx(node: t.JSXElement): t.JSXElement {
+  let changed = false;
+  const children: t.JSXElement["children"] = [];
+  for (const child of node.children) {
+    if (!t.isJSXExpressionContainer(child) || t.isJSXEmptyExpression(child.expression)) {
+      children.push(child);
+      continue;
+    }
+    const expr = unparen(child.expression);
+    if (expr && t.isConditionalExpression(expr) && hasJsxOrMapBranch(expr)) {
+      changed = true;
+      flattenConditionalBranch(expr.consequent, expr.test, child.loc, children);
+      flattenConditionalBranch(expr.alternate, negateCondition(expr.test), child.loc, children);
+      continue;
+    }
+    if (expr && t.isLogicalExpression(expr) && expr.operator === "&&" && t.isJSXFragment(unparen(expr.right))) {
+      changed = true;
+      flattenConditionalBranch(expr.right, expr.left, child.loc, children);
+      continue;
+    }
+    children.push(child);
+  }
+  if (!changed) return node;
+  const out = t.jsxElement(node.openingElement, node.closingElement, children, node.selfClosing);
+  out.loc = node.loc;
+  return out;
+}
+
 /**
  * Replaces each `{items.map((item) => <El />)}` child (or `{cond && items.map(...)}`) over data
  * that changes at runtime with a placeholder element; convertElement turns it into a list that
@@ -1380,8 +1447,8 @@ function liftDynamicMaps(node: t.JSXElement): t.JSXElement {
   return out;
 }
 
-/** The collection id behind `items` when it comes from `const items = useCollection("<id>", ...)`. */
-function collectionIdOf(items: t.Expression, ctx: ParseContext): string | undefined {
+/** Unwraps calls/member chains on `items` to its root variable name, if any. */
+function rootIdentifierName(items: t.Expression): string | undefined {
   let node: t.Node = items;
   for (;;) {
     if (t.isCallExpression(node) || t.isOptionalCallExpression(node)) node = node.callee;
@@ -1389,7 +1456,55 @@ function collectionIdOf(items: t.Expression, ctx: ParseContext): string | undefi
     else if (t.isTSNonNullExpression(node) || t.isTSAsExpression(node) || t.isParenthesizedExpression(node)) node = node.expression;
     else break;
   }
-  return t.isIdentifier(node) ? ctx.collectionSources?.get(node.name) : undefined;
+  return t.isIdentifier(node) ? node.name : undefined;
+}
+
+/** The collection id behind `items` when it comes from `const items = useCollection("<id>", ...)`. */
+function collectionIdOf(items: t.Expression, ctx: ParseContext): string | undefined {
+  const name = rootIdentifierName(items);
+  return name ? ctx.collectionSources?.get(name) : undefined;
+}
+
+/** The App Data table name behind `items` when it comes from `useTable("<table>", ...)`. */
+function tableNameOf(items: t.Expression, ctx: ParseContext): string | undefined {
+  const name = rootIdentifierName(items);
+  return name ? ctx.tableSources?.get(name) : undefined;
+}
+
+/** The App Data tables a component's `const x = useTable("<table>", ...)` (and derived vars) read. */
+export function tableSourcesOf(fn: t.Function | null | undefined): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  if (!fn || !t.isBlockStatement(fn.body)) return out;
+  for (const statement of fn.body.body) {
+    if (!t.isVariableDeclaration(statement)) continue;
+    for (const declarator of statement.declarations) {
+      const init = declarator.init;
+      if (
+        t.isIdentifier(declarator.id) &&
+        init &&
+        t.isCallExpression(init) &&
+        t.isIdentifier(init.callee, { name: "useTable" }) &&
+        t.isStringLiteral(init.arguments[0])
+      ) {
+        out.set(declarator.id.name, init.arguments[0].value);
+      }
+    }
+  }
+  if (out.size === 0) return out;
+  for (const statement of fn.body.body) {
+    if (!t.isVariableDeclaration(statement)) continue;
+    for (const declarator of statement.declarations) {
+      if (!t.isIdentifier(declarator.id) || !declarator.init || out.has(declarator.id.name)) continue;
+      let matched: string | undefined;
+      t.traverseFast(declarator.init, (n) => {
+        if (!matched && t.isIdentifier(n)) {
+          matched = out.get(n.name);
+        }
+      });
+      if (matched) out.set(declarator.id.name, matched);
+    }
+  }
+  return out;
 }
 
 /** The collections a component's `const x = useCollection("<id>", ...)` declarations read, by variable. */
@@ -1435,6 +1550,8 @@ function convertRepeat(
   const settings: LooseRecord = { repeat: { items: sourceOf(repeat.items), params: [...repeat.params] } };
   const contentTypeId = collectionIdOf(repeat.items, ctx);
   if (contentTypeId) settings.contentTypeId = contentTypeId;
+  const appTable = tableNameOf(repeat.items, ctx);
+  if (appTable) settings.appTable = appTable;
   const visible = repeat.visible ?? codeVisible;
   if (visible) settings.codeVisible = visible;
   // A .map() list fetches nothing itself, so its own CMS settings stay empty.
@@ -1489,7 +1606,7 @@ export function convertElement(
     );
   }
 
-  node = wrapLooseTextRuns(liftDynamicMaps(node), tag, candidates);
+  node = wrapLooseTextRuns(liftDynamicMaps(desugarConditionalJsx(node)), tag, candidates);
   assertAttributesScoped(node, boundSet(ctx), constsMap(ctx));
   const attrs = readAttributes(node);
   const consts = constsMap(ctx);
@@ -1531,6 +1648,16 @@ export function convertElement(
     ? (existing?.tailwindStyles || dynamicFallback)
     : ownClasses(written, existing);
   const hasTailwindKey = tailwindStyles !== undefined || Boolean(existing);
+
+  if (type === "Frame" && tailwindStyles) {
+    const classes = new Set(tailwindStyles.split(/\s+/));
+    if (classes.has("fixed") && classes.has("inset-0")) {
+      throw new CodeError(
+        'Do not build overlays, drawers, or modals with a "fixed inset-0" <div> — it renders on top of the Design canvas. Use <Drawer side="right" open={...} onOpenChange={...}> or <Dialog open={...} onOpenChange={...}> instead so it lives in Overlays.',
+        node.openingElement.loc ?? node.loc,
+      );
+    }
+  }
 
   let content = existing?.content ?? "";
   let codeText = initialCodeText;

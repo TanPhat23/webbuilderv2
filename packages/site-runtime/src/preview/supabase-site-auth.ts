@@ -6,6 +6,7 @@ import {
   type ProjectAuthConfig,
   type SiteAuthUser,
 } from "../lib/site-auth";
+import { nativeGetUserLookup } from "./native-site-auth";
 import { configuredAppHosts } from "../lib/site-routing";
 
 interface StoredSupabaseSession {
@@ -512,6 +513,13 @@ async function supabaseAuthRequest(
   readonly data: unknown;
   readonly unavailable?: boolean;
 }> {
+  if (cfg.provider !== "supabase") {
+    return {
+      ok: false,
+      status: 400,
+      data: { message: "This action requires Supabase Auth." },
+    };
+  }
   const headers: Record<string, string> = {
     apikey: cfg.supabaseAnonKey,
     Accept: "application/json",
@@ -715,6 +723,9 @@ export function buildSupabaseOAuthAuthorizeUrl(
   callbackUrl: string,
   codeChallenge: string,
 ): string {
+  if (cfg.provider !== "supabase") {
+    return "";
+  }
   const params = new URLSearchParams({
     provider,
     redirect_to: callbackUrl,
@@ -949,6 +960,24 @@ export async function resolveAuthenticatedSession(
 
   const stored = decodeCookieValue(rawCookie);
   if (!stored) {
+    return {
+      ok: false,
+      setCookieHeader: buildClearSessionCookie(projectId, secure),
+    };
+  }
+
+  if (cfg.provider === "webbuilder") {
+    const nativeLookup = await nativeGetUserLookup(
+      cfg.apiBaseUrl ?? "",
+      projectId,
+      stored.a,
+    );
+    if (nativeLookup.kind === "ok") {
+      return { ok: true, accessToken: stored.a, user: nativeLookup.user };
+    }
+    if (nativeLookup.kind === "unavailable") {
+      return { ok: false, transientError: true };
+    }
     return {
       ok: false,
       setCookieHeader: buildClearSessionCookie(projectId, secure),

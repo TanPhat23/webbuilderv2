@@ -76,8 +76,14 @@ export function useElementCodeBindings(elementId: string): RuntimeElementBinding
   );
 }
 
+export type CanvasAppTables = Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>>;
+
 /** The bindings a page program computes with the collection items this page has loaded. */
-export function useProgramBindings(program: PageProgram | undefined, theme: Readonly<Record<string, unknown>>): RuntimeBindingsMap {
+export function useProgramBindings(
+  program: PageProgram | undefined,
+  theme: Readonly<Record<string, unknown>>,
+  tables?: CanvasAppTables,
+): RuntimeBindingsMap {
   const cache = useCollectionCache();
   const nav = useSiteNavigationOptional();
   // Recomputed as the page's collections load.
@@ -95,12 +101,13 @@ export function useProgramBindings(program: PageProgram | undefined, theme: Read
       program
         ? evaluatePageProgram(program, {
             collection: (query) => cache.read(collectionQueryKey(query))?.data ?? [],
+            table: (name) => tables?.[name] ?? [],
             theme,
             route,
           })
         : EMPTY_BINDINGS,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version stands for the cache's contents
-    [program, cache, theme, route, version],
+    [program, cache, theme, route, tables, version],
   );
 }
 
@@ -121,16 +128,17 @@ export function readThemeTokens(theme: unknown): Readonly<Record<string, string 
 export interface ProgramBindingsProviderProps {
   readonly program?: PageProgram;
   readonly theme?: unknown;
+  readonly tables?: CanvasAppTables;
   readonly children?: React.ReactNode;
 }
 
 /** Feeds the page program's first frame to `useElementCodeBindings`, without running any code. */
-export function ProgramBindingsProvider({ program, theme, children }: ProgramBindingsProviderProps): React.JSX.Element {
+export function ProgramBindingsProvider({ program, theme, tables, children }: ProgramBindingsProviderProps): React.JSX.Element {
   // Keyed by content, so an equal but new theme object does not recompute the bindings.
   const themeKey = JSON.stringify(readThemeTokens(theme));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- themeKey stands for the theme's contents
   const tokens = useMemo(() => readThemeTokens(theme), [themeKey]);
-  const programBindings = useProgramBindings(program, tokens);
+  const programBindings = useProgramBindings(program, tokens, tables);
   const [store] = useState(() => createBindingsStore(programBindings));
   useEffect(() => {
     store.setInitial(programBindings);

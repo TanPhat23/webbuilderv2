@@ -77,6 +77,9 @@ const TableConfiguration = React.lazy(() => import("./TableConfiguration"));
 const ButtonConfiguration = React.lazy(() => import("./ButtonConfiguration"));
 const SharedSectionConfiguration = React.lazy(() => import("./SharedSectionConfiguration"));
 const AuthVisibilityConfiguration = React.lazy(() => import("./AuthVisibilityConfiguration"));
+const AdvancedElementConfigurations = React.lazy(
+  () => import("./AdvancedElementConfigurations"),
+);
 
 /**
  * Lightweight loading placeholder shown while a configuration panel chunk
@@ -159,6 +162,24 @@ export default function Settings() {
       case "CMSContentItem":
       case "CMSContentGrid":
         return selectedElement ? <CMSConfiguration /> : null;
+
+      // Interactive, UI Primitives, Rich Forms, Data Viz & Motion
+      case "Tabs":
+      case "Accordion":
+      case "Collapsible":
+      case "Badge":
+      case "Avatar":
+      case "Alert":
+      case "Breadcrumb":
+      case "Skeleton":
+      case "Switch":
+      case "Slider":
+      case "Rating":
+      case "FileUpload":
+      case "Chart":
+      case "Marquee":
+      case "Countdown":
+        return <AdvancedElementConfigurations />;
 
       default:
         return null;

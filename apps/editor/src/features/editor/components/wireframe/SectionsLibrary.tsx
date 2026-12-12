@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { sectionTemplateGroups } from "@/features/editor/lib/customcomponents/customComponents";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { Sketch } from "./Sketch";
@@ -12,23 +13,41 @@ export default function SectionsLibrary() {
   const actions = useSectionActions(pageId);
   const canAdd = !editor.isReadOnly && !editor.isLocked && editor.permissions.canCreateElements;
 
-  const groups = useMemo(
-    () =>
-      sectionTemplateGroups.map((g) => ({
+  const [query, setQuery] = useState("");
+
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sectionTemplateGroups
+      .map((g) => ({
         ...g,
-        tiles: g.templates.map((t, index) => ({
-          index,
-          template: t,
-          name: t.name || `${g.label} ${index + 1}`,
-          sketch: toSketch(t as SketchSource),
-        })),
-      })),
-    [],
-  );
+        tiles: g.templates
+          .map((t, index) => ({
+            index,
+            template: t,
+            name: t.name || `${g.label} ${index + 1}`,
+            sketch: toSketch(t as SketchSource),
+          }))
+          .filter(
+            (tile) =>
+              !q ||
+              tile.name.toLowerCase().includes(q) ||
+              g.label.toLowerCase().includes(q),
+          ),
+      }))
+      .filter((g) => g.tiles.length > 0);
+  }, [query]);
 
   return (
     <div className="h-full overflow-y-auto px-2.5 pb-4 pt-1">
-      <p className="px-0.5 py-2 text-[11px] text-muted-foreground">
+      <div className="pb-2 pt-1">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search blocks…"
+          className="h-8 text-xs bg-muted/40 border-none"
+        />
+      </div>
+      <p className="px-0.5 pb-2 text-[11px] text-muted-foreground">
         {canAdd ? "Click to add to the open page, or drag onto it." : "You don't have permission to add sections."}
       </p>
       {groups.map((g) => (

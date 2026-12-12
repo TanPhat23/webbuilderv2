@@ -13,6 +13,7 @@ import type { ContentItem } from "@/features/cms/interfaces/cms.interface";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
+import { useAppRows } from "@/features/appdata/hooks/useAppRows";
 
 /** Values a `.map()` shows on the canvas when it has no collection items to show: its card, once. */
 const ONE_SAMPLE: ReadonlyArray<Record<string, unknown>> = [{}];
@@ -55,13 +56,26 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
     sortOrder,
   });
 
+  const { projectId } = useEditorContext();
   const repeat = readRepeat(settings);
+  const appTable = typeof settings.appTable === "string" ? settings.appTable : undefined;
+  const { rows: appRowsQuery } = useAppRows(
+    projectId ?? "",
+    repeat && !contentTypeId ? appTable : undefined,
+    { limit },
+  );
   const records = useCodeRecords(contentTypeId, repeat ? limitedItems : []);
   if (repeat) {
     // Written as items.map(...) in page code: the cards sit directly in the parent's layout, each
-    // showing its item's values. A collection the canvas cannot load (or an empty one) still
+    // showing its item's values. A collection or table the canvas cannot load (or an empty one) still
     // shows its card once to edit.
-    const samples: ReadonlyArray<Record<string, unknown>> = contentTypeId && records.length > 0 ? records : ONE_SAMPLE;
+    const appRecords = (appRowsQuery.data?.rows ?? []) as ReadonlyArray<Record<string, unknown>>;
+    const samples: ReadonlyArray<Record<string, unknown>> =
+      contentTypeId && records.length > 0
+        ? records
+        : appTable && appRecords.length > 0
+          ? appRecords
+          : ONE_SAMPLE;
     return (
       <div {...rootProps} style={{ ...rootProps.style, display: "contents" }}>
         {samples.map((item, index) => (

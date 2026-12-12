@@ -44,6 +44,10 @@ import {
   updateProfileFormComponent,
 } from "./form/authFormComponents";
 import { landingPageSections } from "./landingpage/landingPageComponents";
+import { ecommerceComponents } from "./ecommerce/ecommerceComponents";
+import { dashboardComponents } from "./dashboard/dashboardComponents";
+import { marketingComponents } from "./marketing/marketingComponents";
+import { accountComponents } from "./account/accountComponents";
 
 import type { CustomComponent } from "./types";
 
@@ -83,6 +87,10 @@ const customComponents: CustomComponent[] = [
   githubSignInButtonComponent,
   socialLoginSectionComponent,
   ...landingPageSections,
+  ...ecommerceComponents,
+  ...dashboardComponents,
+  ...marketingComponents,
+  ...accountComponents,
   ...siteTemplates,
 ];
 
@@ -101,6 +109,10 @@ const templatesOf = (items: CustomComponent[]): ElementTemplate[] =>
 
 /** Section templates grouped for the wireframe Sections library. Whole-site templates are excluded. */
 export const sectionTemplateGroups: SectionTemplateGroup[] = [
+  { id: "ecommerce", label: "E-commerce & Product", templates: templatesOf(ecommerceComponents) },
+  { id: "dashboard", label: "Dashboard & Admin", templates: templatesOf(dashboardComponents) },
+  { id: "marketing", label: "Marketing & Landing", templates: templatesOf(marketingComponents) },
+  { id: "account", label: "Account & Auth", templates: templatesOf(accountComponents) },
   { id: "navigation", label: "Navigation", templates: templatesOf([navbarComponent, navbarComponent2, navbarComponent3, navbarComponent4, navbarComponent5]) },
   { id: "header", label: "Header", templates: templatesOf([headerComponent, headerComponent2, headerComponent3]) },
   { id: "landing", label: "Hero & landing", templates: templatesOf(landingPageSections) },

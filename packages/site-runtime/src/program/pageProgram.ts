@@ -11,6 +11,8 @@ type Records = readonly Readonly<Record<string, unknown>>[];
 export interface ProgramEnv {
   /** A collection query's items, or an empty list while they are not loaded. */
   readonly collection: (query: CollectionQuery) => Records;
+  /** An App Data table's rows, or an empty list while not loaded. */
+  readonly table?: (table: string) => Records;
   /** The project's theme tokens, page code's `@/theme`. */
   readonly theme?: Readonly<Record<string, unknown>>;
   /** Optional route context for `@/route` (`useRoute`). */
@@ -91,18 +93,22 @@ const TEXT = (value: unknown): string =>
  * is empty and changes do nothing, so code that uses it still compiles and shows its empty state.
  */
 const INERT_TABLE_RESULT = Object.freeze({ ok: false, error: "Tables are not available while editing." });
-const useTable = safe(() =>
-  Object.freeze({
-    rows: Object.freeze([]),
-    total: null,
-    loading: false,
-    error: null,
-    insert: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
-    update: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
-    remove: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
-    refresh: noop,
-  }),
-);
+function makeUseTable(env: ProgramEnv): unknown {
+  return safe((table: unknown) => {
+    const name = typeof table === "string" ? table.trim() : "";
+    const rows = name && env.table ? env.table(name) : Object.freeze([]);
+    return Object.freeze({
+      rows,
+      total: rows.length,
+      loading: false,
+      error: null,
+      insert: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+      update: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+      remove: safe(() => Promise.resolve(INERT_TABLE_RESULT)),
+      refresh: noop,
+    });
+  });
+}
 
 const INERT_ACTION_RESULT = Object.freeze({ ok: false, error: "Server actions are not available while editing." });
 const useAction = safe(() =>
@@ -114,7 +120,7 @@ const useAction = safe(() =>
   }),
 );
 
-function moduleTable(env: ProgramEnv, useCollection: unknown, useRoute: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+function moduleTable(env: ProgramEnv, useCollection: unknown, useTable: unknown, useRoute: unknown): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
   const theme = env.theme ?? {};
   const clsxFn = safe((...args: unknown[]) => clsx(...(args as never[])));
   return {
@@ -138,9 +144,10 @@ function globalsFor(env: ProgramEnv): Readonly<Record<string, unknown>> {
     params: Object.freeze({ ...(env.route?.params ?? {}) }),
     navigate: noop,
   });
+  const useTable = makeUseTable(env);
   const useRoute = safe(() => routeValue);
   return {
-    __modules: moduleTable(env, useCollection, useRoute),
+    __modules: moduleTable(env, useCollection, useTable, useRoute),
     undefined,
     NaN,
     Infinity,
@@ -247,4 +254,37 @@ export function evaluatePageProgram(program: PageProgram, env: ProgramEnv): Runt
     // A malformed program renders as if it had no code.
   }
   return out;
+}
+
+/** Extracts string-literal table names passed to `useTable("...")` in a PageProgram. */
+export function programTableNames(program: PageProgram | undefined): readonly string[] {
+  if (!program) return [];
+  const tableLocals = new Set<string>(["useTable"]);
+  for (const [local, entry] of Object.entries(program.imports)) {
+    const [specifier, imported] = Array.isArray(entry) ? entry : [];
+    if (specifier === "@/data" && imported === "useTable") {
+      tableLocals.add(local);
+    }
+  }
+  const found = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (rec.k === "call" && rec.f && typeof rec.f === "object") {
+      const fn = rec.f as Record<string, unknown>;
+      const args = Array.isArray(rec.a) ? rec.a : [];
+      const first = args[0] as Record<string, unknown> | undefined;
+      if (fn.k === "id" && typeof fn.n === "string" && tableLocals.has(fn.n) && first?.k === "lit" && typeof first.v === "string" && first.v.trim()) {
+        found.add(first.v.trim());
+      }
+    }
+    for (const val of Object.values(rec)) walk(val);
+  };
+  walk(program.top);
+  walk(program.body);
+  return [...found];
 }

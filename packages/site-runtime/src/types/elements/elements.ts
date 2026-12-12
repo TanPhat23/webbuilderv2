@@ -461,6 +461,209 @@ export interface PopoverElement extends Element<"Popover", PopoverSettings> {
   elements: EditorElement[];
 }
 
+// ── Interactive Containers ──
+
+export interface TabItem {
+  id: string;
+  label: string;
+  content?: string;
+}
+
+export interface TabsSettings {
+  items?: TabItem[];
+  defaultTab?: string;
+  variant?: "underline" | "pills" | "enclosed";
+  orientation?: "horizontal" | "vertical";
+}
+
+export interface TabsElement extends Element<"Tabs", TabsSettings> {
+  elements: EditorElement[];
+}
+
+export interface AccordionItem {
+  id: string;
+  title: string;
+  content: string;
+}
+
+export interface AccordionSettings {
+  items?: AccordionItem[];
+  allowMultiple?: boolean;
+  defaultOpenIds?: string[];
+  variant?: "bordered" | "separated" | "flush";
+}
+
+export interface AccordionElement extends Element<"Accordion", AccordionSettings> {
+  elements: EditorElement[];
+}
+
+export interface CollapsibleSettings {
+  title?: string;
+  defaultOpen?: boolean;
+  disabled?: boolean;
+}
+
+export interface CollapsibleElement extends Element<"Collapsible", CollapsibleSettings> {
+  elements: EditorElement[];
+}
+
+// ── Modern UI Primitives ──
+
+export type BadgeVariant =
+  | "default"
+  | "secondary"
+  | "outline"
+  | "destructive"
+  | "success"
+  | "warning";
+
+export interface BadgeSettings {
+  variant?: BadgeVariant;
+  size?: "sm" | "md" | "lg";
+  dot?: boolean;
+}
+
+export interface BadgeElement extends Element<"Badge", BadgeSettings> {}
+
+export interface AvatarSettings {
+  initials?: string;
+  alt?: string;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  shape?: "circle" | "rounded" | "square";
+  status?: "none" | "online" | "offline" | "busy" | "away";
+}
+
+export interface AvatarElement extends Element<"Avatar", AvatarSettings> {
+  src?: string;
+}
+
+export type AlertVariant = "info" | "success" | "warning" | "destructive";
+
+export interface AlertSettings {
+  variant?: AlertVariant;
+  title?: string;
+  dismissible?: boolean;
+  showIcon?: boolean;
+}
+
+export interface AlertElement extends Element<"Alert", AlertSettings> {}
+
+export interface BreadcrumbItem {
+  id: string;
+  label: string;
+  href?: string;
+}
+
+export interface BreadcrumbSettings {
+  items?: BreadcrumbItem[];
+  separator?: "/" | ">" | "›" | "•";
+}
+
+export interface BreadcrumbElement extends Element<"Breadcrumb", BreadcrumbSettings> {}
+
+export interface SkeletonSettings {
+  variant?: "text" | "circle" | "rect" | "card";
+  lines?: number;
+  animated?: boolean;
+}
+
+export interface SkeletonElement extends Element<"Skeleton", SkeletonSettings> {}
+
+// ── Rich Form Controls ──
+
+export interface SwitchSettings {
+  name?: string;
+  label?: string;
+  checked?: boolean;
+  defaultChecked?: boolean;
+  disabled?: boolean;
+  size?: "sm" | "md" | "lg";
+}
+
+export interface SwitchElement extends Element<"Switch", SwitchSettings> {}
+
+export interface SliderSettings {
+  name?: string;
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  defaultValue?: number;
+  showValue?: boolean;
+  unit?: string;
+  disabled?: boolean;
+}
+
+export interface SliderElement extends Element<"Slider", SliderSettings> {}
+
+export interface RatingSettings {
+  name?: string;
+  value?: number;
+  max?: number;
+  readonly?: boolean;
+  size?: "sm" | "md" | "lg";
+  showValue?: boolean;
+  color?: string;
+}
+
+export interface RatingElement extends Element<"Rating", RatingSettings> {}
+
+export interface FileUploadSettings {
+  name?: string;
+  label?: string;
+  description?: string;
+  accept?: string;
+  multiple?: boolean;
+  maxSizeMb?: number;
+  disabled?: boolean;
+}
+
+export interface FileUploadElement extends Element<"FileUpload", FileUploadSettings> {}
+
+// ── Data Viz & Motion ──
+
+export interface ChartDataPoint {
+  label: string;
+  value: number;
+  color?: string;
+}
+
+export interface ChartSettings {
+  chartType?: "bar" | "line" | "area" | "donut";
+  title?: string;
+  data?: ChartDataPoint[];
+  showValues?: boolean;
+  showLegend?: boolean;
+  showGrid?: boolean;
+  height?: number;
+  accentColor?: string;
+}
+
+export interface ChartElement extends Element<"Chart", ChartSettings> {}
+
+export interface MarqueeSettings {
+  speed?: number;
+  direction?: "left" | "right";
+  pauseOnHover?: boolean;
+  gap?: number;
+  items?: string[];
+}
+
+export interface MarqueeElement extends Element<"Marquee", MarqueeSettings> {
+  elements: EditorElement[];
+}
+
+export interface CountdownSettings {
+  targetDate?: string;
+  label?: string;
+  variant?: "boxes" | "inline" | "minimal";
+  showDays?: boolean;
+  showSeconds?: boolean;
+  completedText?: string;
+}
+
+export interface CountdownElement extends Element<"Countdown", CountdownSettings> {}
+
 export type EditorElement = ElementTypeMap[ElementType];
 
 export type ElementTypeMap = {
@@ -501,4 +704,19 @@ export type ElementTypeMap = {
   CMSContentItem: CMSContentItemElement;
   CMSContentGrid: CMSContentGridElement;
   Carousel: CarouselElement;
+  Tabs: TabsElement;
+  Accordion: AccordionElement;
+  Collapsible: CollapsibleElement;
+  Badge: BadgeElement;
+  Avatar: AvatarElement;
+  Alert: AlertElement;
+  Breadcrumb: BreadcrumbElement;
+  Skeleton: SkeletonElement;
+  Switch: SwitchElement;
+  Slider: SliderElement;
+  Rating: RatingElement;
+  FileUpload: FileUploadElement;
+  Chart: ChartElement;
+  Marquee: MarqueeElement;
+  Countdown: CountdownElement;
 };

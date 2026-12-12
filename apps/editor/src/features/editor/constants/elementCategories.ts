@@ -1,95 +1,42 @@
-import type { ElementType } from "@/features/editor/constants/elements";
+import {
+  ELEMENT_SPEC_CATEGORIES,
+  getElementTypesByCategory,
+  type ElementSpecCategory,
+} from "@webbuilder/site-runtime/types/elements";
 import elementHolders from "@/features/editor/constants/elements";
 
 export interface ElementCategoryDefinition {
-  readonly id: string;
+  readonly id: ElementSpecCategory;
   readonly label: string;
-  readonly elements: readonly ElementType[];
+  readonly elements: readonly string[];
 }
 
-export const ELEMENT_CATEGORIES = [
-  {
-    id: "structure",
-    label: "Structure",
-    elements: [
-      "Container" as ElementType, // For backward compatibility / alias if used
-      "Section",
-      "Frame",
-      "Grid" as ElementType,
-      "Columns" as ElementType,
-      "Article",
-      "Aside",
-      "Header",
-      "Footer",
-      "Nav",
-    ],
-  },
-  {
-    id: "overlays",
-    label: "Overlays",
-    elements: ["Dialog", "Drawer", "Popover"],
-  },
-  {
-    id: "typography",
-    label: "Typography",
-    elements: [
-      "Heading",
-      "Text",
-      "Span",
-      "Label",
-      "Blockquote",
-      "Code",
-      "Link",
-    ],
-  },
-  {
-    id: "media",
-    label: "Media & Embed",
-    elements: [
-      "Image",
-      "Video",
-      "Audio",
-      "Icon",
-      "IFrame",
-      "Separator",
-    ],
-  },
-  {
-    id: "forms",
-    label: "Forms & Inputs",
-    elements: [
-      "Button",
-      "Input",
-      "Form",
-      "Checkbox",
-      "Radio",
-      "Select",
-      "Textarea",
-      "Progress",
-    ],
-  },
-  {
-    id: "data",
-    label: "Data",
-    elements: [
-      "CMSContentGrid",
-      "CMSContentItem",
-      "CMSContentList",
-      "Carousel",
-      "Table",
-      "List",
-    ],
-  },
-] as const satisfies readonly ElementCategoryDefinition[];
+const LEGACY_CATEGORY_ALIASES: Partial<
+  Readonly<Record<ElementSpecCategory, readonly string[]>>
+> = {
+  structure: ["Container", "Grid", "Columns"],
+};
 
-export type ElementCategoryId = (typeof ELEMENT_CATEGORIES)[number]["id"];
+export const ELEMENT_CATEGORIES: readonly ElementCategoryDefinition[] =
+  ELEMENT_SPEC_CATEGORIES.map(({ id, label }) => ({
+    id,
+    label,
+    elements: [
+      ...(LEGACY_CATEGORY_ALIASES[id] ?? []),
+      ...getElementTypesByCategory(id),
+    ],
+  }));
+
+export type ElementCategoryId = ElementSpecCategory;
 
 /**
  * Filter valid elements configured for a given category key that exist in elementHolders
  */
 export function getElementsForCategory(categoryKey: string): typeof elementHolders {
   const category = ELEMENT_CATEGORIES.find(
-    (cat) => cat.id === categoryKey || cat.label.toLowerCase() === categoryKey.toLowerCase(),
+    (cat) =>
+      cat.id === categoryKey ||
+      cat.label.toLowerCase() === categoryKey.toLowerCase(),
   );
   if (!category) {
     return [];

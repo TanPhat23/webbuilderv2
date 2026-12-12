@@ -22,6 +22,21 @@ import MediaView from "./views/MediaView";
 import DialogView from "./views/DialogView";
 import DrawerView from "./views/DrawerView";
 import PopoverView from "./views/PopoverView";
+import TabsView from "./views/TabsView";
+import AccordionView from "./views/AccordionView";
+import CollapsibleView from "./views/CollapsibleView";
+import BadgeView from "./views/BadgeView";
+import AvatarView from "./views/AvatarView";
+import AlertView from "./views/AlertView";
+import BreadcrumbView from "./views/BreadcrumbView";
+import SkeletonView from "./views/SkeletonView";
+import SwitchView from "./views/SwitchView";
+import SliderView from "./views/SliderView";
+import RatingView from "./views/RatingView";
+import FileUploadView from "./views/FileUploadView";
+import ChartView from "./views/ChartView";
+import MarqueeView from "./views/MarqueeView";
+import CountdownView from "./views/CountdownView";
 
 function lazyView<E extends EditorElement>(load: () => Promise<{ default: ComponentType<ViewProps<E>> }>) {
   const View = lazy(load);
@@ -70,6 +85,21 @@ const views: Views = {
   Heading: TextView,
   Label: TextView,
   Span: TextView,
+  Tabs: TabsView,
+  Accordion: AccordionView,
+  Collapsible: CollapsibleView,
+  Badge: BadgeView,
+  Avatar: AvatarView,
+  Alert: AlertView,
+  Breadcrumb: BreadcrumbView,
+  Skeleton: SkeletonView,
+  Switch: SwitchView,
+  Slider: SliderView,
+  Rating: RatingView,
+  FileUpload: FileUploadView,
+  Chart: ChartView,
+  Marquee: MarqueeView,
+  Countdown: CountdownView,
 };
 
 export function getView(type: ElementType): ComponentType<ViewProps> | undefined {

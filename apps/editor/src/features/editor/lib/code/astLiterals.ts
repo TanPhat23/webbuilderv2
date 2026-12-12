@@ -239,6 +239,16 @@ export function splitChildren(
           bad.loc ?? child.loc,
         );
       }
+      let containsJsx = false;
+      t.traverseFast(child.expression, (n) => {
+        if (t.isJSXElement(n) || t.isJSXFragment(n)) containsJsx = true;
+      });
+      if (containsJsx) {
+        throw new CodeError(
+          "Unsupported JSX expression inside element children. Use {cond && <El />} for conditional elements or {items.map(...)} for lists.",
+          child.loc,
+        );
+      }
       if (!opts.allowDynamicText) {
         throw new CodeError("Dynamic expressions can't be converted to visual elements.", child.loc);
       }

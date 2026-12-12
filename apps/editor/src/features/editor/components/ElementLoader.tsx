@@ -2,9 +2,12 @@ import { CollectionCacheProvider } from "@webbuilder/site-runtime/preview/collec
 import { useCanvasCollections } from "@/features/editor/hooks/useCanvasCollections";
 import React from "react";
 import { Link, useParams } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { ProgramBindingsProvider } from "@webbuilder/site-runtime/preview/ProgramBindings";
+import { ProgramBindingsProvider, type CanvasAppTables } from "@webbuilder/site-runtime/preview/ProgramBindings";
+import { programTableNames } from "@webbuilder/site-runtime/program/pageProgram";
+import { queryAppRows } from "@/features/appdata/api/appdata.api";
+import { appDataKeys } from "@/features/appdata/query-keys";
 import { useElements, useEventModeStore } from "@/features/editor";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { readPageCodePreamble } from "@/features/editor/lib/code/runtimePersistence";
@@ -120,6 +123,22 @@ function RootElementLoader({
   const persistedCode = pageId ? readPageCodePreamble(pages, pageId) : undefined;
   const program = persistedCode?.program;
   const canvasCollections = useCanvasCollections(projectId, program, project?.styles);
+  const tableNames = React.useMemo(() => programTableNames(program), [program]);
+  const tableQueries = useQueries({
+    queries: tableNames.map((table) => ({
+      queryKey: appDataKeys.rowQuery(projectId ?? "", table, { limit: 24 }),
+      queryFn: () => queryAppRows({ data: { projectId: projectId ?? "", query: { table, limit: 24 } } }),
+      enabled: Boolean(projectId && program),
+    })),
+  });
+  const canvasAppTables = React.useMemo<CanvasAppTables>(() => {
+    const out: Record<string, readonly Readonly<Record<string, unknown>>[]> = {};
+    tableNames.forEach((name, idx) => {
+      const rows = tableQueries[idx]?.data?.rows;
+      if (Array.isArray(rows)) out[name] = rows as ReadonlyArray<Record<string, unknown>>;
+    });
+    return out;
+  }, [tableNames, tableQueries]);
 
   const renderChildElements = React.useCallback(
     (nestedElements: EditorElement[], nestedData?: Record<string, unknown>) => (
@@ -169,7 +188,7 @@ function RootElementLoader({
               if (pageId && program) {
                 return (
                   <CollectionCacheProvider seed={canvasCollections}>
-                    <ProgramBindingsProvider program={program} theme={project?.styles}>
+                    <ProgramBindingsProvider program={program} theme={project?.styles} tables={canvasAppTables}>
                       {content}
                     </ProgramBindingsProvider>
                   </CollectionCacheProvider>

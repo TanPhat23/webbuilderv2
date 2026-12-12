@@ -37,6 +37,7 @@ import {
 } from "./normalize/unrollStaticJsx";
 import {
   collectionSourcesOf,
+  tableSourcesOf,
   convertElement,
   indexById,
   keepUnsupported,
@@ -506,6 +507,7 @@ export function parseCode(
         componentPropSlots,
         boundIdentifiers: scope.boundIdentifiers,
         collectionSources: collectionSourcesOf(page.fn),
+        tableSources: tableSourcesOf(page.fn),
         initialStateValues: scope.initialStateValues,
         staticConsts: scope.staticConsts,
       };

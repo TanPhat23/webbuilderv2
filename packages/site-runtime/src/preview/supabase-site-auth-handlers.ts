@@ -36,6 +36,12 @@ import {
   verifySameOriginRequest,
   type AuthenticatedCookieSession,
 } from "./supabase-site-auth";
+import {
+  nativeChangePassword,
+  nativeSignInWithPassword,
+  nativeSignUp,
+  nativeUpdateProfile,
+} from "./native-site-auth";
 
 export type ProjectAuthConfigLoader = (
   projectId: string,
@@ -296,7 +302,15 @@ export async function handleLogin(
   if (!prepared.ok) return prepared.response;
 
   const { data, cfg } = prepared;
-  const result = await supabaseSignInWithPassword(cfg, data.email, data.password);
+  const result =
+    cfg.provider === "webbuilder"
+      ? await nativeSignInWithPassword(
+          cfg.apiBaseUrl ?? "",
+          data.projectId,
+          data.email,
+          data.password,
+        )
+      : await supabaseSignInWithPassword(cfg, data.email, data.password);
   if (!result.ok) {
     return jsonError(result.message, result.status);
   }
@@ -329,18 +343,22 @@ export async function handleSignup(
 
   const { data, cfg } = prepared;
   const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
-  const callbackUrl = buildMagicLinkCallbackUrl(
-    request,
-    data.projectId,
-    redirectTo,
-  );
-  const result = await supabaseSignUp(
-    cfg,
-    data.email,
-    data.password,
-    data.name,
-    callbackUrl,
-  );
+  const result =
+    cfg.provider === "webbuilder"
+      ? await nativeSignUp(
+          cfg.apiBaseUrl ?? "",
+          data.projectId,
+          data.email,
+          data.password,
+          data.name,
+        )
+      : await supabaseSignUp(
+          cfg,
+          data.email,
+          data.password,
+          data.name,
+          buildMagicLinkCallbackUrl(request, data.projectId, redirectTo),
+        );
   if (!result.ok) {
     return jsonError(result.message, result.status);
   }
@@ -617,6 +635,34 @@ export async function handleUpdateProfile(
     metadata.avatar_url = normalizedAvatar;
   }
 
+  if (cfg.provider === "webbuilder") {
+    const updated = await nativeUpdateProfile(
+      cfg.apiBaseUrl ?? "",
+      data.projectId,
+      session.accessToken,
+      {
+        ...(hasName ? { name: data.name } : {}),
+        ...(nextEmail ? { email: nextEmail } : {}),
+      },
+    );
+    if (!updated.ok) {
+      return jsonError(updated.message, updated.status, sessionHeader);
+    }
+    const cookie = buildSessionSetCookie(
+      data.projectId,
+      updated.session,
+      isSecureRequest(request),
+    );
+    return jsonOk(
+      {
+        ok: true,
+        user: updated.session.user ?? session.user,
+        emailChangePending: false,
+      },
+      { "Set-Cookie": cookie },
+    );
+  }
+
   const emailRedirectTo = nextEmail
     ? buildMagicLinkCallbackUrl(
         request,
@@ -682,6 +728,29 @@ export async function handleChangePassword(
       400,
       sessionHeader,
     );
+  }
+
+  if (cfg.provider === "webbuilder") {
+    const updated = await nativeChangePassword(
+      cfg.apiBaseUrl ?? "",
+      data.projectId,
+      session.accessToken,
+      data.currentPassword,
+      data.newPassword,
+    );
+    if (!updated.ok) {
+      return jsonError(updated.message, updated.status, sessionHeader);
+    }
+    const headers = updated.session
+      ? {
+          "Set-Cookie": buildSessionSetCookie(
+            data.projectId,
+            updated.session,
+            isSecureRequest(request),
+          ),
+        }
+      : sessionHeader;
+    return jsonOk({ ok: true, user: updated.session?.user ?? session.user }, headers);
   }
 
   const verified = await supabaseSignInWithPassword(

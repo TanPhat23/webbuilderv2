@@ -455,6 +455,14 @@ export function lowerShadcnElement(
   if (!t.isJSXIdentifier(node.openingElement.name)) return node;
   const shadcnName = activeShadcnTags.get(node.openingElement.name.name);
   if (!shadcnName || !Object.hasOwn(SHADCN_SPECS, shadcnName)) return node;
+  if (
+    (shadcnName === "Badge" || shadcnName === "Alert") &&
+    node.openingElement.attributes.some(
+      (a) => t.isJSXAttribute(a) && attributeName(a) === "data-element-id",
+    )
+  ) {
+    return node;
+  }
   const spec = SHADCN_SPECS[shadcnName];
   if (!spec) return node;
 

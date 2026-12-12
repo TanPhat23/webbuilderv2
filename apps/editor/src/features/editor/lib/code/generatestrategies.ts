@@ -93,6 +93,36 @@ function invokeCodec(element: EditorElement, ctx: GenerateNodeContext): t.JSXEle
       return ELEMENT_CODECS.CMSContentGrid.generate(element, ctx);
     case "Carousel":
       return ELEMENT_CODECS.Carousel.generate(element, ctx);
+    case "Tabs":
+      return ELEMENT_CODECS.Tabs.generate(element, ctx);
+    case "Accordion":
+      return ELEMENT_CODECS.Accordion.generate(element, ctx);
+    case "Collapsible":
+      return ELEMENT_CODECS.Collapsible.generate(element, ctx);
+    case "Badge":
+      return ELEMENT_CODECS.Badge.generate(element, ctx);
+    case "Avatar":
+      return ELEMENT_CODECS.Avatar.generate(element, ctx);
+    case "Alert":
+      return ELEMENT_CODECS.Alert.generate(element, ctx);
+    case "Breadcrumb":
+      return ELEMENT_CODECS.Breadcrumb.generate(element, ctx);
+    case "Skeleton":
+      return ELEMENT_CODECS.Skeleton.generate(element, ctx);
+    case "Switch":
+      return ELEMENT_CODECS.Switch.generate(element, ctx);
+    case "Slider":
+      return ELEMENT_CODECS.Slider.generate(element, ctx);
+    case "Rating":
+      return ELEMENT_CODECS.Rating.generate(element, ctx);
+    case "FileUpload":
+      return ELEMENT_CODECS.FileUpload.generate(element, ctx);
+    case "Chart":
+      return ELEMENT_CODECS.Chart.generate(element, ctx);
+    case "Marquee":
+      return ELEMENT_CODECS.Marquee.generate(element, ctx);
+    case "Countdown":
+      return ELEMENT_CODECS.Countdown.generate(element, ctx);
   }
 }
 
