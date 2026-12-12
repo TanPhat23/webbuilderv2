@@ -277,6 +277,7 @@ export function AgentHost(): null {
             ...(options?.slug !== undefined ? { Slug: options.slug } : {}),
             ...(options?.contentTypeId !== undefined ? { ContentTypeId: options.contentTypeId } : {}),
             ...(options?.requireAuth !== undefined ? { RequireAuth: options.requireAuth } : {}),
+            ...(options?.allowedRoles !== undefined ? { AllowedRoles: [...options.allowedRoles] } : {}),
             ProjectId: id,
             Styles: {},
             Type: options?.type ?? "sp",
@@ -291,6 +292,7 @@ export function AgentHost(): null {
           type: page.Type,
           contentTypeId: page.ContentTypeId,
           requireAuth: page.RequireAuth,
+          allowedRoles: page.AllowedRoles,
         };
       },
       openPage: async (pageId) => {

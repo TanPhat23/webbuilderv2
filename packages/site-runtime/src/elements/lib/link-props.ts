@@ -1,7 +1,12 @@
 import type React from "react";
 import type { ButtonElement, LinkElement } from "../../types/elements";
 import type { SiteNavigationContextValue } from "../context/SiteNavigationContext";
-import { interpolateHref, pageRoutePath, resolveSiteHref } from "../../lib/site-routing";
+import {
+  interpolateHref,
+  normalizeRoutePath,
+  pageRoutePath,
+  resolveSiteHref,
+} from "../../lib/site-routing";
 
 const protocols = new Set(["http:", "https:", "mailto:", "tel:"]);
 const targets = new Set(["_self", "_blank", "_parent", "_top"]);
@@ -10,7 +15,21 @@ export interface PreviewLinkProps {
   readonly href: string;
   readonly target: string | undefined;
   readonly rel: string | undefined;
+  readonly "aria-current"?: "page";
+  readonly "data-active"?: "true";
   readonly onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+}
+
+function isInternalRouteActive(
+  currentPath: string,
+  targetSlug: string | undefined,
+): boolean {
+  const current = normalizeRoutePath(currentPath);
+  const target = normalizeRoutePath(targetSlug ?? "/");
+  if (target === "/") {
+    return current === "/";
+  }
+  return current === target || current.startsWith(`${target}/`);
 }
 
 function expandDynamicPageQueryHref(
@@ -73,14 +92,22 @@ export function previewLinkProps(
   const canSpaNavigate =
     resolved.kind === "internal" && (!target || target === "_self");
 
+  const active =
+    resolved.kind === "internal" &&
+    !rawHref.startsWith("#") &&
+    isInternalRouteActive(siteNav.currentPath, rawHref.split(/[?#]/)[0]);
+  const activeProps: Pick<PreviewLinkProps, "aria-current" | "data-active"> =
+    active ? { "aria-current": "page", "data-active": "true" } : {};
+
   if (!canSpaNavigate) {
-    return { href: resolved.href, target, rel: relValue };
+    return { href: resolved.href, target, rel: relValue, ...activeProps };
   }
 
   return {
     href: resolved.href,
     target,
     rel: relValue,
+    ...activeProps,
     onClick: (event: React.MouseEvent<HTMLAnchorElement>): void => {
       if (
         event.metaKey ||

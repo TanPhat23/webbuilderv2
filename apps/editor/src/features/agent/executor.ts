@@ -60,6 +60,7 @@ export interface CreatePageOptions {
   readonly slug?: string;
   readonly contentTypeId?: string;
   readonly requireAuth?: boolean;
+  readonly allowedRoles?: readonly string[];
 }
 
 export interface CreatedPageSummary {
@@ -69,6 +70,7 @@ export interface CreatedPageSummary {
   readonly type?: string;
   readonly contentTypeId?: string | null;
   readonly requireAuth?: boolean;
+  readonly allowedRoles?: readonly string[];
 }
 
 interface AgentComponents extends ComponentSource {
@@ -279,16 +281,29 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
         requireAuth = args.requireAuth;
       }
 
+      let allowedRoles: string[] | undefined;
+      if (args.allowedRoles !== undefined) {
+        if (!Array.isArray(args.allowedRoles) || args.allowedRoles.some((r) => typeof r !== "string" || !r.trim())) {
+          return error("invalid_edit", "Nothing was done.", [{ path: "allowedRoles", message: "must be an array of non-empty role names" }]);
+        }
+        allowedRoles = [...new Set(args.allowedRoles.map((r) => r.trim().toLowerCase()))].slice(0, 20);
+        if (allowedRoles.length > 0 && requireAuth === undefined) {
+          requireAuth = true;
+        }
+      }
+
       const options: CreatePageOptions | undefined =
         pageType !== undefined ||
         normalizedSlug !== undefined ||
         contentTypeId !== undefined ||
-        requireAuth !== undefined
+        requireAuth !== undefined ||
+        allowedRoles !== undefined
           ? {
               ...(pageType !== undefined ? { type: pageType } : {}),
               ...(normalizedSlug !== undefined ? { slug: normalizedSlug } : {}),
               ...(contentTypeId !== undefined ? { contentTypeId } : {}),
               ...(requireAuth !== undefined ? { requireAuth } : {}),
+              ...(allowedRoles !== undefined ? { allowedRoles } : {}),
             }
           : undefined;
 
@@ -306,6 +321,7 @@ export function createExecutor(host: AgentHost): (req: AgentRequest) => Promise<
           ...(page.type !== undefined ? { type: page.type } : {}),
           ...(page.contentTypeId ? { contentTypeId: page.contentTypeId } : {}),
           ...(page.requireAuth ? { requireAuth: true } : {}),
+          ...(page.allowedRoles && page.allowedRoles.length > 0 ? { allowedRoles: page.allowedRoles } : {}),
           opened,
           note: opened
             ? "The editor is loading the new page. If the next call says editor_not_ready or no_editor_session, wait a moment and retry."

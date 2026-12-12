@@ -1,9 +1,14 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useSiteNavigationOptional } from "../elements/context/SiteNavigationContext";
+import { normalizeRoutePath } from "../lib/site-routing";
 
 export interface RouteNavigateOptions {
   readonly newTab?: boolean;
   readonly replace?: boolean;
+}
+
+export interface RouteIsActiveOptions {
+  readonly exact?: boolean;
 }
 
 export interface RouteHandle {
@@ -13,6 +18,8 @@ export interface RouteHandle {
   readonly params: Readonly<Record<string, string>>;
   /** Navigates to another page on this site. */
   readonly navigate: (href: string, opts?: RouteNavigateOptions) => void;
+  /** Returns true when `href` matches the active route path. */
+  readonly isActive: (href: string, opts?: RouteIsActiveOptions) => boolean;
 }
 
 const EMPTY_PARAMS: Readonly<Record<string, string>> = Object.freeze({});
@@ -37,5 +44,21 @@ export function useRoute(): RouteHandle {
     return rawParams ?? EMPTY_PARAMS;
   }, [rawParams, itemSlug]);
 
-  return useMemo(() => ({ pathname, params, navigate }), [pathname, params, navigate]);
+  const isActive = useCallback(
+    (href: string, opts?: RouteIsActiveOptions): boolean => {
+      const cleanHref = href.split(/[?#]/)[0] ?? "/";
+      const current = normalizeRoutePath(pathname);
+      const target = normalizeRoutePath(cleanHref);
+      if (opts?.exact || target === "/") {
+        return current === target;
+      }
+      return current === target || current.startsWith(`${target}/`);
+    },
+    [pathname],
+  );
+
+  return useMemo(
+    () => ({ pathname, params, navigate, isActive }),
+    [pathname, params, navigate, isActive],
+  );
 }

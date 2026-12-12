@@ -22,7 +22,10 @@ import {
   type OAuthProvider,
 } from "@webbuilder/site-runtime/auth";
 
+import { SiteUsersManager } from "./SiteUsersManager";
+
 interface AuthTabProps {
+  readonly projectId: string;
   readonly authEnabled: boolean;
   readonly authProvider: "webbuilder" | "supabase";
   readonly supabaseUrl: string;
@@ -64,6 +67,7 @@ function readBooleanField(body: unknown, key: string): boolean {
 }
 
 export function AuthTab({
+  projectId,
   authEnabled,
   authProvider,
   supabaseUrl,
@@ -388,6 +392,10 @@ export function AuthTab({
           </CardContent>
         )}
       </Card>
+
+      {authEnabled && authProvider === "webbuilder" && projectId && (
+        <SiteUsersManager projectId={projectId} disabled={disabled} />
+      )}
     </div>
   );
 }

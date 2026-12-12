@@ -382,6 +382,7 @@ export function ProjectSettings({
       case "auth":
         return (
           <AuthTab
+            projectId={projectId}
             authEnabled={Boolean(state.authEnabled)}
             authProvider={state.authProvider ?? "webbuilder"}
             supabaseUrl={state.supabaseUrl ?? ""}
