@@ -180,13 +180,16 @@ export function CodeBindingsProvider({
     if (!code) return;
     let cancelled = false;
     import("./codeRuntime").then(
-      (runtime) => {
+      async (runtime) => {
         if (cancelled) return;
         try {
-          const run = runtime.loadCompiledBindingsHook(code, themeTokens);
-          if (run) setLoaded({ key: runKey, run });
+          const run = await runtime.loadCompiledBindingsHookAsync(
+            code,
+            themeTokens,
+          );
+          if (!cancelled && run) setLoaded({ key: runKey, run });
         } catch (error) {
-          report(runKey, error);
+          if (!cancelled) report(runKey, error);
         }
       },
       (error: unknown) => {

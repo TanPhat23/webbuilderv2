@@ -6,6 +6,7 @@ import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import {
   RUNTIME_ALLOWED_MODULES,
   createRuntimeRequire,
+  preloadRuntimeModules,
   runtimeCn,
 } from "../packages/site-runtime/src/preview/codeRuntimeModules";
 import { loadCompiledBindingsHook } from "../packages/site-runtime/src/preview/codeRuntime";
@@ -13,8 +14,9 @@ import { applyRuntimeText, mergeRuntimeElementProps } from "../packages/site-run
 import { CodeBindingsProvider, readThemeTokens } from "../packages/site-runtime/src/preview/CodeBindingsContext";
 import PreviewElementLoader from "../packages/site-runtime/src/preview/PreviewElementLoader";
 
-test("createRuntimeRequire resolves every allowlisted module and nothing else", () => {
-  const require = createRuntimeRequire({ primary: "#111" });
+test("createRuntimeRequire resolves every allowlisted module and nothing else", async () => {
+  const preloaded = await preloadRuntimeModules(RUNTIME_ALLOWED_MODULES);
+  const require = createRuntimeRequire({ primary: "#111" }, preloaded);
   for (const specifier of RUNTIME_ALLOWED_MODULES) assert.equal(typeof require(specifier), "object", specifier);
   assert.equal(typeof require("react").useState, "function");
   assert.equal(require("react").default, require("react").default);

@@ -1,6 +1,27 @@
 import type { CSSProperties } from "react";
-import { get, isNull, isNumber, isUndefined, includes } from "lodash-es";
 import type { ResponsiveStyles } from "../../types/elements";
+
+function get(obj: Partial<CSSProperties>, key: string): unknown {
+  return Object.hasOwn(obj, key)
+    ? (obj as Readonly<Record<string, unknown>>)[key]
+    : undefined;
+}
+
+function isNull(value: unknown): value is null {
+  return value === null;
+}
+
+function isUndefined(value: unknown): value is undefined {
+  return value === undefined;
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number";
+}
+
+function includes(list: readonly string[], item: string): boolean {
+  return list.includes(item);
+}
 
 const SPACING_ENTRIES: ReadonlyArray<readonly [string, string]> = [
   ["padding", "p"],

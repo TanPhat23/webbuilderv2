@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { EditorElement } from "../../types/global.type";
 import type { Step } from "../schema";
@@ -11,7 +11,8 @@ import {
   type ImageErrorState,
 } from "../hooks/useInteractionEvents";
 import { useVisibleInteractions } from "../hooks/useVisibleInteractions";
-import RunLogPanel from "./RunLogPanel";
+
+const RunLogPanel = lazy(() => import("./RunLogPanel"));
 
 const NO_VARIABLES: Record<string, VariableDef> = {};
 const NO_FLOWS: Record<string, { do: Step[] }> = {};
@@ -121,7 +122,12 @@ export function InteractionHost({
         {children}
       </div>
       {portalMounted && showLog && enabled && !cleanMode
-        ? createPortal(<RunLogPanel />, document.body)
+        ? createPortal(
+            <Suspense fallback={null}>
+              <RunLogPanel />
+            </Suspense>,
+            document.body,
+          )
         : null}
     </VariableStoreContext.Provider>
   );

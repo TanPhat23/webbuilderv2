@@ -1,4 +1,11 @@
-import { createRuntimeRequire, runtimeCn } from "./codeRuntimeModules";
+import {
+  createRuntimeRequire,
+  extractRequiredSpecifiers,
+  preloadRuntimeModules,
+  runtimeCn,
+  type RuntimeModule,
+} from "./codeRuntimeModules";
+import type { RuntimeModuleSpecifier } from "./codeRuntimeContract";
 
 import {
   resolveElementBindings,
@@ -44,6 +51,7 @@ export function compiledFactoryCacheSize(): number {
 export function loadCompiledBindingsHook(
   compiledJs: string,
   themeTokens: Readonly<Record<string, unknown>>,
+  preloaded?: ReadonlyMap<RuntimeModuleSpecifier, RuntimeModule>,
 ): CompiledBindingsHook | null {
   if (typeof window === "undefined" || !compiledJs.trim()) return null;
   const key = cacheKey(compiledJs, themeTokens);
@@ -54,7 +62,10 @@ export function loadCompiledBindingsHook(
     return cached;
   }
   const factory = new Function("__require", "__cn", compiledJs);
-  const produced: unknown = factory(createRuntimeRequire(themeTokens), runtimeCn);
+  const produced: unknown = factory(
+    createRuntimeRequire(themeTokens, preloaded),
+    runtimeCn,
+  );
   if (typeof produced !== "function") {
     throw new Error("Compiled page code did not produce a bindings hook.");
   }
@@ -65,4 +76,19 @@ export function loadCompiledBindingsHook(
     if (!oldest.done) factoryCache.delete(oldest.value);
   }
   return hook;
+}
+
+/**
+ * Preloads only the optional heavy runtime modules referenced by `compiledJs`
+ * and then instantiates the compiled bindings hook.
+ */
+export async function loadCompiledBindingsHookAsync(
+  compiledJs: string,
+  themeTokens: Readonly<Record<string, unknown>>,
+): Promise<CompiledBindingsHook | null> {
+  if (typeof window === "undefined" || !compiledJs.trim()) return null;
+  const preloaded = await preloadRuntimeModules(
+    extractRequiredSpecifiers(compiledJs),
+  );
+  return loadCompiledBindingsHook(compiledJs, themeTokens, preloaded);
 }
