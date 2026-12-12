@@ -24,6 +24,7 @@ import {
 
 import { SiteUsersManager } from "./SiteUsersManager";
 import { SupabaseConnectPanel } from "./SupabaseConnectPanel";
+import { SupabaseUsersManager } from "./SupabaseUsersManager";
 
 interface AuthTabProps {
   readonly projectId: string;
@@ -432,6 +433,14 @@ export function AuthTab({
 
       {authEnabled && authProvider === "webbuilder" && projectId && (
         <SiteUsersManager projectId={projectId} disabled={disabled} />
+      )}
+
+      {authEnabled && authProvider === "supabase" && projectId && (
+        <SupabaseUsersManager
+          projectId={projectId}
+          supabaseUrl={supabaseUrl}
+          disabled={disabled}
+        />
       )}
     </div>
   );

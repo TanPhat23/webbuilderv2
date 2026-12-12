@@ -49,6 +49,15 @@ export interface UpdateSupabaseEmailBrandingPayload {
   readonly applyWhiteLabelTemplates: boolean;
 }
 
+export interface SupabaseUserSummary {
+  readonly id: string;
+  readonly email: string;
+  readonly name?: string;
+  readonly roles: readonly string[];
+  readonly emailVerified: boolean;
+  readonly createdAt?: string;
+}
+
 function apiUrl(path: string): string {
   return new URLBuilder("api").setPath(path).build();
 }
@@ -119,4 +128,36 @@ export async function updateSupabaseEmailConfig(
     apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/email-config`),
     payload,
   );
+}
+
+export async function listSupabaseUsers(
+  projectId: string,
+  projectRef?: string,
+): Promise<readonly SupabaseUserSummary[]> {
+  const base = apiUrl(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/users`,
+  );
+  const url = projectRef
+    ? `${base}?projectRef=${encodeURIComponent(projectRef)}`
+    : base;
+  const res = await apiClient.get<{ readonly users?: readonly SupabaseUserSummary[] }>(url);
+  return Array.isArray(res?.users) ? res.users : [];
+}
+
+export async function updateSupabaseUserRoles(
+  projectId: string,
+  userId: string,
+  roles: readonly string[],
+  projectRef?: string,
+): Promise<SupabaseUserSummary> {
+  const res = await apiClient.patch<
+    { readonly user: SupabaseUserSummary },
+    { readonly roles: readonly string[]; readonly projectRef?: string }
+  >(
+    apiUrl(
+      `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/users/${encodeURIComponent(userId)}/roles`,
+    ),
+    { roles, ...(projectRef ? { projectRef } : {}) },
+  );
+  return res.user;
 }
