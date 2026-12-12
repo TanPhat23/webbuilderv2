@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addColumn,
+  addIndex,
   addTable,
   defaultColumn,
+  hasSingleColumnIndex,
   isValidName,
   nameProblem,
   newId,
   removeColumn,
+  removeIndex,
   removeTable,
   setAccess,
+  toggleSingleColumnIndex,
   toName,
   updateColumn,
+  updateIndex,
   validateSchema,
 } from "../apps/editor/src/features/appdata/lib/schema-editing";
 import type { AppSchema } from "../apps/editor/src/features/appdata/interfaces/appdata.interface";
@@ -142,4 +147,32 @@ test("validation finds what the server would reject", () => {
   }
   const twin = addTable(schema, "products").schema;
   assert.match(validateSchema(twin).join("\n"), /already a table/);
+});
+
+test("indexes can be toggled per column, composed, marked unique, and removed", () => {
+  let { schema, table } = addTable(empty, "variants");
+  const prod = defaultColumn("text", "product_id");
+  const size = defaultColumn("text", "size");
+  schema = addColumn(addColumn(schema, table.id, prod), table.id, size);
+
+  assert.equal(hasSingleColumnIndex(schema.tables[0]!, prod.id), false);
+  schema = toggleSingleColumnIndex(schema, table.id, prod.id, true);
+  assert.equal(hasSingleColumnIndex(schema.tables[0]!, prod.id), true);
+
+  schema = addIndex(schema, table.id, [prod.id, size.id, prod.id], true);
+  const composite = schema.tables[0]!.indexes![1]!;
+  assert.deepEqual(composite.columns, [prod.id, size.id]);
+  assert.equal(composite.unique, true);
+
+  schema = updateIndex(schema, table.id, composite.id, { unique: false });
+  assert.equal(schema.tables[0]!.indexes![1]!.unique, false);
+
+  // Toggling off the single-column index keeps the composite index intact.
+  schema = toggleSingleColumnIndex(schema, table.id, prod.id, false);
+  assert.equal(hasSingleColumnIndex(schema.tables[0]!, prod.id), false);
+  assert.equal(schema.tables[0]!.indexes!.length, 1);
+
+  schema = removeIndex(schema, table.id, composite.id);
+  assert.equal(schema.tables[0]!.indexes!.length, 0);
+  assert.deepEqual(validateSchema(schema), []);
 });

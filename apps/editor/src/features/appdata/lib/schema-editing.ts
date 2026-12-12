@@ -1,6 +1,7 @@
 import type {
   AccessMode,
   AppColumn,
+  AppIndex,
   AppSchema,
   AppTable,
   ColumnType,
@@ -150,6 +151,80 @@ export function removeColumn(schema: AppSchema, tableId: string, columnId: strin
   }));
 }
 
+export const MAX_INDEX_COLUMNS = 8;
+
+/** Adds an index over 1..8 unique column IDs. */
+export function addIndex(
+  schema: AppSchema,
+  tableId: string,
+  columns: readonly string[],
+  unique = false,
+): AppSchema {
+  const deduped = Array.from(new Set(columns)).slice(0, MAX_INDEX_COLUMNS);
+  if (deduped.length === 0) return schema;
+  const index: AppIndex = { id: newId(), columns: deduped, ...(unique ? { unique: true } : {}) };
+  return mapTable(schema, tableId, (t) => ({
+    ...t,
+    indexes: [...(t.indexes ?? []), index],
+  }));
+}
+
+/** Updates an index's columns or uniqueness. */
+export function updateIndex(
+  schema: AppSchema,
+  tableId: string,
+  indexId: string,
+  patch: Partial<Omit<AppIndex, "id">>,
+): AppSchema {
+  return mapTable(schema, tableId, (t) => ({
+    ...t,
+    indexes: (t.indexes ?? []).map((ix) => {
+      if (ix.id !== indexId) return ix;
+      const nextColumns = patch.columns
+        ? Array.from(new Set(patch.columns)).slice(0, MAX_INDEX_COLUMNS)
+        : ix.columns;
+      return {
+        ...ix,
+        ...patch,
+        columns: nextColumns,
+      };
+    }),
+  }));
+}
+
+/** Removes an index by ID. */
+export function removeIndex(schema: AppSchema, tableId: string, indexId: string): AppSchema {
+  return mapTable(schema, tableId, (t) => ({
+    ...t,
+    indexes: (t.indexes ?? []).filter((ix) => ix.id !== indexId),
+  }));
+}
+
+/** Returns true when `table` already has a single-column index on `columnId`. */
+export function hasSingleColumnIndex(table: AppTable, columnId: string): boolean {
+  return (table.indexes ?? []).some(
+    (ix) => ix.columns.length === 1 && ix.columns[0] === columnId,
+  );
+}
+
+/** Toggles a single-column index for `columnId` (leaving composite indexes intact). */
+export function toggleSingleColumnIndex(
+  schema: AppSchema,
+  tableId: string,
+  columnId: string,
+  indexed: boolean,
+): AppSchema {
+  const table = schema.tables.find((t) => t.id === tableId);
+  if (!table) return schema;
+  const existing = (table.indexes ?? []).find(
+    (ix) => ix.columns.length === 1 && ix.columns[0] === columnId,
+  );
+  if (indexed) {
+    return existing ? schema : addIndex(schema, tableId, [columnId], false);
+  }
+  return existing ? removeIndex(schema, tableId, existing.id) : schema;
+}
+
 /** Modes that carry a list of roles. */
 export function usesRoles(mode: AccessMode | undefined): boolean {
   return mode === "roles" || mode === "owner_or_roles";
@@ -190,11 +265,22 @@ export function validateSchema(schema: AppSchema): string[] {
       if (c.type === "relation" && !schema.tables.some((x) => x.id === c.config?.target)) {
         problems.push(`${t.name}.${c.name}: choose the table this points to`);
       }
+      if (c.type === "relation" && c.config?.onDelete === "set_null" && !c.nullable) {
+        problems.push(`${t.name}.${c.name}: "clear link on delete" requires the field to be optional`);
+      }
       if (c.type === "enum" && (c.config?.enumValues ?? []).length === 0) {
         problems.push(`${t.name}.${c.name}: add at least one option`);
       }
       if (c.type === "money" && !/^[A-Z]{3}$/.test(c.config?.currency ?? "")) {
         problems.push(`${t.name}.${c.name}: use a 3-letter currency code such as USD or VND`);
+      }
+    }
+    const colIds = new Set(t.columns.map((c) => c.id));
+    for (const ix of t.indexes ?? []) {
+      if (ix.columns.length === 0 || ix.columns.length > MAX_INDEX_COLUMNS) {
+        problems.push(`${t.name}: each index needs between 1 and ${MAX_INDEX_COLUMNS} columns`);
+      } else if (ix.columns.some((cid) => !colIds.has(cid))) {
+        problems.push(`${t.name}: an index references a removed column`);
       }
     }
   }
