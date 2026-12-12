@@ -102,12 +102,13 @@ export async function getSupabaseEmailConfig(
   projectId: string,
   projectRef?: string,
 ): Promise<SupabaseEmailBrandingConfig> {
-  const query = projectRef ? `?projectRef=${encodeURIComponent(projectRef)}` : "";
-  return apiClient.get<SupabaseEmailBrandingConfig>(
-    apiUrl(
-      `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/email-config${query}`,
-    ),
+  const base = apiUrl(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/email-config`,
   );
+  const url = projectRef
+    ? `${base}?projectRef=${encodeURIComponent(projectRef)}`
+    : base;
+  return apiClient.get<SupabaseEmailBrandingConfig>(url);
 }
 
 export async function updateSupabaseEmailConfig(
