@@ -24,6 +24,31 @@ export interface SupabaseLinkResult {
   readonly redirectUrlWarning?: string;
 }
 
+export interface SupabaseEmailBrandingConfig {
+  readonly projectRef: string;
+  readonly requireEmailConfirmation: boolean;
+  readonly customSmtpConfigured: boolean;
+  readonly smtpHost: string;
+  readonly smtpPort: string;
+  readonly smtpUser: string;
+  readonly smtpAdminEmail: string;
+  readonly smtpSenderName: string;
+  readonly confirmationSubject: string;
+}
+
+export interface UpdateSupabaseEmailBrandingPayload {
+  readonly projectRef: string;
+  readonly requireEmailConfirmation: boolean;
+  readonly smtpHost: string;
+  readonly smtpPort: string;
+  readonly smtpUser: string;
+  readonly smtpPass?: string;
+  readonly smtpAdminEmail: string;
+  readonly smtpSenderName: string;
+  readonly confirmationSubject: string;
+  readonly applyWhiteLabelTemplates: boolean;
+}
+
 function apiUrl(path: string): string {
   return new URLBuilder("api").setPath(path).build();
 }
@@ -70,5 +95,27 @@ export async function linkSupabaseProject(
   >(
     apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/link`),
     { projectRef, configureRedirectUrls },
+  );
+}
+
+export async function getSupabaseEmailConfig(
+  projectId: string,
+  projectRef?: string,
+): Promise<SupabaseEmailBrandingConfig> {
+  const query = projectRef ? `?projectRef=${encodeURIComponent(projectRef)}` : "";
+  return apiClient.get<SupabaseEmailBrandingConfig>(
+    apiUrl(
+      `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/email-config${query}`,
+    ),
+  );
+}
+
+export async function updateSupabaseEmailConfig(
+  projectId: string,
+  payload: UpdateSupabaseEmailBrandingPayload,
+): Promise<SupabaseEmailBrandingConfig> {
+  return apiClient.patch<SupabaseEmailBrandingConfig, UpdateSupabaseEmailBrandingPayload>(
+    apiUrl(`/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/email-config`),
+    payload,
   );
 }

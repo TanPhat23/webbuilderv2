@@ -391,6 +391,7 @@ export function ProjectSettings({
             afterLoginPath={state.authAfterLoginPath ?? "/"}
             resetPasswordPath={state.authResetPasswordPath ?? "/reset-password"}
             oauthProviders={state.oauthProviders ?? []}
+            requireEmailConfirmation={Boolean(state.requireEmailConfirmation)}
             disabled={!canManageSubdomain}
             onAuthEnabledChange={(authEnabled) =>
               updateState((prev) => ({ ...prev, authEnabled }))
@@ -415,6 +416,9 @@ export function ProjectSettings({
             }
             onOAuthProvidersChange={(oauthProviders) =>
               updateState((prev) => ({ ...prev, oauthProviders }))
+            }
+            onRequireEmailConfirmationChange={(requireEmailConfirmation) =>
+              updateState((prev) => ({ ...prev, requireEmailConfirmation }))
             }
           />
         );

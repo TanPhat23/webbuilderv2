@@ -91,6 +91,7 @@ export interface WebBuilderProjectAuthConfig {
   readonly afterLoginPath?: string;
   readonly resetPasswordPath?: string;
   readonly oauthProviders?: readonly OAuthProvider[];
+  readonly requireEmailConfirmation?: boolean;
 }
 
 export type ProjectAuthConfig = SupabaseProjectAuthConfig | WebBuilderProjectAuthConfig;
@@ -253,11 +254,13 @@ export function parseProjectAuthConfig(raw: unknown): ProjectAuthConfig | null {
   );
 
   if (raw.provider === "webbuilder") {
+    const requireEmailConfirmation = raw.requireEmailConfirmation === true;
     return {
       provider: "webbuilder",
       loginPath,
       afterLoginPath,
       resetPasswordPath,
+      ...(requireEmailConfirmation ? { requireEmailConfirmation: true } : {}),
     };
   }
 

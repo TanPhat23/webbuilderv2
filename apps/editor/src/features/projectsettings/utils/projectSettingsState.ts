@@ -34,6 +34,7 @@ export interface ProjectSettingsState {
   authAfterLoginPath?: string;
   authResetPasswordPath?: string;
   oauthProviders?: OAuthProvider[];
+  requireEmailConfirmation?: boolean;
 }
 
 export interface ProjectSettingsSource {
@@ -66,6 +67,7 @@ export const INITIAL_PROJECT_SETTINGS_STATE: ProjectSettingsState = {
   authAfterLoginPath: "/",
   authResetPasswordPath: "/reset-password",
   oauthProviders: [],
+  requireEmailConfirmation: false,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -126,6 +128,10 @@ export function extractProjectSettings(
     oauthProviders: parsedAuth?.oauthProviders
       ? [...parsedAuth.oauthProviders]
       : [],
+    requireEmailConfirmation:
+      parsedAuth?.provider === "webbuilder"
+        ? Boolean(parsedAuth.requireEmailConfirmation)
+        : false,
   };
 }
 
@@ -179,6 +185,7 @@ export function areProjectSettingsEqual(
     (a.authAfterLoginPath ?? "/") !== (b.authAfterLoginPath ?? "/") ||
     (a.authResetPasswordPath ?? "/reset-password") !==
       (b.authResetPasswordPath ?? "/reset-password") ||
+    Boolean(a.requireEmailConfirmation) !== Boolean(b.requireEmailConfirmation) ||
     JSON.stringify(parseOAuthProviders(a.oauthProviders)) !==
       JSON.stringify(parseOAuthProviders(b.oauthProviders))
   ) {
@@ -238,6 +245,9 @@ export function buildProjectUpdatePayload<
             state.authResetPasswordPath,
             "/reset-password",
           ),
+          ...(state.requireEmailConfirmation
+            ? { requireEmailConfirmation: true }
+            : {}),
         }
     : null;
 

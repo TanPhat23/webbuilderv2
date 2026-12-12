@@ -41,6 +41,7 @@ import {
   nativeSignInWithPassword,
   nativeSignUp,
   nativeUpdateProfile,
+  nativeVerifyEmail,
 } from "./native-site-auth";
 
 export type ProjectAuthConfigLoader = (
@@ -229,7 +230,7 @@ async function prepareAuthRequest<T extends { readonly projectId: string }>(
     return {
       ok: false,
       response: jsonError(
-        "Supabase Auth is not configured for this site.",
+        "Authentication is not configured for this site.",
         400,
       ),
     };
@@ -343,6 +344,7 @@ export async function handleSignup(
 
   const { data, cfg } = prepared;
   const redirectTo = sanitizeRedirectPath(data.next, cfg.afterLoginPath ?? "/");
+  const callbackUrl = buildMagicLinkCallbackUrl(request, data.projectId, redirectTo);
   const result =
     cfg.provider === "webbuilder"
       ? await nativeSignUp(
@@ -351,13 +353,14 @@ export async function handleSignup(
           data.email,
           data.password,
           data.name,
+          callbackUrl,
         )
       : await supabaseSignUp(
           cfg,
           data.email,
           data.password,
           data.name,
-          buildMagicLinkCallbackUrl(request, data.projectId, redirectTo),
+          callbackUrl,
         );
   if (!result.ok) {
     return jsonError(result.message, result.status);
@@ -789,6 +792,7 @@ export async function handleChangePassword(
 
 const ALLOWED_OTP_TYPES = new Set([
   "signup",
+  "native_signup",
   "magiclink",
   "recovery",
   "invite",
@@ -866,9 +870,15 @@ function renderOtpConfirmHtml(params: {
   readonly nextPath: string;
   readonly csrf: string;
 }): string {
+  const isEmailConfirm = params.type === "native_signup" || params.type === "signup";
+  const pageTitle = isEmailConfirm ? "Confirm your email" : "Confirm sign-in";
+  const promptText = isEmailConfirm
+    ? "Click below to confirm your email address and finish creating your account."
+    : "Confirm your sign-in link to continue.";
+  const buttonText = isEmailConfirm ? "Confirm email address" : "Continue sign-in";
   return `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm sign-in</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${pageTitle}</title></head>
 <body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;color:#18181b;font-size:14px">
 <form method="POST" action="/api/site-auth/callback" style="text-align:center;max-width:340px">
   <input type="hidden" name="projectId" value="${escapeHtmlAttr(params.projectId)}">
@@ -876,8 +886,8 @@ function renderOtpConfirmHtml(params: {
   <input type="hidden" name="type" value="${escapeHtmlAttr(params.type)}">
   <input type="hidden" name="next" value="${escapeHtmlAttr(params.nextPath)}">
   <input type="hidden" name="csrf" value="${escapeHtmlAttr(params.csrf)}">
-  <p style="margin:0 0 12px;color:#52525b">Confirm your sign-in link to continue.</p>
-  <button type="submit" style="padding:8px 16px;border-radius:6px;border:1px solid #d4d4d8;background:#18181b;color:#fff;cursor:pointer;font-size:14px">Continue sign-in</button>
+  <p style="margin:0 0 12px;color:#52525b">${promptText}</p>
+  <button type="submit" style="padding:8px 16px;border-radius:6px;border:1px solid #d4d4d8;background:#18181b;color:#fff;cursor:pointer;font-size:14px">${buttonText}</button>
 </form>
 </body>
 </html>`;
@@ -946,9 +956,12 @@ async function handleOtpCallbackPost(
 
   const cfg = await loadConfig(projectId, request);
   if (!cfg) {
-    return textError("Supabase Auth is not configured", 400);
+    return textError("Authentication is not configured", 400);
   }
-  const verified = await supabaseVerifyOtp(cfg, tokenHash, type);
+  const verified =
+    type === "native_signup" && cfg.provider === "webbuilder"
+      ? await nativeVerifyEmail(cfg.apiBaseUrl ?? "", projectId, tokenHash)
+      : await supabaseVerifyOtp(cfg, tokenHash, type);
   if (!verified.ok) {
     return textError(verified.message, 401, {
       "Set-Cookie": buildClearCallbackCsrfCookie(projectId, secure),
@@ -984,7 +997,7 @@ export async function handleOAuthStart(
 
   const cfg = await loadConfig(projectId, request);
   if (!cfg) {
-    return textError("Supabase Auth is not configured for this site.", 400);
+    return textError("Authentication is not configured for this site.", 400);
   }
   if (
     cfg.oauthProviders &&
@@ -1062,7 +1075,7 @@ export async function handleAuthCallback(
     }
     const cfg = await loadConfig(projectId, request);
     if (!cfg) {
-      return textError("Supabase Auth is not configured", 400);
+      return textError("Authentication is not configured", 400);
     }
     const exchanged = await supabaseExchangeCodeForSession(
       cfg,
@@ -1090,7 +1103,9 @@ export async function handleAuthCallback(
     return new Response(null, { status: 302, headers });
   }
 
-  const tokenHash = url.searchParams.get("token_hash")?.trim();
+  const tokenHash =
+    url.searchParams.get("token_hash")?.trim() ||
+    url.searchParams.get("token")?.trim();
   const type = url.searchParams.get("type")?.trim().toLowerCase();
   if (tokenHash && type && ALLOWED_OTP_TYPES.has(type)) {
     const csrf = generateCallbackCsrfNonce();

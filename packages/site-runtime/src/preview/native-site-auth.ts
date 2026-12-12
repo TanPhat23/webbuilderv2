@@ -133,14 +133,27 @@ export async function nativeSignUp(
   email: string,
   password: string,
   name?: string,
+  callbackUrl?: string,
 ): Promise<
-  | { readonly ok: true; readonly session: SupabaseAuthTokens; readonly confirmationRequired: boolean }
+  | {
+      readonly ok: true;
+      readonly session: SupabaseAuthTokens | null;
+      readonly confirmationRequired: boolean;
+    }
   | { readonly ok: false; readonly status: number; readonly message: string }
 > {
   const res = await nativeAuthFetch(
     apiBaseUrl,
     `/api/v1/public/projects/${encodeURIComponent(projectId)}/site-auth/signup`,
-    { method: "POST", body: { email, password, ...(name ? { name } : {}) } },
+    {
+      method: "POST",
+      body: {
+        email,
+        password,
+        ...(name ? { name } : {}),
+        ...(callbackUrl ? { callbackUrl } : {}),
+      },
+    },
   );
   if (!res.ok) {
     return {
@@ -149,11 +162,74 @@ export async function nativeSignUp(
       message: readErrorMessage(res.data, "Unable to create account"),
     };
   }
+  const confirmationRequired =
+    isRecord(res.data) && res.data.confirmationRequired === true;
+  if (confirmationRequired) {
+    return { ok: true, session: null, confirmationRequired: true };
+  }
   const session = parseNativeSession(res.data);
   if (!session) {
-    return { ok: false, status: 502, message: "Account created, but session could not be initialized" };
+    return {
+      ok: false,
+      status: 502,
+      message: "Account created, but session could not be initialized",
+    };
   }
   return { ok: true, session, confirmationRequired: false };
+}
+
+export async function nativeVerifyEmail(
+  apiBaseUrl: string,
+  projectId: string,
+  token: string,
+): Promise<
+  | { readonly ok: true; readonly session: SupabaseAuthTokens }
+  | { readonly ok: false; readonly status: number; readonly message: string }
+> {
+  const res = await nativeAuthFetch(
+    apiBaseUrl,
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/site-auth/verify-email`,
+    { method: "POST", body: { token } },
+  );
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      message: readErrorMessage(res.data, "Confirmation link is invalid or has expired"),
+    };
+  }
+  const session = parseNativeSession(res.data);
+  if (!session) {
+    return { ok: false, status: 502, message: "Email confirmed, but session failed" };
+  }
+  return { ok: true, session };
+}
+
+export async function nativeResendVerification(
+  apiBaseUrl: string,
+  projectId: string,
+  email: string,
+  callbackUrl?: string,
+): Promise<
+  | { readonly ok: true }
+  | { readonly ok: false; readonly status: number; readonly message: string }
+> {
+  const res = await nativeAuthFetch(
+    apiBaseUrl,
+    `/api/v1/public/projects/${encodeURIComponent(projectId)}/site-auth/resend-verification`,
+    {
+      method: "POST",
+      body: { email, ...(callbackUrl ? { callbackUrl } : {}) },
+    },
+  );
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      message: readErrorMessage(res.data, "Unable to resend confirmation email"),
+    };
+  }
+  return { ok: true };
 }
 
 export async function nativeGetUserLookup(

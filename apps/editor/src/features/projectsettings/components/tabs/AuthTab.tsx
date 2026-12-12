@@ -35,6 +35,7 @@ interface AuthTabProps {
   readonly afterLoginPath: string;
   readonly resetPasswordPath: string;
   readonly oauthProviders: readonly OAuthProvider[];
+  readonly requireEmailConfirmation: boolean;
   readonly disabled: boolean;
   readonly onAuthEnabledChange: (enabled: boolean) => void;
   readonly onAuthProviderChange: (provider: "webbuilder" | "supabase") => void;
@@ -44,6 +45,7 @@ interface AuthTabProps {
   readonly onAfterLoginPathChange: (value: string) => void;
   readonly onResetPasswordPathChange: (value: string) => void;
   readonly onOAuthProvidersChange: (providers: OAuthProvider[]) => void;
+  readonly onRequireEmailConfirmationChange: (required: boolean) => void;
 }
 
 type TestResult =
@@ -77,6 +79,7 @@ export function AuthTab({
   afterLoginPath,
   resetPasswordPath,
   oauthProviders,
+  requireEmailConfirmation,
   disabled,
   onAuthEnabledChange,
   onAuthProviderChange,
@@ -86,6 +89,7 @@ export function AuthTab({
   onAfterLoginPathChange,
   onResetPasswordPathChange,
   onOAuthProvidersChange,
+  onRequireEmailConfirmationChange,
 }: AuthTabProps): ReactElement {
   const [testResult, setTestResult] = useState<TestResult>({ status: "idle" });
 
@@ -192,9 +196,30 @@ export function AuthTab({
                 </Button>
               </div>
               {authProvider === "webbuilder" && (
-                <p className="text-[11px] text-muted-foreground">
-                  Accounts and sessions are managed directly by WebBuilder with zero external keys.
-                </p>
+                <div className="flex flex-col gap-3">
+                  <p className="text-[11px] text-muted-foreground">
+                    Accounts and sessions are managed directly with zero external keys.
+                  </p>
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+                    <div className="flex flex-col gap-0.5">
+                      <Label
+                        htmlFor="builtin-require-email-confirmation"
+                        className="text-xs font-medium"
+                      >
+                        Require email confirmation
+                      </Label>
+                      <p className="text-[11px] text-muted-foreground">
+                        Send a white-labeled confirmation email under your site&apos;s name before new visitors can sign in.
+                      </p>
+                    </div>
+                    <Switch
+                      id="builtin-require-email-confirmation"
+                      checked={requireEmailConfirmation}
+                      disabled={disabled}
+                      onCheckedChange={onRequireEmailConfirmationChange}
+                    />
+                  </div>
+                </div>
               )}
             </div>
 
@@ -202,6 +227,7 @@ export function AuthTab({
               <>
             <SupabaseConnectPanel
               projectId={projectId}
+              linkedSupabaseUrl={supabaseUrl}
               disabled={disabled}
               onLinked={(url, anonKey) => {
                 onSupabaseUrlChange(url);
