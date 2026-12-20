@@ -1,6 +1,6 @@
 import React from "react";
 import CanvasStage from "@/features/editor/components/canvas/CanvasStage";
-import CodeSplit from "@/features/editor/components/editor/CodeSplit";
+import { FloatingCodeOverlay } from "@/features/editor/components/editor/CodeSplit";
 import { DynamicPagePreviewBar } from "@/features/editor/components/editor/DynamicPagePreviewBar";
 import { useEditorContext } from "@/providers/editorprovider";
 
@@ -38,13 +38,13 @@ export default function Editor(_props: EditorProps) {
           <React.Suspense fallback={null}>
             <WireframeBoard />
           </React.Suspense>
-        ) : isCodeMode ? (
-          <CodeSplit
-            canvas={previewContent}
-            onCloseCode={() => setEditingMode("visual")}
-          />
         ) : (
-          previewContent
+          <div className="relative h-full w-full overflow-hidden">
+            {previewContent}
+            {isCodeMode && (
+              <FloatingCodeOverlay onCloseCode={() => setEditingMode("visual")} />
+            )}
+          </div>
         )}
       </div>
     </div>

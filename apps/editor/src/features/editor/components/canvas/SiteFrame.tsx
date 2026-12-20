@@ -24,6 +24,7 @@ import {
   computeEffectiveZoom,
   useCanvasViewportStore,
   type CanvasViewportData,
+  type SafeInsets,
 } from "@/features/editor/store/canvas-viewport-store";
 import type { CanvasSiteHandlers } from "./useCanvasController";
 
@@ -75,7 +76,9 @@ export interface FrameLayoutInput
     | "stageHeightPx"
     | "panX"
     | "panY"
-  > {}
+  > {
+  readonly fitInsets?: SafeInsets;
+}
 
 /** Where the scaled frame sits inside the stage, in stage pixels. */
 export interface FrameLayout {
@@ -136,6 +139,7 @@ export function useFrameLayout(): FrameLayout {
   const stageHeightPx = useCanvasViewportStore((s) => s.stageHeightPx);
   const panX = useCanvasViewportStore((s) => s.panX);
   const panY = useCanvasViewportStore((s) => s.panY);
+  const fitInsets = useCanvasViewportStore((s) => s.fitInsets);
   return useMemo(
     () =>
       computeFrameLayout({
@@ -146,8 +150,9 @@ export function useFrameLayout(): FrameLayout {
         stageHeightPx,
         panX,
         panY,
+        fitInsets,
       }),
-    [frameWidthPx, zoomMode, manualZoom, stageWidthPx, stageHeightPx, panX, panY],
+    [frameWidthPx, zoomMode, manualZoom, stageWidthPx, stageHeightPx, panX, panY, fitInsets],
   );
 }
 

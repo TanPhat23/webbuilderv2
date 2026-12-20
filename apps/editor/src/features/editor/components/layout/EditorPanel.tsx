@@ -15,13 +15,18 @@ function PanelFallback() {
 export default function EditorPanel() {
   const activePanel = useEditorChromeStore((s) => s.activePanel);
   const closePanel = useEditorChromeStore((s) => s.closePanel);
+  const codeFocus = useEditorChromeStore((s) => s.codeFocus);
   const item = railItem(activePanel);
 
   return (
     <aside
       aria-label={item.label}
       style={{ width: item.width ?? 240 }}
-      className="flex h-full shrink-0 flex-col border-r border-border bg-card"
+      className={
+        codeFocus
+          ? "absolute left-3 top-3 bottom-3 z-40 flex max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-sm"
+          : "absolute left-3 top-3 bottom-3 z-30 flex max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-sm"
+      }
     >
       {!item.bare && (
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-border pl-3 pr-1.5">

@@ -68,7 +68,7 @@ export default function Inspector(): ReactElement {
   return (
     <aside
       aria-label="Inspector"
-      className="flex h-full w-[280px] shrink-0 flex-col border-l border-border bg-card"
+      className="absolute right-3 top-3 bottom-3 z-30 flex w-[280px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-sm"
     >
       {selected && componentSetting(selected) ? (
         <>

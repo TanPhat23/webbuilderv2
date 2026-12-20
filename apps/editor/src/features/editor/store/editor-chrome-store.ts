@@ -58,6 +58,8 @@ interface EditorChromeState extends ChromeLayout {
   codePanelOpen: boolean;
   /** Ephemeral right-inspector peek state while `codeFocus` is true. */
   codeInspectorOpen: boolean;
+  /** Ephemeral width (px) of the floating Code overlay card. */
+  codeOverlayWidth: number;
   /** Opens `id`; re-selecting the open panel collapses it. */
   selectPanel: (id: RailId) => void;
   /** Shows `id` and never collapses it (unlike selectPanel on the open panel). */
@@ -71,6 +73,8 @@ interface EditorChromeState extends ChromeLayout {
   setSettingsOpen: (open: boolean) => void;
   /** Toggles ephemeral code-focus layout; always resets peek panels cleanly on transition. */
   setCodeFocus: (active: boolean) => void;
+  /** Updates the floating Code overlay width (px). */
+  setCodeOverlayWidth: (width: number) => void;
 }
 
 export const useEditorChromeStore = create<EditorChromeState>()(
@@ -82,6 +86,7 @@ export const useEditorChromeStore = create<EditorChromeState>()(
       codeFocus: false,
       codePanelOpen: false,
       codeInspectorOpen: false,
+      codeOverlayWidth: 560,
       selectPanel: (id) =>
         set((s) => {
           if (s.codeFocus) {
@@ -127,6 +132,7 @@ export const useEditorChromeStore = create<EditorChromeState>()(
           codePanelOpen: false,
           codeInspectorOpen: false,
         }),
+      setCodeOverlayWidth: (codeOverlayWidth) => set({ codeOverlayWidth }),
     }),
     {
       name: "editor-chrome",

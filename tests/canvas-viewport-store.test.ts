@@ -312,3 +312,31 @@ test("zoomByWheel anchored at the frame centre column only moves pan vertically"
   assert.equal(useCanvasViewportStore.getState().panX, 0);
   assert.ok(useCanvasViewportStore.getState().panY !== 0);
 });
+
+test("overlayInsets never jump zoom/pan on toggle and only apply on explicit Fit", () => {
+  const store = useCanvasViewportStore.getState();
+  store.resetViewport();
+  store.setStageBounds(1440, 900);
+
+  const initialZoom = computeEffectiveZoom(useCanvasViewportStore.getState());
+  const initialPanX = useCanvasViewportStore.getState().panX;
+
+  // Opening floating panels updates overlayInsets without changing fitInsets, zoom, or panX.
+  store.setOverlayInsets({ left: 252, right: 292 });
+  assert.equal(computeEffectiveZoom(useCanvasViewportStore.getState()), initialZoom);
+  assert.equal(useCanvasViewportStore.getState().panX, initialPanX);
+  assert.deepEqual(useCanvasViewportStore.getState().fitInsets, { left: 0, right: 0 });
+
+  // Explicit Fit locks fitInsets and centers the frame inside the visible gap.
+  store.resetZoomToFit();
+  const fitted = useCanvasViewportStore.getState();
+  assert.deepEqual(fitted.fitInsets, { left: 252, right: 292 });
+  assert.equal(fitted.panX, -20);
+  const fittedZoom = computeEffectiveZoom(fitted);
+  assert.ok(fittedZoom < initialZoom, "safe-area fit zooms out to clear floating panels");
+
+  // Collapsing overlays afterward keeps the frame completely stationary.
+  store.setOverlayInsets({ left: 0, right: 0 });
+  assert.equal(computeEffectiveZoom(useCanvasViewportStore.getState()), fittedZoom);
+  assert.equal(useCanvasViewportStore.getState().panX, -20);
+});

@@ -110,7 +110,7 @@ export function ElementCommentsPanel(): ReactElement | null {
   return (
     <aside
       aria-label="Comments sidebar"
-      className="flex h-full w-80 shrink-0 flex-col border-l border-border bg-card text-card-foreground"
+      className="absolute right-3 top-3 bottom-3 z-40 flex w-80 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-xl border border-border bg-card/95 text-card-foreground shadow-xl backdrop-blur-sm"
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
         <div className="flex items-center gap-2">

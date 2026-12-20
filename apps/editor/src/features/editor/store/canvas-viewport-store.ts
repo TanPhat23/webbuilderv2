@@ -27,6 +27,14 @@ const BREAKPOINT_MIN_WIDTH: Readonly<Record<Breakpoint, number | null>> = {
   xl: 1280,
 };
 
+/** Horizontal overlay insets (px) kept clear when explicitly fitting the frame. */
+export interface SafeInsets {
+  readonly left: number;
+  readonly right: number;
+}
+
+export const ZERO_INSETS: SafeInsets = { left: 0, right: 0 };
+
 /** A point in stage-local pixels (origin at the stage's top-left corner). */
 export interface StagePoint {
   readonly x: number;
@@ -43,6 +51,10 @@ export interface CanvasViewportData {
   readonly stageHeightPx: number;
   readonly panX: number;
   readonly panY: number;
+  /** Insets locked at the last explicit fit/preset (never updated by panel toggles). */
+  readonly fitInsets: SafeInsets;
+  /** Live floating panel widths used only when the user clicks Fit / changes preset. */
+  readonly overlayInsets: SafeInsets;
 }
 
 export interface CanvasViewportStoreState extends CanvasViewportData {
@@ -50,6 +62,7 @@ export interface CanvasViewportStoreState extends CanvasViewportData {
   scrubFrameWidth: (widthPx: number) => void;
   setActiveBreakpoint: (bp: Breakpoint) => void;
   setStageBounds: (widthPx: number, heightPx: number) => void;
+  setOverlayInsets: (insets: SafeInsets) => void;
   /**
    * Zooms by a wheel delta. With a stage-local `anchor`, pan is adjusted so
    * the page point under that cursor stays fixed on screen.
@@ -76,18 +89,31 @@ function frameTop(s: Pick<CanvasViewportData, "panY">): number {
   return STAGE_TOP_GUTTER_PX + s.panY;
 }
 
-export function computeFitZoom(frameWidthPx: number, stageWidthPx: number): number {
+export function computeSafeCenterPanX(insets: SafeInsets): number {
+  return Math.round((insets.left - insets.right) / 2);
+}
+
+export function computeFitZoom(
+  frameWidthPx: number,
+  stageWidthPx: number,
+  fitInsets?: SafeInsets,
+): number {
   if (stageWidthPx <= STAGE_HORIZONTAL_GUTTER_PX || frameWidthPx <= 0) return 1;
-  const available = stageWidthPx - STAGE_HORIZONTAL_GUTTER_PX;
+  const insetTotal = (fitInsets?.left ?? 0) + (fitInsets?.right ?? 0);
+  const rawAvailable = stageWidthPx - insetTotal - STAGE_HORIZONTAL_GUTTER_PX;
+  const available = insetTotal > 0 ? Math.max(160, rawAvailable) : rawAvailable;
   return clamp(Math.min(1, available / frameWidthPx), MIN_ZOOM, 1);
 }
 
 export function computeEffectiveZoom(
-  state: Pick<CanvasViewportStoreState, "zoomMode" | "manualZoom" | "frameWidthPx" | "stageWidthPx">,
+  state: Pick<
+    CanvasViewportStoreState,
+    "zoomMode" | "manualZoom" | "frameWidthPx" | "stageWidthPx"
+  > & { readonly fitInsets?: SafeInsets },
 ): number {
   return state.zoomMode === "manual"
     ? clamp(state.manualZoom, MIN_ZOOM, MAX_ZOOM)
-    : computeFitZoom(state.frameWidthPx, state.stageWidthPx);
+    : computeFitZoom(state.frameWidthPx, state.stageWidthPx, state.fitInsets);
 }
 
 export function minWidthForBreakpoint(bp: Breakpoint): number | null {
@@ -124,19 +150,22 @@ const INITIAL_DATA: CanvasViewportData = {
   stageHeightPx: 800,
   panX: 0,
   panY: 0,
+  fitInsets: ZERO_INSETS,
+  overlayInsets: ZERO_INSETS,
 };
 
 export const useCanvasViewportStore = create<CanvasViewportStoreState>((set) => ({
   ...INITIAL_DATA,
 
   setPreset: (preset) =>
-    set({
+    set((s) => ({
       preset,
       frameWidthPx: PRESET_WIDTHS[preset],
       activeBreakpoint: preset === "tablet" ? "md" : "default",
-      panX: 0,
+      fitInsets: s.overlayInsets,
+      panX: computeSafeCenterPanX(s.overlayInsets),
       panY: 0,
-    }),
+    })),
 
   scrubFrameWidth: (widthPx) =>
     set((s) => {
@@ -165,6 +194,13 @@ export const useCanvasViewportStore = create<CanvasViewportStoreState>((set) => 
       s.stageWidthPx === widthPx && s.stageHeightPx === heightPx
         ? s
         : { stageWidthPx: widthPx, stageHeightPx: heightPx },
+    ),
+
+  setOverlayInsets: (insets) =>
+    set((s) =>
+      s.overlayInsets.left === insets.left && s.overlayInsets.right === insets.right
+        ? s
+        : { overlayInsets: insets },
     ),
 
   zoomByWheel: (deltaY, anchor) =>
@@ -196,7 +232,13 @@ export const useCanvasViewportStore = create<CanvasViewportStoreState>((set) => 
       manualZoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM),
     }),
 
-  resetZoomToFit: () => set({ zoomMode: "fit", panX: 0, panY: 0 }),
+  resetZoomToFit: () =>
+    set((s) => ({
+      zoomMode: "fit",
+      fitInsets: s.overlayInsets,
+      panX: computeSafeCenterPanX(s.overlayInsets),
+      panY: 0,
+    })),
 
   panBy: (dx, dy) =>
     set((s) => {

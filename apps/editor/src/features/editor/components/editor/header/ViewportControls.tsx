@@ -45,6 +45,7 @@ export default function ViewportControls({
   const zoomMode = useCanvasViewportStore((s) => s.zoomMode);
   const manualZoom = useCanvasViewportStore((s) => s.manualZoom);
   const stageWidthPx = useCanvasViewportStore((s) => s.stageWidthPx);
+  const fitInsets = useCanvasViewportStore((s) => s.fitInsets);
   const resetZoomToFit = useCanvasViewportStore((s) => s.resetZoomToFit);
 
   const effectiveZoom = computeEffectiveZoom({
@@ -52,6 +53,7 @@ export default function ViewportControls({
     manualZoom,
     frameWidthPx,
     stageWidthPx,
+    fitInsets,
   });
   const activeView = currentView ?? (preset === "custom" ? null : preset);
 
