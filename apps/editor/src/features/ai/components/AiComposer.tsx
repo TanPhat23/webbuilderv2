@@ -12,8 +12,10 @@ import {
   Paperclip,
   PenLine,
   Sparkles,
+  Square,
   X,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,6 +46,8 @@ interface AiComposerProps {
   readonly onClearSelectedElement: () => void;
   readonly isSending: boolean;
   readonly onSend: () => void;
+  readonly onStop?: () => void;
+  readonly providerSlot?: ReactNode;
   /** Focuses the textarea once, then reports it through onFocused. */
   readonly shouldFocus?: boolean;
   readonly onFocused?: () => void;
@@ -74,6 +78,8 @@ export function AiComposer({
   onClearSelectedElement,
   isSending,
   onSend,
+  onStop,
+  providerSlot,
   shouldFocus = false,
   onFocused,
 }: AiComposerProps): ReactElement {
@@ -346,7 +352,8 @@ export function AiComposer({
         />
 
         <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
+            {providerSlot}
             <input
               ref={fileInputRef}
               type="file"
@@ -390,22 +397,36 @@ export function AiComposer({
 
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
-              ↵ send
+              {isSending ? "streaming" : "↵ send"}
             </span>
-            <Button
-              type="button"
-              size="icon"
-              aria-label="Send message"
-              disabled={!canSend}
-              onClick={onSend}
-              className="size-7 rounded-lg"
-            >
-              {isSending ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <ArrowUp className="size-3.5" />
-              )}
-            </Button>
+            {isSending && onStop ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon"
+                aria-label="Stop generation"
+                title="Stop generation"
+                onClick={onStop}
+                className="size-7 rounded-lg"
+              >
+                <Square className="size-3 fill-current" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="icon"
+                aria-label="Send message"
+                disabled={!canSend}
+                onClick={onSend}
+                className="size-7 rounded-lg"
+              >
+                {isSending ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <ArrowUp className="size-3.5" />
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </div>

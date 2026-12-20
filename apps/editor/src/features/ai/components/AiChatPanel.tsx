@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
+import { useAuth } from "@clerk/tanstack-react-start";
 import {
   MessageSquare,
   PanelLeftClose,
@@ -17,12 +18,21 @@ import { liveEditPlayer } from "@/features/agent/liveEditPlayer";
 import { useAiChat } from "@/features/ai/context/AiChatContext";
 import { aiContentService } from "@/features/ai/services/aicontent.service";
 import { useElements, useSelectedElementWithSetter } from "@/features/editor";
+import { formatFriendlyCodeText } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { parseCode } from "@/features/editor/lib/code/parseCode";
 import { ElementStore } from "@/features/editor/store/element-store";
 import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { streamApiProviderTurn } from "../providers/apiKeyProvider";
+import { streamBridgeTurn } from "../providers/localBridgeProvider";
+import { makeSessionKey, useProviderStore } from "../providers/providerStore";
+import {
+  API_PROVIDER_META,
+  type ChatStreamEvent,
+  type ChatTurnRequest,
+} from "../providers/types";
 import type {
   AiAttachment,
   AiCanvasContext,
@@ -39,6 +49,7 @@ import {
 import { AiAgentTab } from "./AiAgentTab";
 import { AiChatThread } from "./AiChatThread";
 import { AiComposer } from "./AiComposer";
+import { ProviderConnectPopover } from "./ProviderConnectPopover";
 
 interface AiChatPanelProps {
   readonly onClose?: () => void;
@@ -54,20 +65,26 @@ function createId(prefix: string): string {
 export default function AiChatPanel({
   onClose,
 }: AiChatPanelProps = {}): ReactElement {
+  const { getToken } = useAuth();
   const { pendingRequest, consumePendingRequest } = useAiChat();
   const { selectedElement, setSelectedElement } = useSelectedElementWithSetter();
   const elements = useElements();
   const { editor, mode } = useEditorContext();
   const agentLastAt = useAgentActivity((s) => s.lastAt);
   const agentEditing = useAgentActivity((s) => s.editing);
+  const selectedProviderId = useProviderStore((s) => s.selectedProviderId);
+  const bridgeProviders = useProviderStore((s) => s.bridgeProviders);
 
   const [activeTab, setActiveTab] = useState<"chat" | "agent">("chat");
+  const [conversationId, setConversationId] = useState<string>(() => createId("conv"));
   const [messages, setMessages] = useState<readonly AiMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<readonly AiAttachment[]>([]);
   const [preferredScope, setPreferredScope] = useState<AiPromptScope | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [focusComposer, setFocusComposer] = useState(false);
+  const [providerPopoverOpen, setProviderPopoverOpen] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   // A prompt queued by askAi (e.g. the canvas context menu) fills the composer
   // once. It is never sent: the user reviews and presses Send.
@@ -94,14 +111,17 @@ export default function AiChatPanel({
 
   const elementContext: AiElementContext | undefined = useMemo(() => {
     if (!selectedElement) return undefined;
+    const friendly = formatFriendlyCodeText(selectedElement.settings);
+    const rawContent =
+      typeof selectedElement.content === "string"
+        ? selectedElement.content
+        : undefined;
     return {
       id: selectedElement.id,
       type: selectedElement.type,
       name: selectedElement.name,
-      content:
-        typeof selectedElement.content === "string"
-          ? selectedElement.content
-          : undefined,
+      content: rawContent,
+      friendlyLabel: friendly,
       tailwindStyles:
         typeof selectedElement.tailwindStyles === "string"
           ? selectedElement.tailwindStyles
@@ -177,6 +197,22 @@ export default function AiChatPanel({
     });
   }, []);
 
+  const activeProviderLabel = useMemo((): string => {
+    if (!selectedProviderId) return "Copilot";
+    if (selectedProviderId.startsWith("api:")) {
+      const slug = selectedProviderId.slice("api:".length);
+      return API_PROVIDER_META.find((m) => m.slug === slug)?.label ?? slug;
+    }
+    return (
+      bridgeProviders.find((p) => p.id === selectedProviderId)?.label ??
+      selectedProviderId.replace(/^bridge:/, "")
+    );
+  }, [bridgeProviders, selectedProviderId]);
+
+  const handleStop = useCallback((): void => {
+    abortRef.current?.abort();
+  }, []);
+
   const dispatchGeneration = useCallback(
     async (
       assistantId: string,
@@ -185,16 +221,137 @@ export default function AiChatPanel({
       contextElement?: AiElementContext,
       turnAttachments?: readonly AiAttachment[],
     ): Promise<void> => {
+      const requestPayload = buildGenerateContentRequest({
+        prompt,
+        scope,
+        canvasContext,
+        elementContext: scope === "element" ? contextElement : undefined,
+        attachments: turnAttachments,
+      });
+      const store = useProviderStore.getState();
+      const providerId = store.selectedProviderId;
+      const controller = new AbortController();
+      abortRef.current = controller;
       setIsSending(true);
+
+      const handleEvent = (ev: ChatStreamEvent, sessionKey: string): void => {
+        switch (ev.type) {
+          case "session":
+            store.setSessionId(sessionKey, ev.sessionId);
+            return;
+          case "text_delta":
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? { ...msg, content: msg.content + ev.text, toolStatus: undefined }
+                  : msg,
+              ),
+            );
+            return;
+          case "tool_status":
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId ? { ...msg, toolStatus: ev.label } : msg,
+              ),
+            );
+            return;
+          case "done":
+            if (ev.sessionId) store.setSessionId(sessionKey, ev.sessionId);
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      status: "complete",
+                      toolStatus: undefined,
+                      content: msg.content.trim() || "Done.",
+                    }
+                  : msg,
+              ),
+            );
+            return;
+          case "error":
+            if (ev.hint === "reset_session") {
+              store.setSessionId(sessionKey, null);
+            }
+            if (ev.code === "cancelled") {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === assistantId
+                    ? {
+                        ...msg,
+                        status: "complete",
+                        toolStatus: undefined,
+                        stopped: true,
+                        content: msg.content || "Stopped.",
+                      }
+                    : msg,
+                ),
+              );
+              return;
+            }
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      status: "error",
+                      toolStatus: undefined,
+                      errorMessage: ev.message,
+                      errorHint: ev.hint === "reset_session" ? undefined : ev.hint,
+                    }
+                  : msg,
+              ),
+            );
+            return;
+        }
+      };
+
       try {
-        const request = buildGenerateContentRequest({
-          prompt,
-          scope,
-          canvasContext,
-          elementContext: scope === "element" ? contextElement : undefined,
-          attachments: turnAttachments,
-        });
-        const response = await aiContentService.generateContent(request);
+        if (providerId?.startsWith("bridge:")) {
+          const sessionKey = makeSessionKey(conversationId, providerId);
+          const turnReq: ChatTurnRequest = {
+            conversationId,
+            providerId,
+            prompt: requestPayload.prompt,
+            systemContext: requestPayload.context,
+            sessionId: store.sessionIds[sessionKey],
+            model: store.modelOverrides[providerId],
+            mcp:
+              store.attachMcp && store.mcpToken && store.mcpUrl
+                ? { url: store.mcpUrl, token: store.mcpToken }
+                : undefined,
+            signal: controller.signal,
+          };
+          await streamBridgeTurn(
+            store.bridgeUrl,
+            store.bridgeToken,
+            turnReq,
+            (ev) => handleEvent(ev, sessionKey),
+          );
+          return;
+        }
+
+        if (providerId?.startsWith("api:")) {
+          const sessionKey = makeSessionKey(conversationId, providerId);
+          const clerkToken = (await getToken()) ?? undefined;
+          const turnReq: ChatTurnRequest = {
+            conversationId,
+            providerId,
+            prompt: requestPayload.prompt,
+            systemContext: requestPayload.context,
+            model: store.modelOverrides[providerId],
+            signal: controller.signal,
+          };
+          await streamApiProviderTurn(
+            turnReq,
+            clerkToken,
+            (ev) => handleEvent(ev, sessionKey),
+          );
+          return;
+        }
+
+        const response = await aiContentService.generateContent(requestPayload);
         const text =
           response.content?.trim() ||
           (response.html ? "Generated HTML snippet below." : "Done.");
@@ -220,21 +377,33 @@ export default function AiChatPanel({
               ? {
                   ...msg,
                   status: "error",
+                  toolStatus: undefined,
                   errorMessage,
                 }
               : msg,
           ),
         );
       } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
         setIsSending(false);
       }
     },
-    [canvasContext],
+    [canvasContext, conversationId, getToken],
   );
 
   const handleSend = useCallback((): void => {
     const trimmed = draft.trim();
     if (!trimmed || isSending) return;
+    const defaultServerConfigured = Boolean(
+      import.meta.env?.VITE_AI_SERVER_URL,
+    );
+    if (!useProviderStore.getState().selectedProviderId && !defaultServerConfigured) {
+      setProviderPopoverOpen(true);
+      toast.info("Connect your CLI or API key to start chatting");
+      return;
+    }
 
     const activeContext =
       effectiveScope === "element" ? elementContext : undefined;
@@ -256,6 +425,7 @@ export default function AiChatPanel({
       role: "assistant",
       content: "",
       status: "pending",
+      providerLabel: activeProviderLabel,
       createdAt: now + 1,
     };
 
@@ -271,6 +441,7 @@ export default function AiChatPanel({
       turnAttachments,
     );
   }, [
+    activeProviderLabel,
     attachments,
     dispatchGeneration,
     draft,
@@ -316,10 +487,12 @@ export default function AiChatPanel({
   );
 
   const handleNewChat = useCallback((): void => {
+    abortRef.current?.abort();
     for (const url of previewUrlsRef.current) {
       URL.revokeObjectURL(url);
     }
     previewUrlsRef.current.clear();
+    setConversationId(createId("conv"));
     setMessages([]);
     setDraft("");
     setAttachments([]);
@@ -512,6 +685,13 @@ export default function AiChatPanel({
             }}
             isSending={isSending}
             onSend={handleSend}
+            onStop={handleStop}
+            providerSlot={
+              <ProviderConnectPopover
+                open={providerPopoverOpen}
+                onOpenChange={setProviderPopoverOpen}
+              />
+            }
             shouldFocus={focusComposer}
             onFocused={() => setFocusComposer(false)}
           />

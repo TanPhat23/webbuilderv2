@@ -174,9 +174,13 @@ export function AiChatThread({
                     {selectedElement.type}
                   </Badge>
                 </div>
-                {(selectedElement.tailwindStyles || selectedElement.content) && (
+                {(selectedElement.friendlyLabel ||
+                  selectedElement.tailwindStyles ||
+                  selectedElement.content) && (
                   <p className="bg-muted/50 text-muted-foreground truncate rounded-md px-2 py-1 font-mono text-[10px]">
-                    {selectedElement.tailwindStyles || selectedElement.content}
+                    {selectedElement.friendlyLabel ||
+                      selectedElement.tailwindStyles ||
+                      selectedElement.content}
                   </p>
                 )}
               </div>
@@ -330,8 +334,13 @@ export function AiChatThread({
               <div className="flex items-center gap-1.5">
                 <Sparkles className="text-primary size-3 shrink-0" />
                 <span className="text-foreground text-[11px] font-semibold">
-                  Copilot
+                  {message.providerLabel || "Copilot"}
                 </span>
+                {message.stopped && (
+                  <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                    Stopped
+                  </Badge>
+                )}
                 <span className="text-muted-foreground font-mono text-[10px]">
                   · {formatMessageTime(message.createdAt)}
                 </span>
@@ -339,9 +348,18 @@ export function AiChatThread({
 
               <div className="border-primary/35 flex min-w-0 flex-col gap-2 border-l-2 pl-3">
                 {message.status === "pending" && (
-                  <div className="text-muted-foreground flex items-center gap-2 py-1 text-xs">
-                    <Spinner className="size-3.5" />
-                    <span>Analyzing canvas context…</span>
+                  <div className="flex flex-col gap-1.5 py-0.5">
+                    {message.content && (
+                      <div className="text-foreground text-xs leading-relaxed whitespace-pre-wrap break-words">
+                        {message.content}
+                      </div>
+                    )}
+                    <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
+                      <Spinner className="size-3 shrink-0" />
+                      <span className="truncate">
+                        {message.toolStatus || "Thinking…"}
+                      </span>
+                    </div>
                   </div>
                 )}
 
@@ -349,9 +367,16 @@ export function AiChatThread({
                   <div className="border-destructive/40 bg-destructive/5 flex flex-col gap-2 rounded-lg border p-2.5 text-xs">
                     <div className="text-destructive flex items-start gap-2">
                       <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                      <span className="leading-relaxed">
-                        {message.errorMessage ?? "Unable to reach the AI service."}
-                      </span>
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="leading-relaxed">
+                          {message.errorMessage ?? "Unable to reach the AI service."}
+                        </span>
+                        {message.errorHint && (
+                          <span className="text-muted-foreground font-mono text-[10px] leading-snug">
+                            {message.errorHint}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Button

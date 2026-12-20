@@ -34,6 +34,7 @@ export interface AiElementContext {
   readonly type: string;
   readonly name?: string;
   readonly content?: string;
+  readonly friendlyLabel?: string;
   readonly tailwindStyles?: string;
 }
 
@@ -54,6 +55,10 @@ export interface AiMessage {
   readonly html?: string;
   readonly status: AiMessageStatus;
   readonly errorMessage?: string;
+  readonly errorHint?: string;
+  readonly toolStatus?: string;
+  readonly providerLabel?: string;
+  readonly stopped?: boolean;
   readonly createdAt: number;
   readonly scope?: AiPromptScope;
   readonly elementContext?: AiElementContext;
