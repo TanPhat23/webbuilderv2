@@ -101,11 +101,17 @@ export function useCanvasElement(
   );
   const canEdit = useEditorFlagsOptional()?.canEdit ?? false;
   const isEditingThis = useIsEditingElement(element.id);
+  const editingElementNode = useSelectionStore((s) => s.editingElementNode);
   const updateElement = useUpdateElement();
   const nodeRef = useRef<HTMLElement | null>(null);
 
+  // Repeated list items share one element id, so match the specific DOM node
+  // when one was targeted; otherwise only the first card would fight the last
+  // for focus and immediately blur out of edit mode.
+  const matchesEditingNode =
+    editingElementNode === null || editingElementNode === nodeRef.current;
   const isEditing =
-    canEdit && isEditingThis && elementUtils.isEditableElement(element);
+    canEdit && isEditingThis && matchesEditingNode && elementUtils.isEditableElement(element);
 
   useEffect(() => {
     if (isEditing && nodeRef.current) {

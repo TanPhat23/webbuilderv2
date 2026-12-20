@@ -195,10 +195,18 @@ export function useCanvasController({
   };
 
   const onDoubleClick = (event: React.MouseEvent): void => {
-    const id = findElementNodeFromTarget(siteRoot, event.target)?.dataset.elementId;
-    if (!id) return;
-    // Inside the element being edited, double click selects a word natively.
-    if (useSelectionStore.getState().editingElementId === id) return;
+    const targetNode = findElementNodeFromTarget(siteRoot, event.target);
+    const id = targetNode?.dataset.elementId;
+    if (!id || !targetNode) return;
+    // Inside the element instance being edited, double click selects a word natively.
+    const selectionState = useSelectionStore.getState();
+    if (
+      selectionState.editingElementId === id &&
+      (selectionState.editingElementNode === null ||
+        selectionState.editingElementNode === targetNode)
+    ) {
+      return;
+    }
     event.preventDefault();
     if (!canEdit) {
       showErrorToast(PERMISSION_ERRORS.cannotEdit);
@@ -216,6 +224,7 @@ export function useCanvasController({
     setCanvasSelection({
       selectedElementId: id,
       editingElementId: editable ? id : undefined,
+      editingElementNode: editable ? targetNode : null,
     });
   };
 

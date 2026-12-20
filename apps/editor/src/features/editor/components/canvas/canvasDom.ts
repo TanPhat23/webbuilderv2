@@ -52,6 +52,7 @@ export function findElement(id: string): EditorElement | undefined {
 export function setCanvasSelection(patch: {
   selectedElementId?: string | undefined;
   editingElementId?: string | undefined;
+  editingElementNode?: HTMLElement | null;
   hoveredElementId?: string | undefined;
   draggingElementId?: string | undefined;
 }): void {
@@ -59,11 +60,22 @@ export function setCanvasSelection(patch: {
     "selectedElementId" in patch &&
     patch.selectedElementId !== useSelectionStore.getState().selectedElementId;
   // Selecting a different element leaves text editing unless told otherwise.
-  useSelectionStore.setState(
-    changesSelection && !("editingElementId" in patch)
-      ? { ...patch, editingElementId: undefined }
-      : patch,
-  );
+  if (changesSelection && !("editingElementId" in patch)) {
+    useSelectionStore.setState({
+      ...patch,
+      editingElementId: undefined,
+      editingElementNode: null,
+    });
+    return;
+  }
+  if ("editingElementId" in patch && !("editingElementNode" in patch)) {
+    useSelectionStore.setState({
+      ...patch,
+      editingElementNode: null,
+    });
+    return;
+  }
+  useSelectionStore.setState(patch);
 }
 
 export function hasElementDragPayload(dt: Pick<DataTransfer, "types">): boolean {

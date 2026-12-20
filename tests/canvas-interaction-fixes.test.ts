@@ -208,6 +208,52 @@ test('double click falls back to the end of the text without caret APIs or when 
   outside.remove();
 });
 
+test('inline editing targets only the clicked DOM node when repeated cards share an element id', async () => {
+  const element = makeText('shared-desc', 'Card description');
+  ElementStore.getState().setElements([element], true);
+  SelectionStore.getState().setSelectedElement(element);
+  const r = await render(
+    h(EditorFlagsProvider, {
+      canEdit: true,
+      isReadOnly: false,
+      isLocked: false,
+      permissionsRole: CollaboratorRole.OWNER,
+      canCreate: true,
+      children: h(
+        React.Fragment,
+        null,
+        h(Editable, { element }),
+        h(Editable, { element }),
+      ),
+    }),
+  );
+  const nodes = r.container.querySelectorAll<HTMLElement>('[data-element-id="shared-desc"]');
+  assert.equal(nodes.length, 2);
+  const [first, second] = nodes;
+  assert.ok(first && second);
+  const firstText = first.firstChild!;
+  const caretCalls: Array<[number, number]> = [];
+  (document as unknown as Record<string, unknown>).caretPositionFromPoint = (x: number, y: number) => {
+    caretCalls.push([x, y]);
+    return { offsetNode: firstText, offset: 4 };
+  };
+
+  requestCaretAtPoint('shared-desc', { x: 24, y: 10 });
+  await act(() => {
+    SelectionStore.getState().setEditingElementId('shared-desc', first);
+  });
+
+  assert.equal(SelectionStore.getState().editingElementId, 'shared-desc');
+  assert.equal(first.getAttribute('contenteditable'), 'true');
+  assert.equal(second.getAttribute('contenteditable'), null);
+  assert.equal(document.activeElement, first);
+  assert.deepEqual(caretCalls, [[24, 10]]);
+  const range = window.getSelection()!.getRangeAt(0);
+  assert.equal(range.collapsed, true);
+  assert.equal(range.startContainer, firstText);
+  assert.equal(range.startOffset, 4);
+});
+
 // ---- M4 -------------------------------------------------------------------
 
 test('getSelectedElement ignores the hovered element', () => {
