@@ -7,8 +7,6 @@ import {
   LEAF_ELEMENT_TYPES,
   SETTINGS_CARRYING_ELEMENT_TYPES,
   TITLE_SETTING_ELEMENT_TYPES,
-  type FrameElement,
-  type TableColumnDefinition,
   type TextElement,
 } from "@webbuilder/site-runtime/types/elements";
 import type { EditorElement, ElementType } from "@webbuilder/site-runtime/types/global.type";
@@ -26,11 +24,7 @@ import {
   type SplitChildrenOptions,
   unparen,
 } from "./astLiterals";
-import {
-  EMPTY_COMPONENT_CATALOG,
-  type ComponentCatalog,
-  type PendingComponentInstance,
-} from "./catalog";
+import { EMPTY_COMPONENT_CATALOG } from "./catalog";
 import { splitClasses, styleClasses } from "./classNames";
 import {
   matchPropExpression,
@@ -52,6 +46,10 @@ import {
   type StaticValue,
 } from "./normalize/staticEval";
 import { findUnboundIdentifier } from "./normalize/unboundIdentifiers";
+import type { ParseContext } from "./parseContext";
+import { parseTableStructure, type TableParseDeps } from "./parseTableElements";
+
+export type { ParseContext } from "./parseContext";
 
 const SETTINGS_ATTRIBUTE_TYPES: ReadonlySet<ElementType> =
   SETTINGS_CARRYING_ELEMENT_TYPES;
@@ -88,25 +86,6 @@ const WRAPPED_CHILDREN: Readonly<
     error: () => "A carousel's children must be slide <div>s.",
   },
 };
-
-export interface ParseContext {
-  readonly byId: ReadonlyMap<string, EditorElement>;
-  readonly pageId: string | undefined;
-  readonly claimed: Set<string>;
-  readonly lucideImports?: ReadonlyMap<string, string>;
-  readonly catalog?: ComponentCatalog;
-  readonly uiImports?: ReadonlySet<string>;
-  readonly projectImportAliases?: ReadonlyMap<string, string>;
-  readonly pendingComponentNames?: ReadonlySet<string>;
-  readonly pendingInstances?: PendingComponentInstance[];
-  readonly componentPropSlots?: ComponentPropSlots;
-  readonly boundIdentifiers?: ReadonlySet<string>;
-  readonly initialStateValues?: ReadonlyMap<string, string>;
-  readonly staticConsts?: ReadonlyMap<string, StaticValue>;
-  /** Variables holding `useCollection("<id>")` records, to their collection id. */
-  readonly collectionSources?: ReadonlyMap<string, string>;
-  readonly tableSources?: ReadonlyMap<string, string>;
-}
 
 const EMPTY_BOUND: ReadonlySet<string> = new Set();
 const EMPTY_CONSTS: ReadonlyMap<string, StaticValue> = new Map();
@@ -742,288 +721,24 @@ function readBooleanAttr(
   return val.ok && typeof val.value === "boolean" ? val.value : undefined;
 }
 
-function parseTableColumn(
-  th: t.JSXElement,
-  index: number,
-  existingCol: TableColumnDefinition | undefined,
-  ctx: ParseContext,
-): TableColumnDefinition {
-  assertAttributesScoped(th, boundSet(ctx), constsMap(ctx));
-  const thAttrs = readAttributes(th);
-  const consts = constsMap(ctx);
-  const id =
-    stringAttributeValue(thAttrs, "data-col-id", false, consts) ??
-    existingCol?.id ??
-    `col_${index + 1}`;
-  const header = splitChildren(th, splitOpts(ctx, false)).text;
-
-  let align: "left" | "center" | "right" | undefined;
-  let width: number | string | undefined;
-
-  const styleAttr = thAttrs.get("style");
-  if (styleAttr) {
-    const styleVal = attributeValue(styleAttr, consts);
-    if (styleVal.ok && isPlainRecord(styleVal.value)) {
-      const ta = styleVal.value.textAlign;
-      if (ta === "left" || ta === "center" || ta === "right") align = ta;
-      const w = styleVal.value.width;
-      if (typeof w === "number" || typeof w === "string") width = w;
-    }
-  }
-  const attrAlign =
-    stringAttributeValue(thAttrs, "data-align", false, consts) ??
-    stringAttributeValue(thAttrs, "align", false, consts);
-  if (attrAlign === "left" || attrAlign === "center" || attrAlign === "right") {
-    align = attrAlign;
-  }
-  const widthAttr = thAttrs.get("data-width") ?? thAttrs.get("width");
-  if (width === undefined && widthAttr) {
-    const wVal = attributeValue(widthAttr, consts);
-    if (wVal.ok && (typeof wVal.value === "number" || typeof wVal.value === "string")) {
-      width = wVal.value;
-    }
-  }
-
-  const accessor =
-    stringAttributeValue(thAttrs, "data-accessor", false, consts) ?? existingCol?.accessor;
-  const sortableAttr = thAttrs.get("data-sortable");
-  let sortable = existingCol?.sortable;
-  if (sortableAttr) {
-    const sVal = attributeValue(sortableAttr, consts);
-    if (sVal.ok && typeof sVal.value === "boolean") sortable = sVal.value;
-  }
-
-  return {
-    id,
-    header,
-    ...(accessor !== undefined ? { accessor } : {}),
-    ...(width !== undefined ? { width } : {}),
-    ...(align !== undefined ? { align } : {}),
-    ...(sortable !== undefined ? { sortable } : {}),
-  };
-}
-
-function convertHtmlTableRow(
-  tr: t.JSXElement,
-  pageId: string,
-  tableId: string,
-  ctx: ParseContext,
-  codeVisible?: string,
-): FrameElement {
-  assertAttributesScoped(tr, boundSet(ctx), constsMap(ctx));
-  const rowId = newEntityId();
-  const trAttrs = readAttributes(tr);
-  const consts = constsMap(ctx);
-  const dynamicRowClass = isDynamicBoundAttr(trAttrs.get("className"), consts);
-  const rowClasses = dynamicRowClass
-    ? ""
-    : splitClasses(
-        stringAttributeValue(trAttrs, "className", true, consts) ?? "",
-      ).join(" ");
-  const rowCodeProps = collectCodeProps(tr, "Frame", "tr", consts);
-  const { elements: cellNodes } = splitChildren(tr, splitOpts(ctx, false));
-
-  const cells: EditorElement[] = cellNodes
-    .filter((cell) => isTag(cell, "td") || isTag(cell, "th"))
-    .map((cell) => {
-      assertAttributesScoped(cell, boundSet(ctx), constsMap(ctx));
-      const cellSplit = splitChildren(cell, splitOpts(ctx, true));
-      const cellAttrs = readAttributes(cell);
-      const cellTag = tagName(cell);
-      const dynamicCellClass = isDynamicBoundAttr(cellAttrs.get("className"), consts);
-      const cellTw = dynamicCellClass
-        ? ""
-        : splitClasses(
-            stringAttributeValue(cellAttrs, "className", true, consts) ?? "",
-          ).join(" ");
-      if (cellSplit.elements.length === 0) {
-        const cellCodeProps = collectCodeProps(cell, "Text", cellTag, consts);
-        return createTextElement(
-          pageId,
-          rowId,
-          cellSplit.text,
-          cell.loc,
-          cellTw || undefined,
-          cellSplit.codeText,
-          undefined,
-          cellCodeProps,
-        );
-      }
-      const cellId = newEntityId();
-      const nestedChildren = cellSplit.elements.map((el) =>
-        convertElement(el, cellId, ctx, cellSplit.visibilityByElement.get(el)),
-      );
-      const cellCodeProps = collectCodeProps(cell, "Frame", cellTag, consts);
-      const cellSettings: LooseRecord = {};
-      if (cellSplit.codeText && cellSplit.codeText.length > 0) {
-        cellSettings.codeText = cellSplit.codeText;
-      }
-      if (cellCodeProps.length > 0) {
-        cellSettings.codeProps = cellCodeProps;
-      }
-      const frameCell: FrameElement = {
-        id: cellId,
-        type: "Frame",
-        pageId,
-        parentId: rowId,
-        content: cellSplit.text,
-        styles: {},
-        settings: Object.keys(cellSettings).length > 0 ? cellSettings : null,
-        ...(cellTw ? { tailwindStyles: cellTw } : {}),
-        elements: nestedChildren,
-      };
-      return frameCell;
-    });
-
-  const rowSettings: LooseRecord = {};
-  if (codeVisible) rowSettings.codeVisible = codeVisible;
-  if (rowCodeProps.length > 0) rowSettings.codeProps = rowCodeProps;
-
-  return {
-    id: rowId,
-    type: "Frame",
-    pageId,
-    parentId: tableId,
-    content: "",
-    styles: {},
-    settings: Object.keys(rowSettings).length > 0 ? rowSettings : null,
-    ...(rowClasses ? { tailwindStyles: rowClasses } : {}),
-    elements: cells,
-  };
-}
-
-function parseTableStructure(
-  node: t.JSXElement,
-  pageId: string,
-  tableId: string,
-  attrs: ReadonlyMap<string, t.JSXAttribute>,
-  existing: EditorElement | undefined,
-  ctx: ParseContext,
-  codeVisible?: string,
-): { settings: LooseRecord | null; elements: EditorElement[] } {
-  const consts = constsMap(ctx);
-  const modeled = modeledAttributesFor("Table", "table");
-  const base = settingsFromAttributes(attrs, existing, modeled, undefined, consts) ?? {};
-  const nextSettings: LooseRecord = { ...base };
-
-  const bordered = readBooleanAttr(attrs, "data-bordered", "bordered", consts);
-  const striped = readBooleanAttr(attrs, "data-striped", "striped", consts);
-  const hoverable = readBooleanAttr(attrs, "data-hoverable", "hoverable", consts);
-  const compact = readBooleanAttr(attrs, "data-compact", "compact", consts);
-  if (bordered !== undefined) nextSettings.bordered = bordered;
-  if (striped !== undefined) nextSettings.striped = striped;
-  if (hoverable !== undefined) nextSettings.hoverable = hoverable;
-  if (compact !== undefined) nextSettings.compact = compact;
-
-  const existingColumns: readonly TableColumnDefinition[] =
-    existing?.type === "Table" && Array.isArray(existing.settings?.columns)
-      ? existing.settings.columns
-      : [];
-
-  const { text: looseText, elements: tableChildren } = splitChildren(node, splitOpts(ctx, false));
-  if (looseText.trim() !== "") {
-    throw new CodeError(
-      "Text inside <table> must sit inside <caption>, <th>, or <td>.",
-      node.loc,
-    );
-  }
-
-  let caption: string | undefined;
-  const headerCells: t.JSXElement[] = [];
-  const bodyRows: Array<{ row: t.JSXElement; codeVisible?: string }> = [];
-
-  for (const child of tableChildren) {
-    assertAttributesScoped(child, boundSet(ctx), constsMap(ctx));
-    const childTag = tagName(child);
-    if (childTag === "caption") {
-      caption = splitChildren(child, splitOpts(ctx, false)).text;
-    } else if (childTag === "thead") {
-      const headSplit = splitChildren(child, splitOpts(ctx, false));
-      for (const rowOrCell of headSplit.elements) {
-        assertAttributesScoped(rowOrCell, boundSet(ctx), constsMap(ctx));
-        if (isTag(rowOrCell, "tr")) {
-          for (const cell of splitChildren(rowOrCell, splitOpts(ctx, false)).elements) {
-            if (isTag(cell, "th") || isTag(cell, "td")) headerCells.push(cell);
-          }
-        } else if (isTag(rowOrCell, "th")) {
-          headerCells.push(rowOrCell);
-        }
-      }
-    } else if (childTag === "tbody" || childTag === "tfoot") {
-      const bodySplit = splitChildren(child, splitOpts(ctx, false));
-      for (const row of bodySplit.elements) {
-        if (isTag(row, "tr")) {
-          bodyRows.push({ row, codeVisible: bodySplit.visibilityByElement.get(row) });
-        }
-      }
-    } else if (childTag === "tr") {
-      bodyRows.push({ row: child });
-    }
-  }
-
-  if (caption !== undefined) {
-    nextSettings.caption = caption;
-  }
-  if (headerCells.length > 0) {
-    nextSettings.columns = headerCells.map((th, idx) =>
-      parseTableColumn(th, idx, existingColumns[idx], ctx),
-    );
-  }
-
-  let bodyElements: EditorElement[] = [];
-  if (bodyRows.length === 1) {
-    const singleRowCells = splitChildren(bodyRows[0]!.row, splitOpts(ctx, false)).elements.filter(
-      (c) => isTag(c, "td") || isTag(c, "th"),
-    );
-    if (singleRowCells.length === 1) {
-      const onlyCell = singleRowCells[0]!;
-      const cellAttrs = readAttributes(onlyCell);
-      const cellSplit = splitChildren(onlyCell, splitOpts(ctx, false));
-      const isSlot =
-        cellAttrs.has("data-wb-slot") ||
-        (cellAttrs.has("colSpan") && cellSplit.text.trim() === "");
-      if (isSlot) {
-        bodyElements = cellSplit.elements.map((el) =>
-          convertElement(el, tableId, ctx, cellSplit.visibilityByElement.get(el)),
-        );
-        const stabilized = mergeStabilizedSettings(nextSettings, existing);
-        return {
-          settings: applyCodeSettings(
-            stabilized,
-            node,
-            "Table",
-            "table",
-            attrs,
-            undefined,
-            codeVisible,
-            consts,
-          ),
-          elements: existing
-            ? keepUnsupported(bodyElements, childrenOf(existing))
-            : bodyElements,
-        };
-      }
-    }
-  }
-
-  bodyElements = bodyRows.map(({ row, codeVisible: rowVisible }) =>
-    convertHtmlTableRow(row, pageId, tableId, ctx, rowVisible),
-  );
-  const stabilized = mergeStabilizedSettings(nextSettings, existing);
-  return {
-    settings: applyCodeSettings(
-      stabilized,
-      node,
-      "Table",
-      "table",
-      attrs,
-      undefined,
-      codeVisible,
-      consts,
-    ),
-    elements: existing ? keepUnsupported(bodyElements, childrenOf(existing)) : bodyElements,
-  };
-}
+const tableParseDeps: TableParseDeps = {
+  assertAttributesScoped,
+  boundSet,
+  constsMap,
+  readAttributes,
+  splitOpts,
+  isDynamicBoundAttr,
+  collectCodeProps,
+  createTextElement,
+  convertElement,
+  modeledAttributesFor,
+  settingsFromAttributes,
+  readBooleanAttr,
+  mergeStabilizedSettings,
+  applyCodeSettings,
+  keepUnsupported,
+  childrenOf,
+};
 
 export function keepUnsupported(
   next: readonly EditorElement[],
@@ -1767,7 +1482,16 @@ export function convertElement(
   let elements: EditorElement[] | undefined;
 
   if (type === "Table") {
-    const tableParsed = parseTableStructure(node, pageId, id, attrs, existing, ctx, codeVisible);
+    const tableParsed = parseTableStructure(
+      node,
+      pageId,
+      id,
+      attrs,
+      existing,
+      ctx,
+      tableParseDeps,
+      codeVisible,
+    );
     settings = tableParsed.settings;
     elements = tableParsed.elements;
   } else {

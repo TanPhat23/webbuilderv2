@@ -8,7 +8,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import elementHolders, { type ElementType } from "@/features/editor/constants/elements";
+import elementHolders from "@/features/editor/constants/elements";
 import { ELEMENT_CATEGORIES } from "@/features/editor/constants/elementCategories";
 import ComponentHolder from "./ComponentHolder";
 
@@ -20,7 +20,7 @@ interface CategorizedElements {
 
 export function ElementSelector() {
   const elementMap = useMemo(() => {
-    return new Map<ElementType, (typeof elementHolders)[number]>(
+    return new Map<string, (typeof elementHolders)[number]>(
       elementHolders.map((el) => [el.type, el]),
     );
   }, []);

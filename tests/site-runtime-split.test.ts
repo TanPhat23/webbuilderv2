@@ -184,7 +184,11 @@ test("resolveProjectAuthConfig prefers draft preview project over public read an
     async () => ({ authConfig: publicCfg }),
     async () => ({ authConfig: draftCfg }),
   );
-  assert.equal(fromDraft?.supabaseUrl, "https://draft-app.supabase.co");
+  assert.equal(fromDraft?.provider, "supabase");
+  assert.equal(
+    fromDraft?.provider === "supabase" ? fromDraft.supabaseUrl : undefined,
+    "https://draft-app.supabase.co",
+  );
 
   const fallbackPublic = await resolveProjectAuthConfig(
     async () => ({ authConfig: publicCfg }),
@@ -192,7 +196,11 @@ test("resolveProjectAuthConfig prefers draft preview project over public read an
       throw new Error("expired preview token");
     },
   );
-  assert.equal(fallbackPublic?.supabaseUrl, "https://live-app.supabase.co");
+  assert.equal(fallbackPublic?.provider, "supabase");
+  assert.equal(
+    fallbackPublic?.provider === "supabase" ? fallbackPublic.supabaseUrl : undefined,
+    "https://live-app.supabase.co",
+  );
 
   const missing = await resolveProjectAuthConfig(async () => {
     throw new Error("not found");

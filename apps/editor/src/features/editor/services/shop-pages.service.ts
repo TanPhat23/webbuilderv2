@@ -12,7 +12,7 @@ import type { Page } from "@/features/pages";
 import { createPage, deleteProjectPage } from "@/features/projects/api/page.api";
 import { getProjectPages } from "@/features/projects/api/project.api";
 import { projectKeys } from "@/features/projects/hooks/useProjects";
-import { shopPages, type ShopPage } from "../lib/shop-pages";
+import { shopPages, type ShopPage } from "@/features/appdata/lib/shop-pages";
 
 export interface ShopPageSession {
   readonly userId: string;

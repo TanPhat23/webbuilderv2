@@ -1,6 +1,4 @@
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord as isPlainRecord } from "../../lib/guards";
 
 export function resolveFieldFromData(field: string, data: unknown): unknown {
   if (!isPlainRecord(data)) return undefined;

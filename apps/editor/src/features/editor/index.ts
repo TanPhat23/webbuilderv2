@@ -15,6 +15,5 @@ export * from './store/selectors/mouse-selectors';
 export * from './store/selectors/selection-selectors';
 export * from './constants/direction';
 export * from './constants/elements';
-export * from './constants/viewports';
 
 export * from '@webbuilder/site-runtime/types/elements/event-constants';

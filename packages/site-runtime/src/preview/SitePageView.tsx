@@ -25,14 +25,7 @@ import type { LoadedSitePageData } from "./preview-data";
 import { usePublicCMSQuery } from "./useCMSFetch";
 import { browserPlatform } from "../interactions/runtime/executors";
 import type { PlatformFactory } from "../interactions/runtime/hostDom";
-
-function encodeSlugSegments(slug: string): string {
-  return slug
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map(encodeURIComponent)
-    .join("/");
-}
+import { encodeSlugPath } from "../lib/go-api-client";
 
 const parseCmsRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -111,7 +104,7 @@ export function SitePageView({
       : "";
   const cmsItemUrl =
     !cmsItem && page.type === "dp" && page.contentTypeId && itemSlug
-      ? `/api/cms/${encodeURIComponent(page.contentTypeId)}/item/${encodeSlugSegments(itemSlug)}${previewQuery}`
+      ? `/api/cms/${encodeURIComponent(page.contentTypeId)}/item/${encodeSlugPath(itemSlug)}${previewQuery}`
       : null;
   const {
     data: fetchedCmsItem,

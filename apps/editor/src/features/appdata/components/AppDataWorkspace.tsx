@@ -14,15 +14,20 @@ import { listSchemaRelations, summarizeSchemaDiff } from "../lib/schema-relation
 import { TEMPLATES } from "../lib/templates";
 import { AccessEditor } from "./AccessEditor";
 import { ColumnsEditor } from "./ColumnsEditor";
-import { CreateShopPagesButton } from "./CreateShopPagesButton";
 import { MigrationPlanDialog } from "./MigrationPlanDialog";
 import { PayOSSettingsDialog } from "./PayOSSettingsDialog";
 import { RowsView } from "./RowsView";
 import { SchemaDiagramView } from "./SchemaDiagramView";
 
+export interface AppDataShopPagesActionContext {
+  readonly projectId: string;
+  readonly canEdit: boolean;
+}
+
 interface Props {
   readonly projectId: string;
   readonly canEdit?: boolean;
+  readonly renderShopPagesAction?: (ctx: AppDataShopPagesActionContext) => React.ReactNode;
 }
 
 type Pane = "rows" | "columns" | "access";
@@ -32,7 +37,11 @@ type ViewMode = "table" | "diagram";
  * Business-first data manager with 1-click Online Store setup, instant safe saves,
  * and an Advanced interactive Schema Map + Migration Plan reviewer for builders.
  */
-export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.ReactElement {
+export function AppDataWorkspace({
+  projectId,
+  canEdit = true,
+  renderShopPagesAction,
+}: Props): React.ReactElement {
   const s = useAppSchema(projectId);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -333,7 +342,7 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
               </div>
               {hasShopTables && (
                 <div className="flex items-center gap-2">
-                  <CreateShopPagesButton projectId={projectId} canEdit={canEdit} />
+                  {renderShopPagesAction?.({ projectId, canEdit })}
                   <PayOSSettingsDialog projectId={projectId} canEdit={canEdit} />
                 </div>
               )}
@@ -380,7 +389,7 @@ export function AppDataWorkspace({ projectId, canEdit = true }: Props): React.Re
               <div className="flex shrink-0 items-center gap-1.5">
                 {hasShopTables && (
                   <>
-                    <CreateShopPagesButton projectId={projectId} canEdit={canEdit} />
+                    {renderShopPagesAction?.({ projectId, canEdit })}
                     <PayOSSettingsDialog projectId={projectId} canEdit={canEdit} />
                   </>
                 )}

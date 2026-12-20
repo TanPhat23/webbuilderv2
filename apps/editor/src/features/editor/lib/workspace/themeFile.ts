@@ -1,3 +1,4 @@
+import { isRecord as isPlainRecord } from "@webbuilder/site-runtime/lib/guards";
 import { parse } from "@babel/parser";
 import * as t from "@babel/types";
 import {
@@ -30,10 +31,6 @@ const FORBIDDEN_THEME_KEYS: ReadonlySet<string> = new Set([
   "constructor",
   "prototype",
 ]);
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function readParserError(err: unknown): {
   readonly message: string;

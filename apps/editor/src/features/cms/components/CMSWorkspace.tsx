@@ -44,7 +44,16 @@ import { WebhooksTab } from "./WebhooksTab";
 type WorkspaceTab = "spreadsheet" | "fields" | "access";
 
 function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.ReactElement {
-  const { projectId, pageId, setMode, setEditingMode, renderMcpConnectPanel, addElement, setSelectedElement } = host;
+  const {
+    projectId,
+    pageId,
+    setMode,
+    setEditingMode,
+    renderMcpConnectPanel,
+    renderShopPagesAction,
+    addElement,
+    setSelectedElement,
+  } = host;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -229,7 +238,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {activeSection === "tables" ? (
           projectId ? (
-            <AppDataWorkspace projectId={projectId} />
+            <AppDataWorkspace projectId={projectId} renderShopPagesAction={renderShopPagesAction} />
           ) : (
             <p className="p-6 text-xs text-muted-foreground">No project selected.</p>
           )

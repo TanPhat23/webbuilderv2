@@ -1,3 +1,5 @@
+import { isRecord as isPlainRecord } from "@webbuilder/site-runtime/lib/guards";
+
 export interface ColorScheme {
   primary: string;
   primaryForeground: string;
@@ -241,10 +243,6 @@ export function findColorPreset(name: string): ColorPreset | undefined {
 export function isSafeCssValue(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length > 0 && trimmed.length <= 120 && SAFE_CSS_VALUE_PATTERN.test(trimmed);
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 export interface ThemeValidationIssue {

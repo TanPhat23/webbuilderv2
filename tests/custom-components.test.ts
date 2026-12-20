@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
 import {
   customComps,
   sectionTemplateGroups,
@@ -7,31 +8,31 @@ import {
 describe("built-in custom component library", () => {
   test("includes ecommerce, dashboard, marketing, and account groups", () => {
     const groupIds = sectionTemplateGroups.map((g) => g.id);
-    expect(groupIds).toContain("ecommerce");
-    expect(groupIds).toContain("dashboard");
-    expect(groupIds).toContain("marketing");
-    expect(groupIds).toContain("account");
+    assert.ok(groupIds.includes("ecommerce"));
+    assert.ok(groupIds.includes("dashboard"));
+    assert.ok(groupIds.includes("marketing"));
+    assert.ok(groupIds.includes("account"));
   });
 
   test("registers all 17 new product blocks with names and types", () => {
     const byGroup = new Map(sectionTemplateGroups.map((g) => [g.id, g.templates]));
-    expect(byGroup.get("ecommerce")?.length).toBe(5);
-    expect(byGroup.get("dashboard")?.length).toBe(4);
-    expect(byGroup.get("marketing")?.length).toBe(5);
-    expect(byGroup.get("account")?.length).toBe(3);
+    assert.equal(byGroup.get("ecommerce")?.length, 5);
+    assert.equal(byGroup.get("dashboard")?.length, 4);
+    assert.equal(byGroup.get("marketing")?.length, 5);
+    assert.equal(byGroup.get("account")?.length, 3);
 
     for (const id of ["ecommerce", "dashboard", "marketing", "account"]) {
       for (const tpl of byGroup.get(id) ?? []) {
-        expect(typeof tpl.type).toBe("string");
-        expect(typeof tpl.name).toBe("string");
-        expect((tpl.name ?? "").length).toBeGreaterThan(0);
+        assert.equal(typeof tpl.type, "string");
+        assert.equal(typeof tpl.name, "string");
+        assert.ok((tpl.name ?? "").length > 0);
       }
     }
 
-    expect(customComps.some((c) => c.name === "Product Card")).toBe(true);
-    expect(customComps.some((c) => c.name === "Cart Drawer" && c.type === "Drawer")).toBe(true);
-    expect(customComps.some((c) => c.name === "Order Detail Drawer" && c.type === "Drawer")).toBe(true);
-    expect(customComps.some((c) => c.name === "Pricing Table")).toBe(true);
-    expect(customComps.some((c) => c.name === "User Profile Card")).toBe(true);
+    assert.equal(customComps.some((c) => c.name === "Product Card"), true);
+    assert.equal(customComps.some((c) => c.name === "Cart Drawer" && c.type === "Drawer"), true);
+    assert.equal(customComps.some((c) => c.name === "Order Detail Drawer" && c.type === "Drawer"), true);
+    assert.equal(customComps.some((c) => c.name === "Pricing Table"), true);
+    assert.equal(customComps.some((c) => c.name === "User Profile Card"), true);
   });
 });

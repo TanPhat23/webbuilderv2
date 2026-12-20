@@ -1,4 +1,5 @@
 import type { AuthVisibility } from "@webbuilder/site-runtime/lib/site-auth";
+import { isRecord } from "@webbuilder/site-runtime/lib/guards";
 import type { ComponentSetting } from "@webbuilder/site-runtime/projects/components";
 import type {
   AccordionSettings,
@@ -74,9 +75,7 @@ export interface BuiltElementFields {
 }
 
 /** Type guard for non-null plain object records. */
-export function isPlainRecord(value: unknown): value is LooseRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export const isPlainRecord: (value: unknown) => value is LooseRecord = isRecord;
 
 /** Merges a typed settings seed with an optional raw settings record. */
 export function wrapSettings<S extends object>(

@@ -165,42 +165,6 @@ function createTypeStrategy(expectedType: ElementType): GenerateStrategy {
   };
 }
 
-export class SectionGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Section", element, ctx);
-  }
-}
-
-export class ButtonGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Button", element, ctx);
-  }
-}
-
-export class TextGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Text", element, ctx);
-  }
-}
-
-export class ImageGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Image", element, ctx);
-  }
-}
-
-export class LinkGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Link", element, ctx);
-  }
-}
-
-export class InputGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Input", element, ctx);
-  }
-}
-
 export class SelectGenerateStrategy implements GenerateStrategy {
   generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
     return generateForType("Select", element, ctx);
@@ -216,18 +180,6 @@ export class ListGenerateStrategy implements GenerateStrategy {
 export class FrameGenerateStrategy implements GenerateStrategy {
   generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
     return generateForType("Frame", element, ctx);
-  }
-}
-
-export class FormGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Form", element, ctx);
-  }
-}
-
-export class CarouselGenerateStrategy implements GenerateStrategy {
-  generate(element: EditorElement, ctx?: GenerateNodeContext): t.JSXElement | null {
-    return generateForType("Carousel", element, ctx);
   }
 }
 

@@ -1,5 +1,6 @@
 import { filterCmsItems } from "./cmsFilter";
 import { readRepeat } from "../elements/lib/repeat";
+import { isRecord } from "../lib/guards";
 
 /** The most items one request returns. */
 export const MAX_QUERY_LIMIT = 100;
@@ -21,10 +22,6 @@ export interface CollectionQuery {
   readonly sortOrder: "asc" | "desc";
   readonly limit: number;
   readonly offset: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const isFilterValue = (value: unknown): value is FilterValue =>
@@ -77,10 +74,6 @@ export function normalizeCollectionQuery(
   };
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 /**
  * The query a Collection List or Grid element makes from its settings and the where/search its
  * page code binds; null for a list that renders a .map() or has no collection.
@@ -90,11 +83,11 @@ export function listElementQuery(
   boundWhere?: unknown,
   boundSearch?: unknown,
 ): CollectionQuery | null {
-  const settings = isPlainRecord(element.settings) ? element.settings : {};
+  const settings = isRecord(element.settings) ? element.settings : {};
   if (readRepeat(settings)) return null;
   const where: Record<string, unknown> = {};
   for (const source of [settings.filterBy, settings.where, boundWhere]) {
-    if (isPlainRecord(source)) Object.assign(where, source);
+    if (isRecord(source)) Object.assign(where, source);
   }
   const fallbackLimit = element.type === "CMSContentGrid" ? 6 : 10;
   const limit = settings.limit ?? fallbackLimit;

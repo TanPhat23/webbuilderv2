@@ -1,4 +1,5 @@
 import type { Expr, FnExpr, Pattern, Prop, Spread, Stmt } from "./types";
+import { isRecord as isPlainObject } from "../lib/guards";
 
 /**
  * Evaluates program expressions without eval: values are plain data, program closures and a
@@ -58,10 +59,6 @@ function checkResult(value: unknown, fresh = false): unknown {
     if (fresh) OWNED.add(value);
   }
   return value;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);

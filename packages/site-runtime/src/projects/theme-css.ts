@@ -1,3 +1,5 @@
+import { isRecord as isPlainRecord } from "../lib/guards";
+
 /**
  * Compiles a project's `styles` design tokens into a sanitized `:root` CSS
  * block and base body variables so semantic Tailwind classes (`bg-primary`,
@@ -115,10 +117,6 @@ const SHADOW_VAR_BLOCKS: Readonly<Record<string, readonly string[]>> = {
 };
 
 const SAFE_CSS_VALUE_PATTERN = /^[#a-zA-Z0-9(),.%_\s-]+$/;
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function sanitizeCssValue(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;

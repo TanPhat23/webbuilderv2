@@ -11,6 +11,7 @@ import { listElementQuery } from "./collectionQuery";
 import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "./cmsItemScope";
 import { readRepeat } from "../elements/lib/repeat";
 import { useApiDataSource } from "./useApiItems";
+import { encodeSlugPath } from "../lib/go-api-client";
 
 const toRecord = (body: unknown): Record<string, unknown> | undefined =>
   body !== null && typeof body === "object" && !Array.isArray(body)
@@ -92,14 +93,6 @@ export function PreviewCMSCollection({
       {items.map(renderItem)}
     </View>
   );
-}
-
-function encodeSlugPath(slug: string): string {
-  return slug
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map(encodeURIComponent)
-    .join("/");
 }
 
 export function PreviewCMSItem({

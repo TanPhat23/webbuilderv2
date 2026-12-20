@@ -370,6 +370,7 @@ export interface CMSContentSettings {
   apiUrl?: string;
   apiDataPath?: string;
   contentTypeId?: string;
+  appTable?: string;
   displayMode?: "list" | "grid" | "single";
   limit?: number;
   sortBy?: "title" | "createdAt" | "updatedAt";

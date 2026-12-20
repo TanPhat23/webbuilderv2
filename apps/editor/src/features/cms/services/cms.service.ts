@@ -1,3 +1,4 @@
+import { encodeSlugPath } from "@webbuilder/site-runtime/lib/go-api-client";
 import { URLBuilder } from "@/utils/urlbuilder";
 import apiClient from "@/services/apiclient";
 import { API_ENDPOINTS } from "@/utils/shared/constants/endpoints";
@@ -20,14 +21,6 @@ function normalizeListResponse<T>(response: T[] | { data?: T[] }): T[] {
   }
 
   return Array.isArray(response.data) ? response.data : [];
-}
-
-function encodeSlugSegments(slug: string): string {
-  return slug
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map(encodeURIComponent)
-    .join("/");
 }
 
 export function flattenContentItemRecord(
@@ -366,7 +359,7 @@ export const cmsService = {
     contentTypeId: string,
     slug: string,
   ): Promise<Record<string, unknown>> => {
-    const encodedSlug = encodeSlugSegments(slug);
+    const encodedSlug = encodeSlugPath(slug);
     const url = new URLBuilder("api")
       .setPath(
         API_ENDPOINTS.CMS.PUBLIC_CONTENT.GET_ITEM(

@@ -13,6 +13,7 @@ import {
 } from "../customCode";
 import type { GenerateNodeContext } from "./types";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
+import { isRecord } from "@webbuilder/site-runtime/lib/guards";
 
 export type JsxChildNode =
   | t.JSXText
@@ -23,9 +24,7 @@ export type JsxChildNode =
 
 const HIDDEN_SET: ReadonlySet<string> = new Set(HIDDEN_SETTINGS);
 
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export const isPlainRecord: (value: unknown) => value is Record<string, unknown> = isRecord;
 
 /**
  * Element text as a JSX child. Text JSX would misread or trim (braces, angle

@@ -299,6 +299,8 @@ export function stringAttribute(
   return before ? "" : before;
 }
 
+export function unparen(node: t.Expression): t.Expression;
+export function unparen(node: t.Node | null | undefined): t.Node | null | undefined;
 export function unparen(node: t.Node | null | undefined): t.Node | null | undefined {
   return t.isParenthesizedExpression(node) ? unparen(node.expression) : node;
 }

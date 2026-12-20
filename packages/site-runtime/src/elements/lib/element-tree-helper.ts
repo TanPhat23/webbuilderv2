@@ -19,15 +19,6 @@ const hasChildren = (el: EditorElement): boolean =>
 const children = (el: EditorElement): EditorElement[] =>
   asContainer(el).elements ?? [];
 
-
-const mapChildArrays = (
-  element: EditorElement,
-  map: (elements: EditorElement[]) => EditorElement[],
-): EditorElement =>
-  hasChildren(element)
-    ? ({ ...element, elements: map(children(element)) } as EditorElement)
-    : element;
-
 const isContainerElement = (
   element: EditorElement,
 ): element is ContainerElement =>

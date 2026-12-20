@@ -7,7 +7,7 @@ import {
   type SiteAuthUser,
 } from "../lib/site-auth";
 import { nativeGetUserLookup } from "./native-site-auth";
-import { configuredAppHosts } from "../lib/site-routing";
+import { isRecord } from "../lib/guards";
 
 interface StoredSupabaseSession {
   readonly a: string;
@@ -39,10 +39,6 @@ const RATE_WINDOW_MS = 5 * 60 * 1000;
 const RATE_LIMIT_MAX = 25;
 const MAX_RATE_BUCKETS = 2000;
 const rateBuckets = new Map<string, RateBucket>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 export function safeCookieName(projectId: string): string {
   const clean = projectId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
@@ -85,26 +81,6 @@ function isTrustedProxyEnvironment(): boolean {
   if (typeof process === "undefined") return false;
   const flag = process.env.TRUST_PROXY?.trim().toLowerCase();
   return flag === "1" || flag === "true";
-}
-
-function isKnownAppHost(hostWithPort: string): boolean {
-  const colonIdx = hostWithPort.lastIndexOf(":");
-  const hostname = (
-    colonIdx > 0 && /^\d+$/.test(hostWithPort.slice(colonIdx + 1))
-      ? hostWithPort.slice(0, colonIdx)
-      : hostWithPort
-  ).toLowerCase();
-  if (!hostname) return false;
-  if (hostname === "localhost" || hostname.endsWith(".localhost")) {
-    return true;
-  }
-  for (const root of configuredAppHosts()) {
-    if (root === "localhost" || root === "127.0.0.1") continue;
-    if (hostname === root || hostname.endsWith(`.${root}`)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export function requestOriginOf(request: Request): string {
