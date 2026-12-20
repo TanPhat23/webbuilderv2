@@ -25,7 +25,12 @@ import {
   saveApiProvider,
   testApiProvider,
 } from "../providers/apiKeyProvider";
-import { discoverBridgeProviders } from "../providers/localBridgeProvider";
+import {
+  type BridgePlatform,
+  detectBridgePlatform,
+  discoverBridgeProviders,
+  getBridgeLaunchCommand,
+} from "../providers/localBridgeProvider";
 import { useProviderStore } from "../providers/providerStore";
 import {
   API_PROVIDER_META,
@@ -103,6 +108,9 @@ export function ProviderConnectPopover({
   } = useProviderStore();
 
   const [tab, setTab] = useState<"bridge" | "api">("bridge");
+  const [platform, setPlatform] = useState<BridgePlatform>(() =>
+    detectBridgePlatform(),
+  );
   const [mintingMcp, setMintingMcp] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [apiSlug, setApiSlug] = useState<ApiProviderSlug>("openai");
@@ -146,11 +154,13 @@ export function ProviderConnectPopover({
     void refreshApiProviders();
   }, [open, refreshApiProviders]);
 
+  const launchCommand = getBridgeLaunchCommand(platform);
+
   const handleCopyStartCmd = async (): Promise<void> => {
     try {
-      await navigator.clipboard.writeText("webbuilder-bridge");
+      await navigator.clipboard.writeText(launchCommand);
       setCopiedCmd(true);
-      toast.success("Copied start command");
+      toast.success("Copied launcher command");
       window.setTimeout(() => setCopiedCmd(false), 1600);
     } catch {
       toast.error("Could not copy command");
@@ -298,27 +308,56 @@ export function ProviderConnectPopover({
 
           <TabsContent value="bridge" className="mt-0 flex flex-col gap-2.5 p-3">
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Run <code className="font-mono text-foreground">webbuilder-bridge</code> on
-              your computer to connect your own Antigravity, Claude Code, Codex, or
-              OpenCode login directly to Chat.
+              Paste this one-liner in your terminal to connect your own Antigravity,
+              Claude Code, Codex, or OpenCode login directly to Chat.
             </p>
 
-            <div className="bg-muted/40 flex items-center justify-between gap-2 rounded-md border px-2 py-1">
-              <code className="font-mono text-[11px]">webbuilder-bridge</code>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Copy start command"
-                onClick={() => void handleCopyStartCmd()}
-                className="size-6 shrink-0"
-              >
-                {copiedCmd ? (
-                  <Check className="size-3" />
-                ) : (
-                  <Copy className="size-3" />
-                )}
-              </Button>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: "unix", label: "macOS / Linux" },
+                    { id: "windows", label: "Windows" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setPlatform(item.id)}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
+                      platform === item.id
+                        ? "bg-primary/15 text-foreground"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="bg-muted/40 flex items-center justify-between gap-2 rounded-md border px-2 py-1.5">
+                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[10px]">
+                  {launchCommand}
+                </code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy launcher command"
+                  onClick={() => void handleCopyStartCmd()}
+                  className="size-6 shrink-0"
+                >
+                  {copiedCmd ? (
+                    <Check className="size-3" />
+                  ) : (
+                    <Copy className="size-3" />
+                  )}
+                </Button>
+              </div>
+              <p className="text-muted-foreground text-[10px] leading-snug">
+                Downloads, verifies SHA-256, and starts the bridge. Re-running skips
+                the download when up to date.
+              </p>
             </div>
 
             <div className="flex flex-col gap-1.5">

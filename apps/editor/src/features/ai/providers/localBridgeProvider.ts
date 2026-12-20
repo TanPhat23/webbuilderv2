@@ -9,6 +9,38 @@ import {
 } from "./types";
 
 export const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8091";
+export const DEFAULT_BRIDGE_DOWNLOAD_URL =
+  "https://webbuildermcp-production.up.railway.app";
+
+export type BridgePlatform = "unix" | "windows";
+
+function resolveDefaultBridgeDownloadUrl(): string {
+  const env: unknown =
+    typeof import.meta !== "undefined" ? import.meta.env : undefined;
+  if (isRecord(env) && typeof env.VITE_BRIDGE_DOWNLOAD_URL === "string") {
+    const trimmed = env.VITE_BRIDGE_DOWNLOAD_URL.trim().replace(/\/+$/, "");
+    if (trimmed) return trimmed;
+  }
+  return DEFAULT_BRIDGE_DOWNLOAD_URL;
+}
+
+export function detectBridgePlatform(
+  userAgent: string = typeof navigator !== "undefined" ? navigator.userAgent : "",
+): BridgePlatform {
+  return /windows|win32|win64/i.test(userAgent) ? "windows" : "unix";
+}
+
+export function getBridgeLaunchCommand(
+  platform: BridgePlatform,
+  baseUrl: string = resolveDefaultBridgeDownloadUrl(),
+): string {
+  const normalizedBase =
+    baseUrl.trim().replace(/\/+$/, "") || DEFAULT_BRIDGE_DOWNLOAD_URL;
+  if (platform === "windows") {
+    return `irm ${normalizedBase}/bridge/install.ps1 | iex`;
+  }
+  return `curl -fsSL ${normalizedBase}/bridge/install.sh | sh`;
+}
 
 export function normalizeBridgeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -157,7 +189,7 @@ export async function streamBridgeTurn(
       if (ev.type === "error" && ev.code === "bridge_offline") {
         onEvent({
           ...ev,
-          hint: "Start `webbuilder-bridge` in your terminal and check the URL and origin.",
+          hint: "Run the one-line webbuilder-bridge launcher from Connect Provider and check the URL and origin.",
         });
         return;
       }

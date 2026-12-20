@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  isLoopbackBridgeUrl,
+  detectBridgePlatform,
   discoverBridgeProviders,
+  getBridgeLaunchCommand,
+  isLoopbackBridgeUrl,
   streamBridgeTurn,
 } from "../apps/editor/src/features/ai/providers/localBridgeProvider";
 import { streamSSE } from "../apps/editor/src/features/ai/providers/sseClient";
@@ -179,4 +181,18 @@ test("providerStore separates session IDs per provider", () => {
   store.setSessionId(kAgy, null);
   assert.equal(useProviderStore.getState().sessionIds[kAgy], undefined);
   assert.equal(useProviderStore.getState().sessionIds[kClaude], "claude-sess");
+});
+
+test("detectBridgePlatform and getBridgeLaunchCommand generate OS-specific one-liners", () => {
+  assert.equal(detectBridgePlatform("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "windows");
+  assert.equal(detectBridgePlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"), "unix");
+  assert.equal(detectBridgePlatform("Mozilla/5.0 (X11; Linux x86_64)"), "unix");
+  assert.equal(
+    getBridgeLaunchCommand("unix", "https://mcp.example.com/"),
+    "curl -fsSL https://mcp.example.com/bridge/install.sh | sh",
+  );
+  assert.equal(
+    getBridgeLaunchCommand("windows", "https://mcp.example.com///"),
+    "irm https://mcp.example.com/bridge/install.ps1 | iex",
+  );
 });
