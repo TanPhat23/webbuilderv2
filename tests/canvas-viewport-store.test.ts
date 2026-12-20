@@ -276,41 +276,62 @@ test("zoomByWheel clamps to the zoom range and leaves pan alone once clamped", (
   assert.equal(useCanvasViewportStore.getState().manualZoom, 0.25);
 });
 
-test("zoomByWheel keeps the page point under the cursor fixed", () => {
+test("zoomByWheel keeps panY at zero, preserves horizontal anchor in bounds, and clamps extreme pan", () => {
   const store = useCanvasViewportStore.getState();
   store.setStageBounds(1200, 800);
-  store.setPreset("tablet");
-  store.setManualZoom(0.8);
-  store.panBy(35, -20);
+  store.setPreset("desktop");
+  store.setManualZoom(1.2);
+  store.panBy(20, -20);
 
   for (const anchor of [
-    { x: 300, y: 200 },
-    { x: 900, y: 650 },
+    { x: 500, y: 200 },
+    { x: 700, y: 650 },
     { x: 600, y: 40 },
   ]) {
     for (const deltaY of [-240, 120, -60]) {
       const before = frameLayoutNow();
       const pageX = (anchor.x - before.left) / before.zoom;
-      const pageY = (anchor.y - before.top) / before.zoom;
 
       useCanvasViewportStore.getState().zoomByWheel(deltaY, anchor);
 
       const after = frameLayoutNow();
+      const state = useCanvasViewportStore.getState();
       assert.notEqual(after.zoom, before.zoom, "zoom changed");
+      assert.equal(state.panY, 0, "zoom keeps vertical viewport anchored to gutters");
       assert.ok(Math.abs(after.left + pageX * after.zoom - anchor.x) < 1e-6, "x anchor is stable");
-      assert.ok(Math.abs(after.top + pageY * after.zoom - anchor.y) < 1e-6, "y anchor is stable");
     }
   }
+
+  // Repeatedly zooming to 200% near the bottom-right corner never hides the frame off-screen.
+  useCanvasViewportStore.getState().setManualZoom(0.8);
+  for (let i = 0; i < 12; i += 1) {
+    useCanvasViewportStore.getState().zoomByWheel(-200, { x: 1180, y: 780 });
+  }
+  const zoomed = frameLayoutNow();
+  assert.equal(zoomed.zoom, 2);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
+  assert.ok(zoomed.left <= 1200 - 64, "frame stays reachable on the right");
+  assert.ok(zoomed.left + zoomed.scaledWidth >= 64, "frame stays reachable on the left");
+
+  // Zooming out keeps a smaller frame completely within the stage horizontally.
+  for (let i = 0; i < 15; i += 1) {
+    useCanvasViewportStore.getState().zoomByWheel(200, { x: 50, y: 780 });
+  }
+  const zoomedOut = frameLayoutNow();
+  assert.equal(zoomedOut.zoom, 0.25);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
+  assert.ok(zoomedOut.left >= -1e-6, "zoomed-out frame stays inside left edge");
+  assert.ok(zoomedOut.left + zoomedOut.scaledWidth <= 1200 + 1e-6, "zoomed-out frame stays inside right edge");
 });
 
-test("zoomByWheel anchored at the frame centre column only moves pan vertically", () => {
+test("zoomByWheel anchored at the frame centre column keeps both pan axes at zero", () => {
   const store = useCanvasViewportStore.getState();
   store.setStageBounds(1000, 800);
   store.setPreset("tablet");
   store.setManualZoom(1);
   useCanvasViewportStore.getState().zoomByWheel(-200, { x: 500, y: 300 });
   assert.equal(useCanvasViewportStore.getState().panX, 0);
-  assert.ok(useCanvasViewportStore.getState().panY !== 0);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
 });
 
 test("overlayInsets never jump zoom/pan on toggle and only apply on explicit Fit", () => {

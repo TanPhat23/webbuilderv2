@@ -85,8 +85,20 @@ function frameLeft(
   return (s.stageWidthPx - s.frameWidthPx * zoom) / 2 + s.panX;
 }
 
-function frameTop(s: Pick<CanvasViewportData, "panY">): number {
-  return STAGE_TOP_GUTTER_PX + s.panY;
+function clampZoomPanX(
+  panX: number,
+  s: Pick<CanvasViewportData, "frameWidthPx" | "stageWidthPx" | "fitInsets">,
+  zoom: number,
+): number {
+  const scaledWidth = s.frameWidthPx * zoom;
+  const maxPanX =
+    scaledWidth <= s.stageWidthPx
+      ? Math.max(
+          Math.abs(computeSafeCenterPanX(s.fitInsets)),
+          (s.stageWidthPx - scaledWidth) / 2,
+        )
+      : (scaledWidth - s.stageWidthPx) / 2 + STAGE_HORIZONTAL_GUTTER_PX;
+  return clamp(panX, -maxPanX, maxPanX);
 }
 
 export function computeSafeCenterPanX(insets: SafeInsets): number {
@@ -208,21 +220,28 @@ export const useCanvasViewportStore = create<CanvasViewportStoreState>((set) => 
       const base = computeEffectiveZoom(s);
       const next = clamp(base * Math.exp(-deltaY * 0.0015), MIN_ZOOM, MAX_ZOOM);
       const zoom = Math.round(next * 1000) / 1000;
-      if (!anchor || zoom === base) {
-        return { zoomMode: "manual", manualZoom: zoom };
+      if (zoom === base) return s;
+      // The site frame is a viewport-height scrolling box anchored between the
+      // top and bottom gutters, so vertical zooming must adjust iframe scrollTop
+      // (handled in useCanvasWheelZoom) rather than pushing panY off-screen.
+      if (!anchor) {
+        return {
+          zoomMode: "manual",
+          manualZoom: zoom,
+          panX: clampZoomPanX(s.panX, s, zoom),
+          panY: 0,
+        };
       }
-      // frame.left = (stageW - frameW * zoom) / 2 + panX and frame.top =
-      // TOP_GUTTER + panY, so solving "the page point under the anchor does
-      // not move" for the pan gives the two lines below.
+      // frame.left = (stageW - frameW * zoom) / 2 + panX, so solving "the page
+      // point under the anchor does not move horizontally" gives nextLeft below.
       const pageX = (anchor.x - frameLeft(s, base)) / base;
-      const pageY = (anchor.y - frameTop(s)) / base;
       const nextLeft = anchor.x - pageX * zoom;
-      const nextTop = anchor.y - pageY * zoom;
+      const nextPanX = nextLeft - (s.stageWidthPx - s.frameWidthPx * zoom) / 2;
       return {
         zoomMode: "manual",
         manualZoom: zoom,
-        panX: nextLeft - (s.stageWidthPx - s.frameWidthPx * zoom) / 2,
-        panY: nextTop - STAGE_TOP_GUTTER_PX,
+        panX: clampZoomPanX(nextPanX, s, zoom),
+        panY: 0,
       };
     }),
 

@@ -256,12 +256,34 @@ test('only Ctrl/Cmd + wheel zooms, anchored at the pointer when the stage and fr
   assert.equal(zooming.defaultPrevented, true);
   assert.deepEqual(snapshot(), anchored);
 
-  // A wheel inside the preview document reports frame-local, unzoomed coordinates.
+  // A wheel inside the preview document reports frame-local, unzoomed coordinates
+  // and scrolls the iframe vertically instead of shifting panY off-screen.
   useCanvasViewportStore.getState().resetViewport();
   const fitZoom = computeEffectiveZoom(useCanvasViewportStore.getState());
   const fromPreview = expected({ x: 60 - 10 + 140 * fitZoom, y: 80 - 20 + 70 * fitZoom });
+  const scroller = previewDoc.scrollingElement ?? previewDoc.documentElement;
+  scroller.scrollTop = 0;
   await act(() => siteRoot.dispatchEvent(wheel({ deltaY: -100, ctrlKey: true, clientX: 140, clientY: 70 })));
   assert.deepEqual(snapshot(), fromPreview);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
+  const expectedScrollTop = 70 * fitZoom * (1 / fitZoom - 1 / fromPreview.manualZoom);
+  assert.ok(Math.abs(scroller.scrollTop - expectedScrollTop) < 1e-6, 'scrollTop anchors vertical zoom');
+
+  // Rapid wheel ticks before React commits a new transform stay aligned with the
+  // pre-render scale reported by frameEl.offsetWidth instead of compounding drift.
+  useCanvasViewportStore.getState().resetViewport();
+  useCanvasViewportStore.getState().setManualZoom(1);
+  scroller.scrollTop = 0;
+  Object.defineProperty(frameEl, 'offsetWidth', { value: 400, configurable: true });
+  await act(() => {
+    siteRoot.dispatchEvent(wheel({ deltaY: -150, ctrlKey: true, clientX: 200, clientY: 400 }));
+    siteRoot.dispatchEvent(wheel({ deltaY: -150, ctrlKey: true, clientX: 200, clientY: 400 }));
+  });
+  const afterBurst = snapshot();
+  const expectedBurstScrollTop = 400 * (1 - 1 / afterBurst.manualZoom);
+  assert.equal(afterBurst.panY, 0);
+  assert.ok(Math.abs(scroller.scrollTop - expectedBurstScrollTop) < 1e-6, 'burst scrollTop matches single exact jump');
+  Object.defineProperty(frameEl, 'offsetWidth', { value: 0, configurable: true });
 
   useCanvasViewportStore.getState().resetViewport();
   await canvas.rerender({ iframeRef: { current: null } });
