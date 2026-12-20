@@ -58,6 +58,23 @@ export interface SupabaseUserSummary {
   readonly createdAt?: string;
 }
 
+export interface CreateSupabaseUserPayload {
+  readonly projectRef?: string;
+  readonly email: string;
+  readonly password: string;
+  readonly name?: string;
+  readonly roles: readonly string[];
+  readonly emailVerified?: boolean;
+}
+
+export interface UpdateSupabaseUserPayload {
+  readonly projectRef?: string;
+  readonly name?: string;
+  readonly password?: string;
+  readonly roles?: readonly string[];
+  readonly emailVerified?: boolean;
+}
+
 function apiUrl(path: string): string {
   return new URLBuilder("api").setPath(path).build();
 }
@@ -160,4 +177,51 @@ export async function updateSupabaseUserRoles(
     { roles, ...(projectRef ? { projectRef } : {}) },
   );
   return res.user;
+}
+
+export async function createSupabaseUser(
+  projectId: string,
+  payload: CreateSupabaseUserPayload,
+): Promise<SupabaseUserSummary> {
+  const res = await apiClient.post<
+    { readonly user: SupabaseUserSummary },
+    CreateSupabaseUserPayload
+  >(
+    apiUrl(
+      `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/users`,
+    ),
+    payload,
+  );
+  return res.user;
+}
+
+export async function updateSupabaseUser(
+  projectId: string,
+  userId: string,
+  payload: UpdateSupabaseUserPayload,
+): Promise<SupabaseUserSummary> {
+  const res = await apiClient.patch<
+    { readonly user: SupabaseUserSummary },
+    UpdateSupabaseUserPayload
+  >(
+    apiUrl(
+      `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/users/${encodeURIComponent(userId)}`,
+    ),
+    payload,
+  );
+  return res.user;
+}
+
+export async function deleteSupabaseUser(
+  projectId: string,
+  userId: string,
+  projectRef?: string,
+): Promise<boolean> {
+  const base = apiUrl(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/integrations/supabase/users/${encodeURIComponent(userId)}`,
+  );
+  const url = projectRef
+    ? `${base}?projectRef=${encodeURIComponent(projectRef)}`
+    : base;
+  return apiClient.delete(url);
 }

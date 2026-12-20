@@ -1,4 +1,6 @@
 import React from "react";
+import { Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AccessMode, AppSchema, AppTable, TableAccess } from "../interfaces/appdata.interface";
@@ -24,14 +26,29 @@ interface Props {
   readonly table: AppTable;
   readonly onEdit: (fn: (current: AppSchema) => AppSchema) => void;
   readonly disabled?: boolean;
+  readonly onManageUsers?: () => void;
 }
 
-export function AccessEditor({ table, onEdit, disabled }: Props): React.ReactElement {
+export function AccessEditor({ table, onEdit, disabled, onManageUsers }: Props): React.ReactElement {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted-foreground">
-        A new table is private. Open only what the site needs; the database enforces these rules, not the page.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          A new table is private. Open only what the site needs; the database enforces these rules, not the page.
+        </p>
+        {onManageUsers && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={onManageUsers}
+            className="h-7 gap-1.5 text-xs"
+          >
+            <Users className="size-3.5" />
+            Manage users &amp; roles
+          </Button>
+        )}
+      </div>
       {OPERATIONS.map(({ key, label }) => {
         const rule = table.access[key];
         const mode = rule.mode ?? "none";

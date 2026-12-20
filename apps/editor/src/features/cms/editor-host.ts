@@ -13,6 +13,7 @@ export interface CMSEditorHost {
   readonly setEditingMode: (mode: "visual" | "code") => void;
   readonly renderMcpConnectPanel?: () => ReactNode;
   readonly renderShopPagesAction?: (ctx: AppDataShopPagesActionContext) => ReactNode;
+  readonly renderUsersView?: () => ReactNode;
   readonly addElement: (...elements: EditorElement[]) => unknown;
   readonly setSelectedElement: (element: EditorElement | undefined) => void;
 }

@@ -5,11 +5,12 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ProjectSettings } from "./ProjectSettings";
+import { ProjectSettings, type SettingsTabId } from "./ProjectSettings";
 
 interface ProjectSettingsDialogProps {
   readonly projectId: string;
   readonly open: boolean;
+  readonly initialTab?: SettingsTabId;
   readonly onOpenChange: (open: boolean) => void;
   readonly mcpConnectPanel?: ReactNode;
 }
@@ -17,6 +18,7 @@ interface ProjectSettingsDialogProps {
 export function ProjectSettingsDialog({
   projectId,
   open,
+  initialTab,
   onOpenChange,
   mcpConnectPanel,
 }: ProjectSettingsDialogProps): ReactElement {
@@ -32,8 +34,10 @@ export function ProjectSettingsDialog({
         </DialogDescription>
         {open && projectId && (
           <ProjectSettings
+            key={initialTab ?? "general"}
             projectId={projectId}
             embedded
+            initialTab={initialTab}
             mcpConnectPanel={mcpConnectPanel}
             onClose={() => onOpenChange(false)}
           />

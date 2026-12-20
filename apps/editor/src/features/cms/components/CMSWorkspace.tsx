@@ -10,6 +10,7 @@ import {
   Sparkles,
   Table2,
   Terminal,
+  Users,
   Webhook,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
     setEditingMode,
     renderMcpConnectPanel,
     renderShopPagesAction,
+    renderUsersView,
     addElement,
     setSelectedElement,
   } = host;
@@ -229,6 +231,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
         activeSection={activeSection}
         onSelectCollections={() => setActiveSection("collections")}
         onSelectTables={() => setActiveSection("tables")}
+        onSelectUsers={() => setActiveSection("users")}
         onSelectWebhooks={() => setActiveSection("webhooks")}
         onSelectMcp={() => setActiveSection("mcp")}
         isAdding={isAddingType}
@@ -238,10 +241,30 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {activeSection === "tables" ? (
           projectId ? (
-            <AppDataWorkspace projectId={projectId} renderShopPagesAction={renderShopPagesAction} />
+            <AppDataWorkspace
+              projectId={projectId}
+              renderShopPagesAction={renderShopPagesAction}
+              onManageUsers={() => setActiveSection("users")}
+            />
           ) : (
             <p className="p-6 text-xs text-muted-foreground">No project selected.</p>
           )
+        ) : activeSection === "users" ? (
+          <div className="flex h-full min-h-0 flex-col">
+            <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/60 px-6">
+              <Users className="size-4 text-primary" />
+              <h2 className="text-sm font-semibold">Users &amp; Roles</h2>
+            </header>
+            <div className="flex-1 overflow-y-auto p-6">
+              {projectId && renderUsersView ? (
+                renderUsersView()
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No project selected.
+                </p>
+              )}
+            </div>
+          </div>
         ) : activeSection === "webhooks" ? (
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/60 px-6">

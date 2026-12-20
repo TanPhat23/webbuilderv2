@@ -99,6 +99,16 @@ test('inspectorTab switches cleanly and openInspectorTab expands a collapsed ins
   assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
 });
 
+test('openSettingsTab opens settings on the requested tab and resets to general on close', () => {
+  useEditorChromeStore.getState().openSettingsTab('auth');
+  assert.equal(useEditorChromeStore.getState().settingsOpen, true);
+  assert.equal(useEditorChromeStore.getState().settingsTab, 'auth');
+
+  useEditorChromeStore.getState().setSettingsOpen(false);
+  assert.equal(useEditorChromeStore.getState().settingsOpen, false);
+  assert.equal(useEditorChromeStore.getState().settingsTab, 'general');
+});
+
 test('codeFocus auto-hides peek panels without mutating persisted layout prefs', () => {
   useEditorChromeStore.setState({
     ...DEFAULT_CHROME,

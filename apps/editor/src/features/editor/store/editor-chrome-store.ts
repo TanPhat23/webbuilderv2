@@ -48,9 +48,18 @@ export function sanitizeChrome(value: unknown): ChromeLayout {
 }
 
 export type InspectorTab = "style" | "settings" | "interact";
+export type SettingsTab =
+  | "general"
+  | "auth"
+  | "tokens"
+  | "colors"
+  | "typography"
+  | "layout"
+  | "css";
 
 interface EditorChromeState extends ChromeLayout {
   settingsOpen: boolean;
+  settingsTab: SettingsTab;
   inspectorTab: InspectorTab;
   /** True while Code is open inside Design (auto-hides sidebars without mutating persisted prefs). */
   codeFocus: boolean;
@@ -71,6 +80,8 @@ interface EditorChromeState extends ChromeLayout {
   /** Shows the inspector (if collapsed) and switches to `tab`. */
   openInspectorTab: (tab: InspectorTab) => void;
   setSettingsOpen: (open: boolean) => void;
+  /** Opens Project Settings directly to `tab`. */
+  openSettingsTab: (tab: SettingsTab) => void;
   /** Toggles ephemeral code-focus layout; always resets peek panels cleanly on transition. */
   setCodeFocus: (active: boolean) => void;
   /** Updates the floating Code overlay width (px). */
@@ -82,6 +93,7 @@ export const useEditorChromeStore = create<EditorChromeState>()(
     (set) => ({
       ...DEFAULT_CHROME,
       settingsOpen: false,
+      settingsTab: "general",
       inspectorTab: "style",
       codeFocus: false,
       codePanelOpen: false,
@@ -125,7 +137,12 @@ export const useEditorChromeStore = create<EditorChromeState>()(
             ? { codeInspectorOpen: true, inspectorTab }
             : { inspectorOpen: true, inspectorTab },
         ),
-      setSettingsOpen: (open) => set({ settingsOpen: open }),
+      setSettingsOpen: (open) =>
+        set((s) => ({
+          settingsOpen: open,
+          settingsTab: open ? s.settingsTab : "general",
+        })),
+      openSettingsTab: (tab) => set({ settingsOpen: true, settingsTab: tab }),
       setCodeFocus: (active) =>
         set({
           codeFocus: active,

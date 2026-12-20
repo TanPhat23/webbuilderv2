@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Database, Plus, Table2, Terminal, Webhook } from "lucide-react";
+import { Database, Plus, Table2, Terminal, Users, Webhook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,12 +8,13 @@ import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useCMSContext } from "../provider/CMSProvider";
 import { DeleteConfirm } from "./DeleteConfirm";
 
-export type StudioSection = "collections" | "tables" | "webhooks" | "mcp";
+export type StudioSection = "collections" | "tables" | "users" | "webhooks" | "mcp";
 
 interface CMSNavigationRailProps {
   readonly activeSection: StudioSection;
   readonly onSelectCollections: () => void;
   readonly onSelectTables: () => void;
+  readonly onSelectUsers: () => void;
   readonly onSelectWebhooks: () => void;
   readonly onSelectMcp: () => void;
   readonly isAdding: boolean;
@@ -24,6 +25,7 @@ export function CMSNavigationRail({
   activeSection,
   onSelectCollections,
   onSelectTables,
+  onSelectUsers,
   onSelectWebhooks,
   onSelectMcp,
   isAdding,
@@ -256,6 +258,19 @@ export function CMSNavigationRail({
         >
           <Table2 className="size-3.5 shrink-0" />
           <span>Tables</span>
+        </button>
+        <button
+          type="button"
+          onClick={onSelectUsers}
+          className={cn(
+            "flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors",
+            activeSection === "users"
+              ? "bg-accent font-medium text-accent-foreground"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          )}
+        >
+          <Users className="size-3.5 shrink-0" />
+          <span>Users &amp; Roles</span>
         </button>
         <span className="mt-1 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Integrations

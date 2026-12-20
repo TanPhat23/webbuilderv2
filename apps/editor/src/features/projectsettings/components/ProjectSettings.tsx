@@ -50,7 +50,7 @@ import {
   validateSupabaseUrl,
 } from "@webbuilder/site-runtime/auth";
 
-type SettingsTabId =
+export type SettingsTabId =
   | "general"
   | "auth"
   | "tokens"
@@ -169,6 +169,7 @@ function ProjectSettingsSkeleton({
 export interface ProjectSettingsProps {
   readonly projectId?: string;
   readonly embedded?: boolean;
+  readonly initialTab?: SettingsTabId;
   readonly mcpConnectPanel?: ReactNode;
   readonly onClose?: () => void;
 }
@@ -176,6 +177,7 @@ export interface ProjectSettingsProps {
 export function ProjectSettings({
   projectId: projectIdProp,
   embedded = false,
+  initialTab = "general",
   mcpConnectPanel,
   onClose,
 }: ProjectSettingsProps = {}): ReactElement {
@@ -188,7 +190,7 @@ export function ProjectSettings({
     readonly projectId: string;
     readonly state: ProjectSettingsState;
   } | null>(null);
-  const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
 
   const { data: project, isLoading } = useQuery({
     queryKey: projectKeys.detail(projectId),
@@ -222,6 +224,9 @@ export function ProjectSettings({
   const canManageSubdomain =
     !permissions.isLoading &&
     permissions.hasPermission(Permission.PROJECT_SETTINGS);
+  const canManageSiteUsers =
+    !permissions.isLoading &&
+    permissions.hasPermission(Permission.CMS_EDIT);
   const isReadOnly = !permissions.isLoading && !permissions.canEdit;
 
   const updateProjectMutation = useMutation({
@@ -393,6 +398,7 @@ export function ProjectSettings({
             oauthProviders={state.oauthProviders ?? []}
             requireEmailConfirmation={Boolean(state.requireEmailConfirmation)}
             disabled={!canManageSubdomain}
+            canManageUsers={canManageSiteUsers}
             onAuthEnabledChange={(authEnabled) =>
               updateState((prev) => ({ ...prev, authEnabled }))
             }

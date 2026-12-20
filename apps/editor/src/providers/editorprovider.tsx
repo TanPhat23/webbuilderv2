@@ -40,6 +40,7 @@ export default function EditorProvider({
   const [mode, setMode] = useState<"editor" | "wireframe" | "cms">("editor");
   const [editingMode, setEditingMode] = useState<"visual" | "code">("visual");
   const settingsOpen = useEditorChromeStore((s) => s.settingsOpen);
+  const settingsTab = useEditorChromeStore((s) => s.settingsTab);
   const setSettingsOpen = useEditorChromeStore((s) => s.setSettingsOpen);
 
   const collabEnabled = !!userId;
@@ -97,6 +98,7 @@ export default function EditorProvider({
             <ProjectSettingsDialog
               projectId={projectId}
               open={settingsOpen}
+              initialTab={settingsTab}
               onOpenChange={setSettingsOpen}
               mcpConnectPanel={<ConnectCliPanel />}
             />

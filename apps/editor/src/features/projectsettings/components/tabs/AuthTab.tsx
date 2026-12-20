@@ -38,6 +38,7 @@ interface AuthTabProps {
   readonly oauthProviders: readonly OAuthProvider[];
   readonly requireEmailConfirmation: boolean;
   readonly disabled: boolean;
+  readonly canManageUsers?: boolean;
   readonly onAuthEnabledChange: (enabled: boolean) => void;
   readonly onAuthProviderChange: (provider: "webbuilder" | "supabase") => void;
   readonly onSupabaseUrlChange: (value: string) => void;
@@ -82,6 +83,7 @@ export function AuthTab({
   oauthProviders,
   requireEmailConfirmation,
   disabled,
+  canManageUsers,
   onAuthEnabledChange,
   onAuthProviderChange,
   onSupabaseUrlChange,
@@ -432,7 +434,10 @@ export function AuthTab({
       </Card>
 
       {authEnabled && authProvider === "webbuilder" && projectId && (
-        <SiteUsersManager projectId={projectId} disabled={disabled} />
+        <SiteUsersManager
+          projectId={projectId}
+          disabled={canManageUsers === undefined ? disabled : !canManageUsers}
+        />
       )}
 
       {authEnabled && authProvider === "supabase" && projectId && (

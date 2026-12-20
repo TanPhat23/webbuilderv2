@@ -28,6 +28,7 @@ interface Props {
   readonly projectId: string;
   readonly canEdit?: boolean;
   readonly renderShopPagesAction?: (ctx: AppDataShopPagesActionContext) => React.ReactNode;
+  readonly onManageUsers?: () => void;
 }
 
 type Pane = "rows" | "columns" | "access";
@@ -41,6 +42,7 @@ export function AppDataWorkspace({
   projectId,
   canEdit = true,
   renderShopPagesAction,
+  onManageUsers,
 }: Props): React.ReactElement {
   const s = useAppSchema(projectId);
   const [viewMode, setViewMode] = useState<ViewMode>("table");
@@ -427,7 +429,14 @@ export function AppDataWorkspace({
                   disabled={!canEdit}
                 />
               )}
-              {activePane === "access" && <AccessEditor table={table} onEdit={s.edit} disabled={!canEdit} />}
+              {activePane === "access" && (
+                <AccessEditor
+                  table={table}
+                  onEdit={s.edit}
+                  disabled={!canEdit}
+                  onManageUsers={onManageUsers}
+                />
+              )}
             </div>
           </>
         ) : null}
