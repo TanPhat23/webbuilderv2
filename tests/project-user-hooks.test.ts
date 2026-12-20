@@ -143,12 +143,18 @@ test('useUpdateProject caches the returned project and refreshes the list', asyn
   assert.deepEqual(invalidated, [projects.projectKeys.userProjects()]);
 });
 
-test('usePublishProject sends the published flag', async () => {
+test('usePublishProject calls publish and unpublish endpoints', async () => {
   const client = makeClient();
   const { result } = renderHook(() => projects.usePublishProject(), client);
   await result.mutateAsync({ projectId: 'p1', publish: true });
   await result.mutateAsync({ projectId: 'p1', publish: false });
-  assert.deepEqual(calls.map((c) => (c.body as { published: boolean }).published), [true, false]);
+  assert.deepEqual(
+    calls.map((c) => [c.method, c.path]),
+    [
+      ['POST', '/api/v1/projects/p1/publish'],
+      ['POST', '/api/v1/projects/p1/unpublish'],
+    ],
+  );
 });
 
 test('useDeleteProject deletes and refreshes the list', async () => {

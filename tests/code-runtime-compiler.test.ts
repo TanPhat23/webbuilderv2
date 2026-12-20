@@ -3,7 +3,14 @@ import { test } from "node:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
-import { createRuntimeRequire, runtimeCn } from "../packages/site-runtime/src/preview/codeRuntimeModules";
+import {
+  createRuntimeRequire,
+  extractRequiredSpecifiers,
+  preloadRuntimeModules,
+  runtimeCn,
+  type RuntimeModule,
+  type RuntimeModuleSpecifier,
+} from "../packages/site-runtime/src/preview/codeRuntimeModules";
 import { compilePageRuntime } from "../apps/editor/src/features/editor/lib/code/compileRuntime";
 import { parseCode } from "../apps/editor/src/features/editor/lib/code/parseCode";
 import type { Preamble } from "../apps/editor/src/features/editor/lib/code/customCode";
@@ -29,9 +36,13 @@ function compileError(p: Preamble, elements: EditorElement[] = []): { error: str
 }
 
 /** Runs the compiled factory and renders its hook once on the server, returning the first bindings. */
-function firstBindings(compiledJs: string, theme: Record<string, unknown> = {}): Record<string, unknown> {
+function firstBindings(
+  compiledJs: string,
+  theme: Record<string, unknown> = {},
+  preloaded?: ReadonlyMap<RuntimeModuleSpecifier, RuntimeModule>,
+): Record<string, unknown> {
   const factory = new Function("__require", "__cn", compiledJs);
-  const hook: unknown = factory(createRuntimeRequire(theme), runtimeCn);
+  const hook: unknown = factory(createRuntimeRequire(theme, preloaded), runtimeCn);
   assert.equal(typeof hook, "function");
   let captured: unknown = null;
   function Probe(): ReactElement | null {
@@ -71,7 +82,7 @@ test("TypeScript-only syntax is stripped from imports, top, body and bindings", 
   assert.deepEqual(firstBindings(js), { t: { text: "n=3/a" } });
 });
 
-test("allowlisted imports are rewritten to __require and resolve at runtime", () => {
+test("allowlisted imports are rewritten to __require and resolve at runtime", async () => {
   const js = compileOk(
     preamble({
       imports: [
@@ -97,7 +108,8 @@ test("allowlisted imports are rewritten to __require and resolve at runtime", ()
   assert.match(js, /__require\("react"\)/);
   assert.match(js, /__require\("@\/theme"\)/);
   assert.equal(js.includes("import "), false);
-  assert.deepEqual(firstBindings(js, { primary: "#f00" }), { x: { text: "Hello p-4 #f00 function" } });
+  const preloaded = await preloadRuntimeModules(extractRequiredSpecifiers(js));
+  assert.deepEqual(firstBindings(js, { primary: "#f00" }, preloaded), { x: { text: "Hello p-4 #f00 function" } });
 });
 
 test("imports outside the allowlist are rejected with their line", () => {

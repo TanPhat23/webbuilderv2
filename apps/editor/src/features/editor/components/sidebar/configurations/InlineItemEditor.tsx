@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronRight, Database, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Database, ExternalLink, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { isRecord } from "@webbuilder/site-runtime/lib/guards";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
@@ -226,12 +226,14 @@ function AppDataInlineEditor({
   match,
   itemId,
   disabled,
+  onOpenCms,
 }: {
   readonly projectId: string;
   readonly element: EditorElement;
   readonly match: AppDataMatch;
   readonly itemId: string;
   readonly disabled: boolean;
+  readonly onOpenCms: () => void;
 }): React.ReactElement {
   const queryClient = useQueryClient();
   const { table, row } = match;
@@ -333,6 +335,16 @@ function AppDataInlineEditor({
             {tableLabel} · updates only this item
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onOpenCms}
+          aria-label="Open in CMS"
+          title="Open full table in CMS"
+          className="inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <ExternalLink className="h-3 w-3" />
+          CMS
+        </button>
       </div>
 
       <div className="space-y-2">
@@ -430,11 +442,13 @@ function CmsInlineEditor({
   element,
   itemId,
   disabled,
+  onOpenCms,
 }: {
   readonly contentTypeId: string;
   readonly element: EditorElement;
   readonly itemId: string;
   readonly disabled: boolean;
+  readonly onOpenCms: () => void;
 }): React.ReactElement | null {
   const queryClient = useQueryClient();
   const fieldsQuery = useQuery<ContentField[], Error>({
@@ -495,7 +509,15 @@ function CmsInlineEditor({
       </div>
     );
   }
-  if (!item) return null;
+  if (!item) {
+    return (
+      <InlineItemFallbackCard
+        itemId={itemId}
+        sourceLabel="CMS collection"
+        onOpenCms={onOpenCms}
+      />
+    );
+  }
 
   const isDirty =
     title !== initialDraft.title ||
@@ -528,6 +550,16 @@ function CmsInlineEditor({
             CMS collection · updates only this item
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onOpenCms}
+          aria-label="Open in CMS"
+          title="Open item in CMS"
+          className="inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <ExternalLink className="h-3 w-3" />
+          CMS
+        </button>
       </div>
 
       <div className="space-y-2">
@@ -623,6 +655,45 @@ function CmsInlineEditor({
   );
 }
 
+function InlineItemFallbackCard({
+  itemId,
+  sourceLabel,
+  onOpenCms,
+}: {
+  readonly itemId: string;
+  readonly sourceLabel: string;
+  readonly onOpenCms: () => void;
+}): React.ReactElement {
+  const shortId = itemId.length > 10 ? `${itemId.slice(0, 8)}…` : itemId;
+  return (
+    <div className="mb-3 rounded-md border border-border/80 bg-muted/30 px-3 py-2.5 space-y-2">
+      <div className="flex items-start gap-2">
+        <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+          <Database className="h-3 w-3" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-[11px] font-medium text-foreground">
+            Item {shortId} isn&apos;t loaded here
+          </p>
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            This {sourceLabel} record wasn&apos;t found in the quick cache. Open CMS to search and edit it directly.
+          </p>
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={onOpenCms}
+        className="h-7 w-full gap-1.5 text-[11px]"
+      >
+        <ExternalLink className="h-3 w-3" />
+        Open in CMS / Data
+      </Button>
+    </div>
+  );
+}
+
 /**
  * Lets users edit the exact CMS item or App Data row backing the card they
  * clicked on the canvas, right inside the Inspector Settings tab.
@@ -632,7 +703,8 @@ export function InlineItemEditor({
   binding,
   disabled,
 }: InlineItemEditorProps): React.ReactElement | null {
-  const { projectId } = useEditorContext();
+  const { projectId, setMode } = useEditorContext();
+  const handleOpenCms = (): void => setMode("cms");
   const queryClient = useQueryClient();
   const selectedElementNode = useSelectionStore((s) => s.selectedElementNode);
   const itemId = readSelectedItemId(selectedElementNode);
@@ -677,12 +749,19 @@ export function InlineItemEditor({
         element={element}
         itemId={itemId}
         disabled={disabled}
+        onOpenCms={handleOpenCms}
       />
     );
   }
 
   if (!match) {
-    return null;
+    return (
+      <InlineItemFallbackCard
+        itemId={itemId}
+        sourceLabel={binding.appTable ? `"${binding.appTable}" table` : "App Data"}
+        onOpenCms={handleOpenCms}
+      />
+    );
   }
 
   return (
@@ -692,6 +771,7 @@ export function InlineItemEditor({
       match={match}
       itemId={itemId}
       disabled={disabled}
+      onOpenCms={handleOpenCms}
     />
   );
 }
