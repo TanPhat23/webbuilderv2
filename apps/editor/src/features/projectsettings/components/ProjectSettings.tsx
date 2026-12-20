@@ -624,7 +624,12 @@ export function ProjectSettings({
             </div>
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-              <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+              <div
+                className={cn(
+                  "mx-auto flex w-full flex-col gap-5",
+                  activeTab === "auth" ? "max-w-3xl" : "max-w-2xl",
+                )}
+              >
                 <div className="flex flex-col gap-0.5 border-b border-border/60 pb-3">
                   <h2 className="text-base font-semibold text-foreground">{activeItem.label}</h2>
                   <p className="text-xs text-muted-foreground">{activeItem.description}</p>

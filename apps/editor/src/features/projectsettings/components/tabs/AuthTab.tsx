@@ -1,5 +1,16 @@
 import { useState, type ChangeEvent, type ReactElement } from "react";
-import { AlertCircle, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Database,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
+import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +20,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -71,6 +87,14 @@ function readBooleanField(body: unknown, key: string): boolean {
   return Object.getOwnPropertyDescriptor(body, key)?.value === true;
 }
 
+function summarizeSupabaseHost(rawUrl: string): string {
+  try {
+    return new URL(rawUrl.trim()).hostname;
+  } catch {
+    return rawUrl.trim();
+  }
+}
+
 export function AuthTab({
   projectId,
   authEnabled,
@@ -95,7 +119,11 @@ export function AuthTab({
   onRequireEmailConfirmationChange,
 }: AuthTabProps): ReactElement {
   const [testResult, setTestResult] = useState<TestResult>({ status: "idle" });
+  const [manualKeysOpen, setManualKeysOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
+  const hasValidUrl = validateSupabaseUrl(supabaseUrl).valid;
+  const hasValidKey = validateSupabaseAnonKey(supabaseAnonKey).valid;
   const urlValidation =
     authEnabled && supabaseUrl.trim().length > 0
       ? validateSupabaseUrl(supabaseUrl)
@@ -105,11 +133,13 @@ export function AuthTab({
       ? validateSupabaseAnonKey(supabaseAnonKey)
       : null;
 
+  const credentialsConfigured = hasValidUrl && hasValidKey;
+  const showManualKeys = !credentialsConfigured || manualKeysOpen;
+
   const canTest =
     !disabled &&
     authEnabled &&
-    validateSupabaseUrl(supabaseUrl).valid &&
-    validateSupabaseAnonKey(supabaseAnonKey).valid &&
+    credentialsConfigured &&
     testResult.status !== "testing";
 
   const handleTestConnection = async (): Promise<void> => {
@@ -135,8 +165,8 @@ export function AuthTab({
       setTestResult({
         status: "ok",
         message: signupEnabled
-          ? "Connected — Email/Password & Magic Link ready"
-          : "Connected — Email login ready (sign-ups disabled in Supabase)",
+          ? "Connected — sign-in and sign-up ready"
+          : "Connected — sign-in ready (sign-ups disabled in Supabase)",
       });
     } catch {
       setTestResult({
@@ -147,18 +177,17 @@ export function AuthTab({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
+        <CardHeader className="pb-4">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="size-4 text-primary" />
                 Site Authentication
               </CardTitle>
               <CardDescription className="mt-1">
-                Enable visitor login, sign-up, and role-protected pages using WebBuilder
-                Built-in Auth (zero config) or your own Supabase project.
+                Let visitors sign in and lock pages or data by role.
               </CardDescription>
             </div>
             <Switch
@@ -169,226 +198,289 @@ export function AuthTab({
                 onAuthEnabledChange(checked);
                 setTestResult({ status: "idle" });
               }}
-              aria-label="Enable Supabase Site Authentication"
+              aria-label="Enable Site Authentication"
             />
           </div>
         </CardHeader>
 
         {authEnabled && (
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <Label>Authentication Provider</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
+              <Label className="text-xs text-muted-foreground">Provider</Label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
                   type="button"
-                  size="sm"
-                  variant={authProvider === "webbuilder" ? "default" : "outline"}
                   disabled={disabled}
                   onClick={() => onAuthProviderChange("webbuilder")}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors disabled:opacity-60",
+                    authProvider === "webbuilder"
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border/80 bg-background hover:bg-muted/30",
+                  )}
                 >
-                  WebBuilder Built-in
-                </Button>
-                <Button
+                  <ShieldCheck
+                    className={cn(
+                      "mt-0.5 size-4 shrink-0",
+                      authProvider === "webbuilder" ? "text-primary" : "text-muted-foreground",
+                    )}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground">
+                      WebBuilder Built-in
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      Zero setup. Accounts managed directly here.
+                    </div>
+                  </div>
+                </button>
+
+                <button
                   type="button"
-                  size="sm"
-                  variant={authProvider === "supabase" ? "default" : "outline"}
                   disabled={disabled}
                   onClick={() => onAuthProviderChange("supabase")}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors disabled:opacity-60",
+                    authProvider === "supabase"
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border/80 bg-background hover:bg-muted/30",
+                  )}
                 >
-                  Supabase Auth
-                </Button>
-              </div>
-              {authProvider === "webbuilder" && (
-                <div className="flex flex-col gap-3">
-                  <p className="text-[11px] text-muted-foreground">
-                    Accounts and sessions are managed directly with zero external keys.
-                  </p>
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
-                    <div className="flex flex-col gap-0.5">
-                      <Label
-                        htmlFor="builtin-require-email-confirmation"
-                        className="text-xs font-medium"
-                      >
-                        Require email confirmation
-                      </Label>
-                      <p className="text-[11px] text-muted-foreground">
-                        Send a white-labeled confirmation email under your site&apos;s name before new visitors can sign in.
-                      </p>
+                  <Database
+                    className={cn(
+                      "mt-0.5 size-4 shrink-0",
+                      authProvider === "supabase" ? "text-primary" : "text-muted-foreground",
+                    )}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground">
+                      Supabase Auth
                     </div>
-                    <Switch
-                      id="builtin-require-email-confirmation"
-                      checked={requireEmailConfirmation}
-                      disabled={disabled}
-                      onCheckedChange={onRequireEmailConfirmationChange}
-                    />
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      Connect your own Supabase project.
+                    </div>
                   </div>
-                </div>
-              )}
+                </button>
+              </div>
             </div>
+
+            {authProvider === "webbuilder" && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
+                <div className="flex flex-col gap-0.5">
+                  <Label
+                    htmlFor="builtin-require-email-confirmation"
+                    className="text-xs font-medium"
+                  >
+                    Require email confirmation
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    New visitors verify their email before signing in.
+                  </p>
+                </div>
+                <Switch
+                  id="builtin-require-email-confirmation"
+                  checked={requireEmailConfirmation}
+                  disabled={disabled}
+                  onCheckedChange={onRequireEmailConfirmationChange}
+                />
+              </div>
+            )}
 
             {authProvider === "supabase" && (
-              <>
-            <SupabaseConnectPanel
-              projectId={projectId}
-              linkedSupabaseUrl={supabaseUrl}
-              disabled={disabled}
-              onLinked={(url, anonKey) => {
-                onSupabaseUrlChange(url);
-                onSupabaseAnonKeyChange(anonKey);
-                setTestResult({ status: "idle" });
-              }}
-            />
+              <div className="flex flex-col gap-3">
+                <SupabaseConnectPanel
+                  projectId={projectId}
+                  linkedSupabaseUrl={supabaseUrl}
+                  disabled={disabled}
+                  onLinked={(url, anonKey) => {
+                    onSupabaseUrlChange(url);
+                    onSupabaseAnonKeyChange(anonKey);
+                    setTestResult({ status: "idle" });
+                  }}
+                />
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="supabase-url">Supabase Project URL</Label>
-              <Input
-                id="supabase-url"
-                type="url"
-                value={supabaseUrl}
-                disabled={disabled}
-                placeholder="https://your-project.supabase.co"
-                className="font-mono text-xs"
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  onSupabaseUrlChange(event.target.value);
-                  setTestResult({ status: "idle" });
-                }}
-              />
-              {urlValidation && !urlValidation.valid && (
-                <p className="text-xs text-destructive">{urlValidation.error}</p>
-              )}
-            </div>
+                <div className="rounded-xl border border-border/70 bg-background">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setManualKeysOpen((prev) => !prev)}
+                      className="flex min-w-0 items-center gap-2 text-left text-xs font-medium text-foreground hover:text-primary"
+                    >
+                      <KeyRound className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">
+                        {credentialsConfigured
+                          ? summarizeSupabaseHost(supabaseUrl)
+                          : "API credentials"}
+                      </span>
+                      {credentialsConfigured && (
+                        <Badge
+                          variant="secondary"
+                          className="h-4 shrink-0 px-1.5 text-[10px] text-emerald-600 dark:text-emerald-400"
+                        >
+                          Key set
+                        </Badge>
+                      )}
+                      {credentialsConfigured &&
+                        (showManualKeys ? (
+                          <ChevronUp className="size-3.5 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="size-3.5 text-muted-foreground" />
+                        ))}
+                    </button>
 
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="supabase-anon-key">
-                  Publishable / Anon Key
-                </Label>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  Public key only
-                </Badge>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-7 gap-1 text-[11px]"
+                      disabled={!canTest}
+                      onClick={() => void handleTestConnection()}
+                    >
+                      {testResult.status === "testing" && <Spinner className="size-3" />}
+                      Test connection
+                    </Button>
+                  </div>
+
+                  {testResult.status === "ok" && (
+                    <div className="flex items-center gap-1.5 border-t border-border/50 px-4 py-2 text-xs text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                      {testResult.message}
+                    </div>
+                  )}
+                  {testResult.status === "error" && (
+                    <div className="flex items-center gap-1.5 border-t border-border/50 px-4 py-2 text-xs text-destructive">
+                      <AlertCircle className="size-3.5 shrink-0" />
+                      {testResult.message}
+                    </div>
+                  )}
+
+                  {showManualKeys && (
+                    <div className="grid gap-3 border-t border-border/50 px-4 py-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="supabase-url" className="text-xs">
+                          Project URL
+                        </Label>
+                        <Input
+                          id="supabase-url"
+                          type="url"
+                          value={supabaseUrl}
+                          disabled={disabled}
+                          placeholder="https://your-project.supabase.co"
+                          className="h-8 font-mono text-xs"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onSupabaseUrlChange(event.target.value);
+                            setTestResult({ status: "idle" });
+                          }}
+                        />
+                        {urlValidation && !urlValidation.valid && (
+                          <p className="text-[11px] text-destructive">{urlValidation.error}</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="supabase-anon-key" className="text-xs">
+                            Publishable / Anon key
+                          </Label>
+                          <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px]">
+                            Public only
+                          </Badge>
+                        </div>
+                        <Input
+                          id="supabase-anon-key"
+                          type="text"
+                          value={supabaseAnonKey}
+                          disabled={disabled}
+                          placeholder="sb_publishable_… or eyJhbGci…"
+                          className="h-8 font-mono text-xs"
+                          autoComplete="off"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onSupabaseAnonKeyChange(event.target.value);
+                            setTestResult({ status: "idle" });
+                          }}
+                        />
+                        {keyValidation && !keyValidation.valid ? (
+                          <p className="text-[11px] text-destructive">{keyValidation.error}</p>
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            Never paste a <code className="font-mono">service_role</code> or{" "}
+                            <code className="font-mono">sb_secret_</code> key here.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-              <Input
-                id="supabase-anon-key"
-                type="text"
-                value={supabaseAnonKey}
-                disabled={disabled}
-                placeholder="sb_publishable_... or eyJhbGci..."
-                className="font-mono text-xs"
-                autoComplete="off"
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  onSupabaseAnonKeyChange(event.target.value);
-                  setTestResult({ status: "idle" });
-                }}
-              />
-              {keyValidation && !keyValidation.valid ? (
-                <p className="text-xs text-destructive">{keyValidation.error}</p>
-              ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  Never paste your <code className="font-mono">service_role</code> or{" "}
-                  <code className="font-mono">sb_secret_</code> key. Enable Row Level
-                  Security (RLS) in Supabase.
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!canTest}
-                onClick={() => void handleTestConnection()}
-              >
-                {testResult.status === "testing" && (
-                  <Spinner data-icon="inline-start" />
-                )}
-                Test Connection
-              </Button>
-              {testResult.status === "ok" && (
-                <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="size-3.5 shrink-0" />
-                  {testResult.message}
-                </span>
-              )}
-              {testResult.status === "error" && (
-                <span className="flex items-center gap-1.5 text-xs text-destructive">
-                  <AlertCircle className="size-3.5 shrink-0" />
-                  {testResult.message}
-                </span>
-              )}
-            </div>
-              </>
             )}
 
             <Separator />
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="auth-login-path">Login Page Path</Label>
-                <Input
-                  id="auth-login-path"
-                  value={loginPath}
-                  disabled={disabled}
-                  placeholder="/login"
-                  className="font-mono text-xs"
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onLoginPathChange(event.target.value)
-                  }
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Where unauthenticated visitors are redirected from locked pages.
-                </p>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="auth-after-login-path">After Login Path</Label>
-                <Input
-                  id="auth-after-login-path"
-                  value={afterLoginPath}
-                  disabled={disabled}
-                  placeholder="/"
-                  className="font-mono text-xs"
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onAfterLoginPathChange(event.target.value)
-                  }
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Default landing page after sign-in when no <code className="font-mono">?next=</code> is set.
-                </p>
-              </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label htmlFor="auth-reset-password-path">Reset Password Path</Label>
-                <Input
-                  id="auth-reset-password-path"
-                  value={resetPasswordPath}
-                  disabled={disabled}
-                  placeholder="/reset-password"
-                  className="font-mono text-xs"
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    onResetPasswordPathChange(event.target.value)
-                  }
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Where visitors land after clicking a password recovery email link.
-                </p>
+            <div className="flex flex-col gap-2">
+              <Label className="text-xs text-muted-foreground">Page routes</Label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="auth-login-path" className="text-xs">
+                    Login page
+                  </Label>
+                  <Input
+                    id="auth-login-path"
+                    value={loginPath}
+                    disabled={disabled}
+                    placeholder="/login"
+                    className="h-8 font-mono text-xs"
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onLoginPathChange(event.target.value)
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="auth-after-login-path" className="text-xs">
+                    After login
+                  </Label>
+                  <Input
+                    id="auth-after-login-path"
+                    value={afterLoginPath}
+                    disabled={disabled}
+                    placeholder="/"
+                    className="h-8 font-mono text-xs"
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onAfterLoginPathChange(event.target.value)
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="auth-reset-password-path" className="text-xs">
+                    Reset password
+                  </Label>
+                  <Input
+                    id="auth-reset-password-path"
+                    value={resetPasswordPath}
+                    disabled={disabled}
+                    placeholder="/reset-password"
+                    className="h-8 font-mono text-xs"
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onResetPasswordPathChange(event.target.value)
+                    }
+                  />
+                </div>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <Label>OAuth / Social Login Providers</Label>
-                <Badge variant="outline" className="text-[10px]">
-                  Optional
-                </Badge>
+                <Label className="text-xs text-muted-foreground">
+                  Social login providers
+                </Label>
+                <span className="text-[11px] text-muted-foreground">Optional</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {OAUTH_PROVIDERS.map((provider) => {
                   const active = oauthProviders.includes(provider);
                   return (
-                    <Button
+                    <button
                       key={provider}
                       type="button"
-                      size="xs"
-                      variant={active ? "default" : "outline"}
                       disabled={disabled}
                       onClick={() => {
                         const next = active
@@ -396,56 +488,77 @@ export function AuthTab({
                           : [...oauthProviders, provider];
                         onOAuthProvidersChange(next);
                       }}
+                      className={cn(
+                        "inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                        active
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground",
+                      )}
                     >
+                      {active && <Check className="size-3" />}
                       {OAUTH_PROVIDER_LABELS[provider]}
-                    </Button>
+                    </button>
                   );
                 })}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Leave all unselected to allow any provider configured in Supabase, or restrict to specific social buttons.
-              </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-muted/40 p-3 text-[11px] text-muted-foreground space-y-1">
-              <p className="font-medium text-foreground flex items-center gap-1.5">
-                <Lock className="size-3.5" />
-                Quick setup checklist
-              </p>
-              <p>
-                1. Drop <strong>Login</strong>, <strong>Sign Up</strong>,{" "}
-                <strong>Forgot Password</strong>, <strong>Reset Password</strong>,{" "}
-                <strong>Update Profile</strong>, or <strong>OAuth</strong> buttons onto your pages.
-              </p>
-              <p>
-                2. Toggle <strong>Require Login</strong> (and optional <strong>Allowed Roles</strong>) in Page Settings on any protected page.
-              </p>
-              <p>
-                3. For Magic Links, Password Resets, Email Changes, and OAuth callbacks, add <code className="font-mono">https://&lt;your-site&gt;/api/site-auth/callback</code> to Supabase Redirect URLs.
-              </p>
-              <p>
-                4. Bind signed-in user info anywhere with{" "}
-                <code className="font-mono">{"{{user.email}}"}</code> or{" "}
-                <code className="font-mono">{"{{user.name}}"}</code>.
-              </p>
-            </div>
+            <Collapsible open={guideOpen} onOpenChange={setGuideOpen}>
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Lock className="size-3.5" />
+                    Quick setup guide
+                  </span>
+                  {guideOpen ? (
+                    <ChevronUp className="size-3.5" />
+                  ) : (
+                    <ChevronDown className="size-3.5" />
+                  )}
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="px-3 pt-2.5 text-[11px] leading-relaxed text-muted-foreground space-y-1">
+                <p>
+                  1. Drop <strong>Login</strong>, <strong>Sign Up</strong>,{" "}
+                  <strong>Forgot Password</strong>, or <strong>OAuth</strong> blocks onto your pages.
+                </p>
+                <p>
+                  2. Enable <strong>Require Login</strong> (and optional <strong>Allowed Roles</strong>) in Page Settings.
+                </p>
+                <p>
+                  3. Add <code className="font-mono">https://&lt;your-site&gt;/api/site-auth/callback</code> to Supabase Redirect URLs for magic links and OAuth.
+                </p>
+                <p>
+                  4. Display user info with{" "}
+                  <code className="font-mono">{"{{user.email}}"}</code> or{" "}
+                  <code className="font-mono">{"{{user.name}}"}</code>.
+                </p>
+              </CollapsibleContent>
+            </Collapsible>
           </CardContent>
         )}
       </Card>
 
-      {authEnabled && authProvider === "webbuilder" && projectId && (
-        <SiteUsersManager
-          projectId={projectId}
-          disabled={canManageUsers === undefined ? disabled : !canManageUsers}
-        />
-      )}
-
-      {authEnabled && authProvider === "supabase" && projectId && (
-        <SupabaseUsersManager
-          projectId={projectId}
-          supabaseUrl={supabaseUrl}
-          disabled={disabled}
-        />
+      {authEnabled && projectId && (
+        <div className="border-t border-border/60 pt-5">
+          {authProvider === "webbuilder" ? (
+            <SiteUsersManager
+              projectId={projectId}
+              embedded
+              disabled={canManageUsers === undefined ? disabled : !canManageUsers}
+            />
+          ) : (
+            <SupabaseUsersManager
+              projectId={projectId}
+              supabaseUrl={supabaseUrl}
+              embedded
+              disabled={disabled}
+            />
+          )}
+        </div>
       )}
     </div>
   );

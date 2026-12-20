@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
+  addCustomRoleToList,
+  getUserInitials,
   matchesUserFilter,
   parseRoleList,
   toggleRoleInList,
@@ -33,4 +35,23 @@ test('matchesUserFilter filters by role and case-insensitive email/name', () => 
   assert.equal(matchesUserFilter(admin, '', 'customer'), false);
   assert.equal(matchesUserFilter(buyer, 'alice', 'customer'), true);
   assert.equal(matchesUserFilter(buyer, 'owner', 'all'), false);
+});
+
+test('getUserInitials derives initials from name or email local-part', () => {
+  assert.equal(getUserInitials('Store Owner', 'boss@store.com'), 'SO');
+  assert.equal(getUserInitials(undefined, 'alice.smith@example.com'), 'AS');
+  assert.equal(getUserInitials(' ', 'admin@store.com'), 'AD');
+});
+
+test('addCustomRoleToList validates, lowercases, and avoids duplicates', () => {
+  assert.deepEqual(addCustomRoleToList(['customer'], ' Manager '), {
+    ok: true,
+    roles: ['customer', 'manager'],
+  });
+  assert.deepEqual(addCustomRoleToList(['customer', 'manager'], 'manager'), {
+    ok: true,
+    roles: ['customer', 'manager'],
+  });
+  assert.equal(addCustomRoleToList(['customer'], 'Bad Role!').ok, false);
+  assert.equal(addCustomRoleToList(['customer'], '   ').ok, false);
 });

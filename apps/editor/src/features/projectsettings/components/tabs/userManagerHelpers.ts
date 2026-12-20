@@ -59,3 +59,32 @@ export function userErrorText(err: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+export function getUserInitials(name: string | undefined, email: string): string {
+  const source = (name?.trim() || email.trim() || "?").split("@")[0] ?? "?";
+  const parts = source.split(/[\s._-]+/).filter((p) => p.length > 0);
+  if (parts.length >= 2) {
+    return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+export function addCustomRoleToList(
+  roles: readonly string[],
+  raw: string,
+): { readonly ok: true; readonly roles: string[] } | { readonly ok: false; readonly error: string } {
+  const clean = raw.trim().toLowerCase();
+  if (!clean) {
+    return { ok: false, error: "Enter a role name first." };
+  }
+  if (!VALID_ROLE_RE.test(clean)) {
+    return {
+      ok: false,
+      error: "Start with a lowercase letter and use only a-z, 0-9, _, :, or -.",
+    };
+  }
+  if (roles.includes(clean)) {
+    return { ok: true, roles: [...roles] };
+  }
+  return { ok: true, roles: [...roles, clean] };
+}
