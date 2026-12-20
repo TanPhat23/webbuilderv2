@@ -137,7 +137,7 @@ test('the composer takes focus once per request, not again when it remounts on a
   };
   const activate = (el: HTMLElement) =>
     act(() => { el.dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })); });
-  await activate(tab('Agent'));
+  await activate(tab('Connect'));
   await activate(tab('Chat'));
   assert.equal(composer().value, 'Focus me', 'the draft survives the tab switch');
   assert.notEqual(document.activeElement, composer(), 'no focus stolen on remount');

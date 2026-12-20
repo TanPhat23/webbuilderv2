@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import {
   AlertCircle,
-  ArrowUpRight,
-  Box,
   Check,
   Copy,
   FileText,
@@ -13,13 +11,13 @@ import {
   Monitor,
   Palette,
   PenLine,
+  Plug,
   RotateCcw,
   ScanSearch,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
   Tablet,
-  Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -45,10 +43,10 @@ interface AiChatThreadProps {
   readonly canvasContext: AiCanvasContext;
   readonly selectedElement?: AiElementContext;
   readonly isSending: boolean;
-  readonly mcpConnected: boolean;
+  readonly hasProvider: boolean;
   readonly onSelectStarter: (prompt: string, scope: AiPromptScope) => void;
   readonly onRetryMessage: (assistantMessageId: string) => void;
-  readonly onOpenAgentTab: () => void;
+  readonly onOpenConnectTab: () => void;
   readonly onApplyHtml?: (html: string) => void;
 }
 
@@ -106,10 +104,10 @@ export function AiChatThread({
   canvasContext,
   selectedElement,
   isSending,
-  mcpConnected,
+  hasProvider,
   onSelectStarter,
   onRetryMessage,
-  onOpenAgentTab,
+  onOpenConnectTab,
   onApplyHtml,
 }: AiChatThreadProps): ReactElement {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -134,135 +132,82 @@ export function AiChatThread({
 
   if (messages.length === 0) {
     const actions = selectedElement ? ELEMENT_STARTER_ACTIONS : PAGE_STARTER_ACTIONS;
+    const targetName = selectedElement
+      ? selectedElement.name || selectedElement.type
+      : `${canvasContext.sectionCount} ${canvasContext.sectionCount === 1 ? "section" : "sections"}`;
 
     return (
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="flex w-full min-w-0 flex-col gap-4 px-3.5 py-4">
-          {/* Live Canvas Context Card */}
-          <div className="border-border bg-background/70 flex w-full min-w-0 flex-col gap-2.5 rounded-xl border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
-                {selectedElement ? "Selected Node" : "Active Canvas"}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Badge
-                  variant="secondary"
-                  className="h-5 gap-1 px-1.5 text-[10px] font-normal capitalize"
-                >
-                  <ViewportIcon viewport={canvasContext.viewport} />
-                  {canvasContext.viewport}
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="h-5 px-1.5 text-[10px] font-normal capitalize"
-                >
-                  {canvasContext.mode === "editor" ? "Design" : "Wireframe"}
-                </Badge>
-              </div>
-            </div>
-
-            {selectedElement ? (
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="bg-primary/10 text-primary flex size-6 shrink-0 items-center justify-center rounded-md">
-                    <Box className="size-3.5" />
-                  </span>
-                  <span className="text-foreground min-w-0 flex-1 truncate text-xs font-semibold">
-                    {selectedElement.name || selectedElement.type}
-                  </span>
-                  <Badge variant="outline" className="h-5 shrink-0 font-mono text-[10px]">
-                    {selectedElement.type}
-                  </Badge>
-                </div>
-                {(selectedElement.friendlyLabel ||
-                  selectedElement.tailwindStyles ||
-                  selectedElement.content) && (
-                  <p className="bg-muted/50 text-muted-foreground truncate rounded-md px-2 py-1 font-mono text-[10px]">
-                    {selectedElement.friendlyLabel ||
-                      selectedElement.tailwindStyles ||
-                      selectedElement.content}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-foreground text-xs font-semibold">
-                    {canvasContext.sectionCount}{" "}
-                    {canvasContext.sectionCount === 1 ? "section" : "sections"}
-                  </span>
-                  <span className="text-muted-foreground font-mono text-[11px]">
-                    · {canvasContext.totalNodeCount}{" "}
-                    {canvasContext.totalNodeCount === 1 ? "node" : "nodes"}
-                  </span>
-                </div>
-                <p className="text-muted-foreground text-[11px] leading-relaxed">
-                  Click any node on the canvas to target it, or prompt the whole page.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Context-Adaptive 2x2 Action Grid */}
-          <div className="flex w-full min-w-0 flex-col gap-2">
-            <div className="flex items-center justify-between px-0.5">
-              <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
-                {selectedElement ? "Node Actions" : "Page Actions"}
-              </span>
-              <span className="text-muted-foreground font-mono text-[10px]">
-                type / for commands
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {actions.map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  onClick={() =>
-                    onSelectStarter(action.buildPrompt(selectedElement), action.scope)
-                  }
-                  className="border-border/80 bg-background/50 hover:border-primary/40 hover:bg-muted/50 group flex min-w-0 flex-col gap-2 rounded-xl border p-2.5 text-left transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="bg-muted text-foreground group-hover:bg-primary/15 group-hover:text-primary flex size-6 shrink-0 items-center justify-center rounded-md transition-colors">
-                      <StarterIcon icon={action.icon} />
-                    </span>
-                    <span className="text-muted-foreground font-mono text-[10px]">
-                      {action.tag}
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-foreground truncate text-xs font-medium">
-                      {action.label}
-                    </span>
-                    <span className="text-muted-foreground line-clamp-2 text-[11px] leading-snug">
-                      {action.description}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Subtle External Agent Shortcut */}
-          <button
-            type="button"
-            onClick={onOpenAgentTab}
-            className="border-border/70 bg-muted/25 hover:bg-muted/50 flex w-full min-w-0 items-center gap-2.5 rounded-lg border border-dashed px-3 py-2 text-left transition-colors"
-          >
-            <Terminal className="text-muted-foreground size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-[11px]">
-              <span className="text-foreground font-medium">
-                {mcpConnected ? "MCP agent connected" : "Bring your own CLI agent"}
-              </span>
-              <span className="text-muted-foreground">
-                {" "}
-                · Claude Code, Codex, Antigravity, OpenCode
-              </span>
+        <div className="flex min-h-full w-full min-w-0 flex-col gap-4 px-3.5 py-4">
+          <div className="border-border/70 bg-muted/25 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] text-muted-foreground">
+            <span className="bg-emerald-500 size-1.5 shrink-0 rounded-full" />
+            <span className="min-w-0 truncate">
+              {selectedElement ? "Selected: " : "Page: "}
+              <strong className="text-foreground font-medium">{targetName}</strong>
             </span>
-            <ArrowUpRight className="text-muted-foreground size-3.5 shrink-0" />
-          </button>
+            <span className="text-border">·</span>
+            <span className="inline-flex shrink-0 items-center gap-1 capitalize">
+              <ViewportIcon viewport={canvasContext.viewport} />
+              {canvasContext.viewport}
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <h2 className="text-foreground text-[15px] font-semibold tracking-tight">
+              What should we change?
+            </h2>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              {selectedElement
+                ? "Edit the selected element, tweak the page, or adjust your theme."
+                : "Select any element to target it, or ask about the whole page."}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            {actions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                onClick={() =>
+                  onSelectStarter(action.buildPrompt(selectedElement), action.scope)
+                }
+                className="border-border/75 bg-background/50 hover:border-border hover:bg-muted/45 group flex w-full min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors"
+              >
+                <span className="bg-muted text-primary flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/60 transition-colors group-hover:bg-primary/10">
+                  <StarterIcon icon={action.icon} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="text-foreground block truncate text-xs font-medium">
+                    {action.label}
+                  </span>
+                  <span className="text-muted-foreground block truncate text-[11px]">
+                    {action.description}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {!hasProvider && (
+            <div className="border-primary/40 bg-primary/5 mt-auto flex items-center justify-between gap-3 rounded-xl border p-3">
+              <div className="min-w-0">
+                <div className="text-foreground text-xs font-semibold">
+                  Connect an AI to start
+                </div>
+                <div className="text-muted-foreground text-[11px]">
+                  Use an API key, local CLI, or MCP agent.
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="h-7 shrink-0 px-2.5 text-xs"
+                onClick={onOpenConnectTab}
+              >
+                Set up
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -275,25 +220,6 @@ export function AiChatThread({
           if (message.role === "user") {
             return (
               <div key={message.id} className="flex flex-col items-end gap-1.5">
-                <div className="flex max-w-full flex-wrap items-center justify-end gap-1">
-                  {message.scope && (
-                    <Badge
-                      variant="secondary"
-                      className="h-4 px-1.5 font-mono text-[9px] font-normal uppercase"
-                    >
-                      {formatScopeLabel(message.scope)}
-                    </Badge>
-                  )}
-                  {message.elementContext && (
-                    <Badge variant="outline" className="h-4 gap-1 px-1.5 text-[10px] font-normal">
-                      <Layers className="size-2.5" />
-                      <span className="max-w-[140px] truncate">
-                        {message.elementContext.name || message.elementContext.type}
-                      </span>
-                    </Badge>
-                  )}
-                </div>
-
                 {message.attachments && message.attachments.length > 0 && (
                   <div className="flex max-w-[92%] flex-wrap justify-end gap-1.5">
                     {message.attachments.map((file) => (
@@ -322,9 +248,18 @@ export function AiChatThread({
                 <div className="bg-primary text-primary-foreground max-w-[90%] rounded-xl rounded-br-xs px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap break-words">
                   {message.content}
                 </div>
-                <span className="text-muted-foreground px-0.5 font-mono text-[10px]">
-                  {formatMessageTime(message.createdAt)}
-                </span>
+                <div className="text-muted-foreground flex items-center gap-1.5 px-0.5 text-[10px]">
+                  {message.scope && <span>{formatScopeLabel(message.scope)}</span>}
+                  {message.elementContext && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <Layers className="size-2.5" />
+                      <span className="max-w-[120px] truncate">
+                        {message.elementContext.name || message.elementContext.type}
+                      </span>
+                    </span>
+                  )}
+                  <span>· {formatMessageTime(message.createdAt)}</span>
+                </div>
               </div>
             );
           }
@@ -341,7 +276,7 @@ export function AiChatThread({
                     Stopped
                   </Badge>
                 )}
-                <span className="text-muted-foreground font-mono text-[10px]">
+                <span className="text-muted-foreground text-[10px]">
                   · {formatMessageTime(message.createdAt)}
                 </span>
               </div>
@@ -394,11 +329,11 @@ export function AiChatThread({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={onOpenAgentTab}
+                        onClick={onOpenConnectTab}
                         className="h-7 px-2 text-[11px]"
                       >
-                        <Terminal data-icon="inline-start" />
-                        Use MCP Agent
+                        <Plug data-icon="inline-start" />
+                        Connection settings
                       </Button>
                     </div>
                   </div>
@@ -412,9 +347,9 @@ export function AiChatThread({
 
                     {message.html && (
                       <div className="border-border bg-background overflow-hidden rounded-lg border">
-                        <div className="border-border bg-muted/40 flex items-center justify-between gap-2 border-b px-2.5 py-1">
-                          <span className="text-muted-foreground font-mono text-[10px]">
-                            HTML snippet
+                        <div className="border-border bg-muted/40 flex items-center justify-between gap-2 border-b px-2.5 py-1.5">
+                          <span className="text-muted-foreground text-[11px] font-medium">
+                            Ready to apply
                           </span>
                           <div className="flex items-center gap-1">
                             {onApplyHtml && (
@@ -426,7 +361,7 @@ export function AiChatThread({
                                 className="h-6 gap-1 px-2 text-[10px]"
                               >
                                 <Sparkles className="size-3" />
-                                Apply to Canvas
+                                Apply
                               </Button>
                             )}
                             <Button
@@ -443,7 +378,7 @@ export function AiChatThread({
                               ) : (
                                 <Copy data-icon="inline-start" />
                               )}
-                              Copy HTML
+                              Copy
                             </Button>
                           </div>
                         </div>

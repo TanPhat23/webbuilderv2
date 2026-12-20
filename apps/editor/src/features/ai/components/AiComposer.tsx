@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ClipboardEvent, KeyboardEvent, ReactElement } from "react";
+import type { ClipboardEvent, KeyboardEvent, ReactElement, ReactNode } from "react";
 import {
   ArrowUp,
-  Box,
-  Command,
-  FileCode2,
   FileText,
   ImageIcon,
   Monitor,
-  Palette,
   Paperclip,
   PenLine,
+  Slash,
   Sparkles,
   Square,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,7 +44,6 @@ interface AiComposerProps {
   readonly onSend: () => void;
   readonly onStop?: () => void;
   readonly providerSlot?: ReactNode;
-  /** Focuses the textarea once, then reports it through onFocused. */
   readonly shouldFocus?: boolean;
   readonly onFocused?: () => void;
 }
@@ -102,11 +97,11 @@ export function AiComposer({
   const clampedActiveIndex =
     commands.length > 0 ? Math.min(activeIndex, commands.length - 1) : 0;
 
-  const adjustHeight = useCallback(() => {
+  const adjustHeight = useCallback((): void => {
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = "auto";
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 52), 156)}px`;
+    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 48), 156)}px`;
   }, []);
 
   useEffect(() => {
@@ -195,7 +190,7 @@ export function AiComposer({
       ? `Edit "${selectedElement.name || selectedElement.type}" or type /…`
       : scope === "theme"
         ? "Ask about colors, fonts, spacing tokens, or CSS…"
-        : "Describe a section, layout tweak, or type /…";
+        : "Describe a change, or type / for commands…";
 
   const canSend = !isSending && value.trim().length > 0;
 
@@ -240,14 +235,13 @@ export function AiComposer({
           </div>
         )}
 
-        {/* Integrated Scope Bar */}
-        <div className="border-border/60 bg-muted/25 flex items-center gap-1 rounded-t-xl border-b px-2 py-1.5">
+        <div className="border-border/60 flex items-center gap-1 rounded-t-xl border-b px-2 py-1.5">
           <button
             type="button"
             disabled={!selectedElement}
             onClick={() => onScopeChange("element")}
             className={cn(
-              "flex min-w-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+              "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
               scope === "element" && selectedElement
                 ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground",
@@ -259,38 +253,33 @@ export function AiComposer({
                 : "Select an element on the canvas first"
             }
           >
-            <Box className="size-3 shrink-0" />
-            <span className="max-w-[96px] truncate">
-              {selectedElement ? selectedElement.name || selectedElement.type : "Node"}
-            </span>
+            Element
           </button>
 
           <button
             type="button"
             onClick={() => onScopeChange("page")}
             className={cn(
-              "flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+              "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
               scope === "page"
                 ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <FileCode2 className="size-3 shrink-0" />
-            <span>Page</span>
+            Page
           </button>
 
           <button
             type="button"
             onClick={() => onScopeChange("theme")}
             className={cn(
-              "flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+              "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
               scope === "theme"
                 ? "bg-primary/15 text-primary"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Palette className="size-3 shrink-0" />
-            <span>Theme</span>
+            Theme
           </button>
 
           {selectedElement && (
@@ -348,12 +337,15 @@ export function AiComposer({
           placeholder={placeholder}
           aria-label="Prompt message"
           rows={2}
-          className="min-h-[52px] max-h-[156px] resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-xs shadow-none focus-visible:ring-0"
+          className="min-h-[48px] max-h-[156px] resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-xs shadow-none focus-visible:ring-0"
         />
 
         <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 flex items-center gap-1">
             {providerSlot}
+          </div>
+
+          <div className="flex items-center gap-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -373,7 +365,7 @@ export function AiComposer({
               variant="ghost"
               size="icon"
               aria-label="Attach image or file"
-              title="Attach image or file (or paste directly)"
+              title="Attach image or file"
               onClick={() => fileInputRef.current?.click()}
               className="text-muted-foreground hover:text-foreground size-7"
             >
@@ -391,14 +383,8 @@ export function AiComposer({
               }}
               className="text-muted-foreground hover:text-foreground size-7"
             >
-              <Command className="size-3.5" />
+              <Slash className="size-3.5" />
             </Button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground hidden font-mono text-[10px] sm:inline">
-              {isSending ? "streaming" : "↵ send"}
-            </span>
             {isSending && onStop ? (
               <Button
                 type="button"

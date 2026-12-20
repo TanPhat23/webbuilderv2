@@ -4,9 +4,9 @@ import { useAuth } from "@clerk/tanstack-react-start";
 import {
   MessageSquare,
   PanelLeftClose,
+  Plug,
   Sparkles,
   SquarePen,
-  Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -46,10 +46,9 @@ import {
   extractAiErrorMessage,
   validateAttachmentFile,
 } from "../utils/aiChatUtils";
-import { AiAgentTab } from "./AiAgentTab";
+import { AiAgentTab, type ConnectMode } from "./AiAgentTab";
 import { AiChatThread } from "./AiChatThread";
 import { AiComposer } from "./AiComposer";
-import { ProviderConnectPopover } from "./ProviderConnectPopover";
 
 interface AiChatPanelProps {
   readonly onClose?: () => void;
@@ -74,8 +73,11 @@ export default function AiChatPanel({
   const agentEditing = useAgentActivity((s) => s.editing);
   const selectedProviderId = useProviderStore((s) => s.selectedProviderId);
   const bridgeProviders = useProviderStore((s) => s.bridgeProviders);
+  const bridgeState = useProviderStore((s) => s.bridgeState);
+  const apiProviders = useProviderStore((s) => s.apiProviders);
 
   const [activeTab, setActiveTab] = useState<"chat" | "agent">("chat");
+  const [connectMode, setConnectMode] = useState<ConnectMode>("api");
   const [conversationId, setConversationId] = useState<string>(() => createId("conv"));
   const [messages, setMessages] = useState<readonly AiMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -83,11 +85,8 @@ export default function AiChatPanel({
   const [preferredScope, setPreferredScope] = useState<AiPromptScope | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [focusComposer, setFocusComposer] = useState(false);
-  const [providerPopoverOpen, setProviderPopoverOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  // A prompt queued by askAi (e.g. the canvas context menu) fills the composer
-  // once. It is never sent: the user reviews and presses Send.
   useEffect(() => {
     if (!pendingRequest) return;
     setActiveTab("chat");
@@ -151,6 +150,15 @@ export default function AiChatPanel({
 
   const mcpStatus = connectionStatus(agentEditing, agentLastAt);
   const mcpConnected = mcpStatus.label !== "Not connected";
+  const defaultServerConfigured = Boolean(import.meta.env?.VITE_AI_SERVER_URL);
+  const configuredApiCount = apiProviders.filter((p) => p.configured).length;
+  const hasChatProvider = Boolean(selectedProviderId) || defaultServerConfigured;
+  const anyConnected = hasChatProvider || mcpConnected;
+
+  const openConnectTab = useCallback((nextMode: ConnectMode = "api"): void => {
+    setConnectMode(nextMode);
+    setActiveTab("agent");
+  }, []);
 
   const handleAddFiles = useCallback(
     (files: readonly File[]): void => {
@@ -198,16 +206,28 @@ export default function AiChatPanel({
   }, []);
 
   const activeProviderLabel = useMemo((): string => {
-    if (!selectedProviderId) return "Copilot";
+    if (!selectedProviderId) {
+      return defaultServerConfigured ? "Copilot" : "Not connected";
+    }
     if (selectedProviderId.startsWith("api:")) {
       const slug = selectedProviderId.slice("api:".length);
-      return API_PROVIDER_META.find((m) => m.slug === slug)?.label ?? slug;
+      return API_PROVIDER_META.find((m) => m.slug === slug)?.label.replace(/\s*\(.*\)$/, "") ?? slug;
     }
     return (
-      bridgeProviders.find((p) => p.id === selectedProviderId)?.label ??
+      bridgeProviders.find((p) => p.id === selectedProviderId)?.label.replace(/\s*\(.*\)$/, "") ??
       selectedProviderId.replace(/^bridge:/, "")
     );
-  }, [bridgeProviders, selectedProviderId]);
+  }, [bridgeProviders, defaultServerConfigured, selectedProviderId]);
+
+  const providerDotClass = useMemo((): string => {
+    if (!selectedProviderId) {
+      return defaultServerConfigured ? "bg-emerald-500" : "bg-amber-500";
+    }
+    if (selectedProviderId.startsWith("api:")) {
+      return configuredApiCount > 0 ? "bg-emerald-500" : "bg-amber-500";
+    }
+    return bridgeState === "connected" ? "bg-emerald-500" : "bg-amber-500";
+  }, [bridgeState, configuredApiCount, defaultServerConfigured, selectedProviderId]);
 
   const handleStop = useCallback((): void => {
     abortRef.current?.abort();
@@ -396,12 +416,9 @@ export default function AiChatPanel({
   const handleSend = useCallback((): void => {
     const trimmed = draft.trim();
     if (!trimmed || isSending) return;
-    const defaultServerConfigured = Boolean(
-      import.meta.env?.VITE_AI_SERVER_URL,
-    );
     if (!useProviderStore.getState().selectedProviderId && !defaultServerConfigured) {
-      setProviderPopoverOpen(true);
-      toast.info("Connect your CLI or API key to start chatting");
+      openConnectTab("api");
+      toast.info("Connect an API key or local CLI to start chatting");
       return;
     }
 
@@ -443,11 +460,13 @@ export default function AiChatPanel({
   }, [
     activeProviderLabel,
     attachments,
+    defaultServerConfigured,
     dispatchGeneration,
     draft,
     effectiveScope,
     elementContext,
     isSending,
+    openConnectTab,
   ]);
 
   const handleRetryMessage = useCallback(
@@ -549,10 +568,10 @@ export default function AiChatPanel({
       liveEditPlayer.play({
         beforeTree,
         afterTree,
-        agentName: "Canvas Copilot",
+        agentName: "Copilot",
         summary: "Copilot updated the page",
         onComplete: () => {
-          toast("Canvas Copilot updated the page", {
+          toast("Copilot updated the page", {
             action: {
               label: "Undo",
               onClick: () => ElementStore.getState().undo(),
@@ -573,19 +592,14 @@ export default function AiChatPanel({
       <div className="border-border flex h-10 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="text-primary size-3.5 shrink-0" />
-          <span className="truncate text-xs font-semibold">Canvas Copilot</span>
-          {mcpConnected && (
+          <span className="truncate text-xs font-semibold">Copilot</span>
+          {agentEditing && (
             <Badge
               variant="secondary"
               className="h-4 gap-1 px-1.5 font-mono text-[9px] font-normal"
             >
-              <span
-                className={cn(
-                  "bg-primary size-1.5 rounded-full",
-                  agentEditing && "animate-pulse",
-                )}
-              />
-              {agentEditing ? "Editing" : "MCP"}
+              <span className="bg-primary size-1.5 animate-pulse rounded-full" />
+              Editing
             </Badge>
           )}
         </div>
@@ -643,9 +657,14 @@ export default function AiChatPanel({
               )}
             </TabsTrigger>
             <TabsTrigger value="agent" className="gap-1.5 text-[11px]">
-              <Terminal className="size-3" />
-              <span>MCP Agent</span>
-              {mcpConnected && <span className="bg-primary size-1.5 rounded-full" />}
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  anyConnected ? "bg-emerald-500" : "bg-amber-500",
+                )}
+              />
+              <Plug className="size-3" />
+              <span>Connect</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -659,13 +678,13 @@ export default function AiChatPanel({
             canvasContext={canvasContext}
             selectedElement={elementContext}
             isSending={isSending}
-            mcpConnected={mcpConnected}
+            hasProvider={hasChatProvider}
             onSelectStarter={(prompt, scope) => {
               setDraft(prompt);
               setPreferredScope(scope);
             }}
             onRetryMessage={handleRetryMessage}
-            onOpenAgentTab={() => setActiveTab("agent")}
+            onOpenConnectTab={() => openConnectTab("api")}
             onApplyHtml={handleApplyHtml}
           />
           <AiComposer
@@ -687,10 +706,15 @@ export default function AiChatPanel({
             onSend={handleSend}
             onStop={handleStop}
             providerSlot={
-              <ProviderConnectPopover
-                open={providerPopoverOpen}
-                onOpenChange={setProviderPopoverOpen}
-              />
+              <button
+                type="button"
+                onClick={() => openConnectTab(selectedProviderId?.startsWith("bridge:") ? "cli" : "api")}
+                className="border-border/70 bg-muted/40 hover:bg-muted text-foreground flex h-7 max-w-[152px] min-w-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors"
+                title="Manage AI connection"
+              >
+                <span className={cn("size-1.5 shrink-0 rounded-full", providerDotClass)} />
+                <span className="truncate">{activeProviderLabel}</span>
+              </button>
             }
             shouldFocus={focusComposer}
             onFocused={() => setFocusComposer(false)}
@@ -701,7 +725,10 @@ export default function AiChatPanel({
           value="agent"
           className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <AiAgentTab selectedElement={elementContext} />
+          <AiAgentTab
+            selectedElement={elementContext}
+            initialMode={connectMode}
+          />
         </TabsContent>
       </Tabs>
     </div>
