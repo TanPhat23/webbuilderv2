@@ -12,7 +12,7 @@ import { RAIL_ITEMS, type RailItem } from "./railItems";
 
 function RailButton({ item }: { item: RailItem }) {
   const active = useEditorChromeStore(
-    (s) => s.panelOpen && s.activePanel === item.id,
+    (s) => (s.codeFocus ? s.codePanelOpen : s.panelOpen) && s.activePanel === item.id,
   );
   const selectPanel = useEditorChromeStore((s) => s.selectPanel);
   const Icon = item.icon;

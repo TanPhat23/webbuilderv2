@@ -98,3 +98,53 @@ test('inspectorTab switches cleanly and openInspectorTab expands a collapsed ins
   assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
   assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
 });
+
+test('codeFocus auto-hides peek panels without mutating persisted layout prefs', () => {
+  useEditorChromeStore.setState({
+    ...DEFAULT_CHROME,
+    activePanel: 'insert',
+    panelOpen: true,
+    inspectorOpen: true,
+    inspectorTab: 'settings',
+    codeFocus: false,
+    codePanelOpen: false,
+    codeInspectorOpen: false,
+  });
+  const savedBefore = storage.get('editor-chrome');
+
+  useEditorChromeStore.getState().setCodeFocus(true);
+  assert.equal(useEditorChromeStore.getState().codeFocus, true);
+  assert.equal(useEditorChromeStore.getState().codePanelOpen, false);
+  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, false);
+  assert.equal(useEditorChromeStore.getState().panelOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
+
+  // Peeking panels in code focus only flips ephemeral code* flags.
+  useEditorChromeStore.getState().selectPanel('layers');
+  assert.equal(useEditorChromeStore.getState().activePanel, 'layers');
+  assert.equal(useEditorChromeStore.getState().codePanelOpen, true);
+  assert.equal(useEditorChromeStore.getState().panelOpen, true);
+
+  useEditorChromeStore.getState().selectPanel('layers');
+  assert.equal(useEditorChromeStore.getState().codePanelOpen, false);
+
+  useEditorChromeStore.getState().toggleInspector();
+  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
+
+  // Exiting code focus resets peek flags and restores visual layout intact.
+  useEditorChromeStore.getState().setCodeFocus(false);
+  assert.equal(useEditorChromeStore.getState().codeFocus, false);
+  assert.equal(useEditorChromeStore.getState().codePanelOpen, false);
+  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, false);
+  assert.equal(useEditorChromeStore.getState().panelOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
+
+  // Also ensure codeFocus fields were never persisted into localStorage.
+  const parsed = JSON.parse(storage.get('editor-chrome') ?? savedBefore ?? '{}');
+  assert.equal('codeFocus' in (parsed.state ?? {}), false);
+  assert.equal('codePanelOpen' in (parsed.state ?? {}), false);
+  assert.equal('codeInspectorOpen' in (parsed.state ?? {}), false);
+});

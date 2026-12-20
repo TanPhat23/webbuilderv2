@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Code2, Database, LayoutTemplate, Paintbrush, type LucideIcon } from "lucide-react";
+import { Database, LayoutTemplate, Paintbrush, type LucideIcon } from "lucide-react";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import {
   fromSurface,
@@ -11,7 +11,6 @@ import { cn } from "@webbuilder/site-runtime/lib/utils";
 const SURFACES: readonly { id: EditorSurface; label: string; icon: LucideIcon }[] = [
   { id: "design", label: "Design", icon: Paintbrush },
   { id: "wireframe", label: "Wireframe", icon: LayoutTemplate },
-  { id: "code", label: "Code", icon: Code2 },
   { id: "cms", label: "CMS", icon: Database },
 ];
 
@@ -26,7 +25,7 @@ export default function ModeSwitch(): ReactElement {
       className="flex h-8 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
     >
       {SURFACES.map(({ id, label, icon: Icon }) => {
-        const active = current === id;
+        const active = current === id || (id === "design" && current === "code");
         return (
           <button
             key={id}

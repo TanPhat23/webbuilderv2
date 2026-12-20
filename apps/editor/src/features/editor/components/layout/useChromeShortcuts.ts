@@ -4,14 +4,21 @@ import { useCommentUiStore } from "@/features/editor/store/element-comment-store
 import { isTypingTarget } from "./isTypingTarget";
 
 /**
- * ⌘/Ctrl+\ toggles the left panel, ⌘/Ctrl+. the inspector, C toggles comment pin placement,
- * Escape clears active comment pin/mode, `?` shows the shortcuts dialog. Ignored while typing.
+ * ⌘/Ctrl+\ toggles the left panel, ⌘/Ctrl+. the inspector, ⌘/Ctrl+J the code view,
+ * C toggles comment pin placement, Escape clears active comment pin/mode,
+ * `?` shows the shortcuts dialog. Ignored while typing.
  */
 export function useChromeShortcuts({
   onShowShortcuts,
-}: { onShowShortcuts?: () => void } = {}) {
+  onToggleCode,
+}: {
+  onShowShortcuts?: () => void;
+  onToggleCode?: () => void;
+} = {}): void {
   const showRef = useRef(onShowShortcuts);
   showRef.current = onShowShortcuts;
+  const toggleCodeRef = useRef(onToggleCode);
+  toggleCodeRef.current = onToggleCode;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -23,6 +30,9 @@ export function useChromeShortcuts({
       } else if (mod && e.key === ".") {
         e.preventDefault();
         useEditorChromeStore.getState().toggleInspector();
+      } else if (mod && e.key.toLowerCase() === "j" && toggleCodeRef.current) {
+        e.preventDefault();
+        toggleCodeRef.current();
       } else if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "c") {
         e.preventDefault();
         useCommentUiStore.getState().toggleCommentMode();

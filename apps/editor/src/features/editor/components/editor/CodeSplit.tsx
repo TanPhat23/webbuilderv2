@@ -27,6 +27,10 @@ export type CodeSplitProps = {
    * Optional className to forward to the panel group.
    */
   className?: string;
+  /**
+   * Optional handler to close the code split and return to visual editing.
+   */
+  onCloseCode?: () => void;
 };
 
 /**
@@ -44,6 +48,7 @@ export default function CodeSplit({
   defaultSize = 50,
   minSize = 25,
   className = "",
+  onCloseCode,
 }: CodeSplitProps) {
   return (
     <ResizablePanelGroup
@@ -51,7 +56,7 @@ export default function CodeSplit({
       className={`h-full w-full ${className}`.trim()}
     >
       <ResizablePanel defaultSize={defaultSize} minSize={minSize}>
-        <EditorCodePanel />
+        <EditorCodePanel onClose={onCloseCode} />
       </ResizablePanel>
 
       <ResizableHandle withHandle />

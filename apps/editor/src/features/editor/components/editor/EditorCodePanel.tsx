@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import Editor, { type Monaco, type OnMount } from "@monaco-editor/react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import type * as monacoEditor from "monaco-editor";
 import { useMonacoEditor } from "@/features/editor/hooks/useMonacoEditor";
 import { useWorkspaceFiles } from "@/features/editor/hooks/useWorkspaceFiles";
@@ -40,12 +40,18 @@ function applyThemeDiagnosticMarkers(
   ]);
 }
 
+export interface EditorCodePanelProps {
+  readonly onClose?: () => void;
+}
+
 /**
  * Multi-file Monaco IDE panel combining the virtual workspace explorer,
  * breadcrumb toolbar, TSX page/component editor, `globals.css`, `theme.ts`,
  * and read-only `interactions.ts`.
  */
-export default function EditorCodePanel(): ReactElement {
+export default function EditorCodePanel({
+  onClose,
+}: EditorCodePanelProps = {}): ReactElement {
   const {
     value,
     handleValueChange,
@@ -207,6 +213,17 @@ export default function EditorCodePanel(): ReactElement {
                 className="rounded bg-red-600 px-2.5 py-1 text-xs text-white hover:bg-red-700"
               >
                 Cancel
+              </button>
+            ) : null}
+            {onClose ? (
+              <button
+                type="button"
+                aria-label="Close code panel"
+                title="Close code (⌘J)"
+                onClick={onClose}
+                className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                <X className="h-3.5 w-3.5" />
               </button>
             ) : null}
           </div>

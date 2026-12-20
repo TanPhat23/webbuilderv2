@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { HelpCircle, Loader2, Play } from "lucide-react";
+import { Code2, HelpCircle, Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -34,8 +34,10 @@ export default function EditorTopBar({
   projectId,
   onShowShortcuts,
 }: EditorTopBarProps): ReactElement {
-  const { mode, editingMode } = useEditorContext();
+  const { mode, editingMode, setEditingMode } = useEditorContext();
   const surface = toSurface(mode, editingMode);
+  const isCodeOpen = surface === "code";
+  const showCodeToggle = surface === "design" || surface === "code";
   const showCanvasControls = surface === "design";
   const showCommentControls = surface === "design" || surface === "wireframe";
 
@@ -103,6 +105,29 @@ export default function EditorTopBar({
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
         {showCanvasControls && <EventModeToggle />}
         {showCommentControls && <CommentsToggle />}
+
+        {showCodeToggle && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant={isCodeOpen ? "secondary" : "ghost"}
+                size="sm"
+                aria-label="Toggle code view"
+                aria-pressed={isCodeOpen}
+                onClick={() => setEditingMode(isCodeOpen ? "visual" : "code")}
+                className="h-8 gap-1.5 px-2.5 font-mono text-xs font-medium"
+              >
+                <Code2 className="size-3.5" />
+                <span className="hidden lg:inline">Code</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {isCodeOpen ? "Close code" : "Toggle code"}{" "}
+              <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘J</kbd>
+            </TooltipContent>
+          </Tooltip>
+        )}
 
         <Tooltip>
           <TooltipTrigger asChild>

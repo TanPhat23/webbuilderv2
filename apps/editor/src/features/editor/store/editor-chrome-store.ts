@@ -52,6 +52,12 @@ export type InspectorTab = "style" | "settings" | "interact";
 interface EditorChromeState extends ChromeLayout {
   settingsOpen: boolean;
   inspectorTab: InspectorTab;
+  /** True while Code is open inside Design (auto-hides sidebars without mutating persisted prefs). */
+  codeFocus: boolean;
+  /** Ephemeral left-panel peek state while `codeFocus` is true. */
+  codePanelOpen: boolean;
+  /** Ephemeral right-inspector peek state while `codeFocus` is true. */
+  codeInspectorOpen: boolean;
   /** Opens `id`; re-selecting the open panel collapses it. */
   selectPanel: (id: RailId) => void;
   /** Shows `id` and never collapses it (unlike selectPanel on the open panel). */
@@ -63,6 +69,8 @@ interface EditorChromeState extends ChromeLayout {
   /** Shows the inspector (if collapsed) and switches to `tab`. */
   openInspectorTab: (tab: InspectorTab) => void;
   setSettingsOpen: (open: boolean) => void;
+  /** Toggles ephemeral code-focus layout; always resets peek panels cleanly on transition. */
+  setCodeFocus: (active: boolean) => void;
 }
 
 export const useEditorChromeStore = create<EditorChromeState>()(
@@ -71,19 +79,54 @@ export const useEditorChromeStore = create<EditorChromeState>()(
       ...DEFAULT_CHROME,
       settingsOpen: false,
       inspectorTab: "style",
+      codeFocus: false,
+      codePanelOpen: false,
+      codeInspectorOpen: false,
       selectPanel: (id) =>
-        set((s) =>
-          s.activePanel === id && s.panelOpen
+        set((s) => {
+          if (s.codeFocus) {
+            return s.activePanel === id && s.codePanelOpen
+              ? { codePanelOpen: false }
+              : { activePanel: id, codePanelOpen: true };
+          }
+          return s.activePanel === id && s.panelOpen
             ? { panelOpen: false }
+            : { activePanel: id, panelOpen: true };
+        }),
+      openPanel: (id) =>
+        set((s) =>
+          s.codeFocus
+            ? { activePanel: id, codePanelOpen: true }
             : { activePanel: id, panelOpen: true },
         ),
-      openPanel: (id) => set({ activePanel: id, panelOpen: true }),
-      togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
-      closePanel: () => set({ panelOpen: false }),
-      toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
+      togglePanel: () =>
+        set((s) =>
+          s.codeFocus
+            ? { codePanelOpen: !s.codePanelOpen }
+            : { panelOpen: !s.panelOpen },
+        ),
+      closePanel: () =>
+        set((s) => (s.codeFocus ? { codePanelOpen: false } : { panelOpen: false })),
+      toggleInspector: () =>
+        set((s) =>
+          s.codeFocus
+            ? { codeInspectorOpen: !s.codeInspectorOpen }
+            : { inspectorOpen: !s.inspectorOpen },
+        ),
       setInspectorTab: (inspectorTab) => set({ inspectorTab }),
-      openInspectorTab: (inspectorTab) => set({ inspectorOpen: true, inspectorTab }),
+      openInspectorTab: (inspectorTab) =>
+        set((s) =>
+          s.codeFocus
+            ? { codeInspectorOpen: true, inspectorTab }
+            : { inspectorOpen: true, inspectorTab },
+        ),
       setSettingsOpen: (open) => set({ settingsOpen: open }),
+      setCodeFocus: (active) =>
+        set({
+          codeFocus: active,
+          codePanelOpen: false,
+          codeInspectorOpen: false,
+        }),
     }),
     {
       name: "editor-chrome",

@@ -21,11 +21,16 @@ export default function EditorLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { editingMode, mode, projectId } = useEditorContext();
+  const { editingMode, mode, projectId, setMode, setEditingMode } = useEditorContext();
   const panelOpen = useEditorChromeStore((s) => s.panelOpen);
   const inspectorOpen = useEditorChromeStore((s) => s.inspectorOpen);
+  const codePanelOpen = useEditorChromeStore((s) => s.codePanelOpen);
+  const codeInspectorOpen = useEditorChromeStore((s) => s.codeInspectorOpen);
+  const setCodeFocus = useEditorChromeStore((s) => s.setCodeFocus);
   const toggleInspector = useEditorChromeStore((s) => s.toggleInspector);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const isCodeMode = editingMode === "code";
 
   // Rehydrate after mount so the first client render matches the server.
   // `persist` is absent when storage is unavailable (e.g. blocked cookies).
@@ -33,11 +38,34 @@ export default function EditorLayout({
     void useEditorChromeStore.persist?.rehydrate();
   }, []);
 
-  useChromeShortcuts({ onShowShortcuts: () => setShortcutsOpen(true) });
+  useEffect(() => {
+    setCodeFocus(isCodeMode);
+    return () => {
+      setCodeFocus(false);
+    };
+  }, [isCodeMode, setCodeFocus]);
 
-  const showChrome = editingMode !== "code" && mode !== "cms";
+  useChromeShortcuts({
+    onShowShortcuts: () => setShortcutsOpen(true),
+    onToggleCode:
+      mode !== "cms"
+        ? () => {
+            if (isCodeMode) {
+              setEditingMode("visual");
+            } else {
+              setMode("editor");
+              setEditingMode("code");
+            }
+          }
+        : undefined,
+  });
+
+  // Left rail stays visible in Code mode so Project Settings & quick peeks stay one click away.
+  const showRail = mode !== "cms";
+  const showPanel = showRail && (isCodeMode ? codePanelOpen : panelOpen);
   // Wireframe is about structure, not styling: the inspector stays hidden.
-  const showInspector = showChrome && mode !== "wireframe";
+  const showInspector = showRail && mode !== "wireframe";
+  const isInspectorVisible = isCodeMode ? codeInspectorOpen : inspectorOpen;
 
   return (
     <TooltipProvider>
@@ -50,11 +78,11 @@ export default function EditorLayout({
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
         <div className="flex min-h-0 flex-1">
-          {showChrome && <EditorRail />}
-          {showChrome && panelOpen && <EditorPanel />}
+          {showRail && <EditorRail />}
+          {showPanel && <EditorPanel />}
           <main className="relative min-w-0 flex-1 overflow-hidden">
             {children}
-            {showInspector && !inspectorOpen && (
+            {showInspector && !isInspectorVisible && (
               <Button
                 variant="outline"
                 size="icon"
@@ -66,7 +94,7 @@ export default function EditorLayout({
               </Button>
             )}
           </main>
-          {showInspector && inspectorOpen && <Inspector />}
+          {showInspector && isInspectorVisible && <Inspector />}
           <ElementCommentsPanel />
         </div>
       </div>

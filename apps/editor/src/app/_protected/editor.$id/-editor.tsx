@@ -23,7 +23,7 @@ const previewContent = (
 );
 
 export default function Editor(_props: EditorProps) {
-  const { editingMode, mode } = useEditorContext();
+  const { editingMode, mode, setEditingMode } = useEditorContext();
   const isCodeMode = editingMode === "code";
 
   return (
@@ -39,7 +39,10 @@ export default function Editor(_props: EditorProps) {
             <WireframeBoard />
           </React.Suspense>
         ) : isCodeMode ? (
-          <CodeSplit canvas={previewContent} />
+          <CodeSplit
+            canvas={previewContent}
+            onCloseCode={() => setEditingMode("visual")}
+          />
         ) : (
           previewContent
         )}

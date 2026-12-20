@@ -19,6 +19,7 @@ const SHORTCUTS: { label: string; keys: string[] }[] = [
   { label: "Comment pin mode", keys: ["C"] },
   { label: "Toggle left panel", keys: ["⌘", "\\"] },
   { label: "Toggle inspector", keys: ["⌘", "."] },
+  { label: "Toggle code", keys: ["⌘", "J"] },
   { label: "Show shortcuts", keys: ["?"] },
 ];
 
