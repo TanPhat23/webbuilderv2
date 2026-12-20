@@ -4,8 +4,11 @@ import type { ButtonElement } from "@webbuilder/site-runtime/types/elements";
 import {
   applyCanvasBindingText,
   formatFriendlyCodeText,
+  hasCodeTextBinding,
   hasDynamicCodeProp,
   humanizeCodeExpression,
+  isInsideRepeatingElement,
+  stripCodeTextSetting,
 } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 
 describe("canvasCodeBindings", () => {
@@ -56,5 +59,38 @@ describe("canvasCodeBindings", () => {
     assert.equal(applyCanvasBindingText(button, { text: "US 10" }, true).content, "US 10");
     assert.equal(applyCanvasBindingText(button, undefined, true).content, "Size");
     assert.equal(applyCanvasBindingText(button, undefined, false).content, '{String(v.size || "")}');
+  });
+
+  test("hasCodeTextBinding and stripCodeTextSetting manage dynamic text bindings cleanly", () => {
+    const settings = {
+      codeText: [{ expr: 'getSelectedVariant(String(product.id))?.sku || ""' }],
+      codeProps: ["className={cls}"],
+    };
+    assert.equal(hasCodeTextBinding(settings), true);
+    assert.equal(hasCodeTextBinding({}), false);
+    assert.equal(hasCodeTextBinding(undefined), false);
+    assert.deepEqual(stripCodeTextSetting(settings), { codeProps: ["className={cls}"] });
+    assert.equal(stripCodeTextSetting({ codeText: [{ expr: "a" }] }), undefined);
+    assert.equal(stripCodeTextSetting(undefined), undefined);
+  });
+
+  test("isInsideRepeatingElement detects CMS lists, grids, and repeat loops", () => {
+    const leaf = { id: "leaf-1", pageId: "page-1", type: "Text", content: "" };
+    const repeated = {
+      id: "list-1",
+      pageId: "page-1",
+      type: "Frame",
+      settings: { repeat: { items: "products", params: ["product"] } },
+      elements: [leaf],
+    };
+    const plain = {
+      id: "box-1",
+      pageId: "page-1",
+      type: "Frame",
+      elements: [{ id: "leaf-2", pageId: "page-1", type: "Text", content: "Hi" }],
+    };
+    const tree = [repeated, plain] as unknown as Parameters<typeof isInsideRepeatingElement>[0];
+    assert.equal(isInsideRepeatingElement(tree, "leaf-1"), true);
+    assert.equal(isInsideRepeatingElement(tree, "leaf-2"), false);
   });
 });

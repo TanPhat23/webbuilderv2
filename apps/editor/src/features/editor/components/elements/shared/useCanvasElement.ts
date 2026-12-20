@@ -8,6 +8,7 @@ import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelpe
 import { staticStyleFromCodeProps } from "@/features/editor/lib/code/codePropsStyle";
 import { eventsStyle } from "./eventsStyle";
 import { takeCaretRequest, type CaretPoint } from "./caretRequest";
+import { hasCodeTextBinding } from "./canvasCodeBindings";
 
 interface UseCanvasElementOptions {
   /** Extra inline styles, applied over the element's own styles. */
@@ -110,8 +111,15 @@ export function useCanvasElement(
   // for focus and immediately blur out of edit mode.
   const matchesEditingNode =
     editingElementNode === null || editingElementNode === nodeRef.current;
+  // Code-bound text (`settings.codeText`) stores raw JSX expressions in
+  // `element.content`; never expose raw code inline on the visual canvas.
+  const isDynamicText = hasCodeTextBinding(element.settings);
   const isEditing =
-    canEdit && isEditingThis && matchesEditingNode && elementUtils.isEditableElement(element);
+    canEdit &&
+    isEditingThis &&
+    matchesEditingNode &&
+    !isDynamicText &&
+    elementUtils.isEditableElement(element);
 
   useEffect(() => {
     if (isEditing && nodeRef.current) {

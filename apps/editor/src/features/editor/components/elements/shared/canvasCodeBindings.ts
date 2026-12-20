@@ -1,4 +1,6 @@
 import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
+import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
+import { isRecord } from "@webbuilder/site-runtime/lib/guards";
 import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import {
   resolveElementBindings,
@@ -8,6 +10,7 @@ import { useElementCodeBindings } from "@webbuilder/site-runtime/preview/Program
 import { applyRuntimeText } from "@webbuilder/site-runtime/preview/runtimeElementProps";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { readCodeText } from "@/features/editor/lib/code/customCode";
+import { getAncestorChain } from "@/features/editor/utils/element/ancestors";
 
 const JS_METHOD_NAMES: ReadonlySet<string> = new Set([
   "toFixed",
@@ -98,6 +101,33 @@ export function formatFriendlyCodeText(settings: unknown): string | undefined {
   return segments
     .map((segment) => (typeof segment === "string" ? segment : humanizeCodeExpression(segment.expr)))
     .join("");
+}
+
+/** Returns true when `settings.codeText` binds the element's text to a code expression. */
+export function hasCodeTextBinding(settings: unknown): boolean {
+  return readCodeText(settings) !== undefined;
+}
+
+/** Returns a shallow copy of `settings` with `codeText` removed, preserving other keys. */
+export function stripCodeTextSetting(settings: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(settings)) return undefined;
+  const next: Record<string, unknown> = { ...settings };
+  delete next.codeText;
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Returns true when `elementId` sits inside a repeating list or CMS collection container. */
+export function isInsideRepeatingElement(
+  elements: EditorElement[],
+  elementId: string,
+): boolean {
+  const chain = getAncestorChain(elements, elementId);
+  return chain.slice(1).some(
+    (ancestor) =>
+      ancestor.type === "CMSContentList" ||
+      ancestor.type === "CMSContentGrid" ||
+      readRepeat(ancestor.settings) !== undefined,
+  );
 }
 
 /** Returns true when `settings.codeProps` defines a dynamic binding for `propName`. */

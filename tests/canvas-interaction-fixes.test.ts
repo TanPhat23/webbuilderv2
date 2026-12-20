@@ -254,6 +254,40 @@ test('inline editing targets only the clicked DOM node when repeated cards share
   assert.equal(range.startOffset, 4);
 });
 
+test('codeText-bound elements never enter inline contentEditable mode on the canvas', async () => {
+  const dynamicElement: TextElement = {
+    id: 'dyn-1',
+    type: 'Text',
+    content: '{getSelectedVariant(String(product.id))?.sku}',
+    pageId: 'page-1',
+    styles: {},
+    tailwindStyles: '',
+    settings: {
+      codeText: [{ expr: 'getSelectedVariant(String(product.id))?.sku' }],
+    } as unknown as TextElement['settings'],
+  };
+  ElementStore.getState().setElements([dynamicElement], true);
+  SelectionStore.getState().setSelectedElement(dynamicElement);
+  const r = await render(
+    h(EditorFlagsProvider, {
+      canEdit: true,
+      isReadOnly: false,
+      isLocked: false,
+      permissionsRole: CollaboratorRole.OWNER,
+      canCreate: true,
+      children: h(Editable, { element: dynamicElement }),
+    }),
+  );
+  const node = r.container.querySelector<HTMLElement>('[data-element-id="dyn-1"]');
+  assert.ok(node);
+
+  await act(() => {
+    SelectionStore.getState().setEditingElementId('dyn-1', node);
+  });
+
+  assert.equal(node.getAttribute('contenteditable'), null);
+});
+
 // ---- M4 -------------------------------------------------------------------
 
 test('getSelectedElement ignores the hovered element', () => {

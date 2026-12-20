@@ -1,13 +1,19 @@
 import type React from "react";
 import { useCallback } from "react";
 import type { QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
 import {
   computeEffectiveZoom,
   useCanvasViewportStore,
 } from "@/features/editor/store/canvas-viewport-store";
+import { useElementStore } from "@/features/editor/store/element-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { showErrorToast, PERMISSION_ERRORS } from "@/utils/errors/errorToast";
+import {
+  hasCodeTextBinding,
+  isInsideRepeatingElement,
+} from "@/features/editor/components/elements/shared/canvasCodeBindings";
 import type { CanvasDropResolution, ManipulationSession } from "./canvasTypes";
 import {
   findElement,
@@ -213,6 +219,27 @@ export function useCanvasController({
       return;
     }
     const element = findElement(id);
+    if (element !== undefined && hasCodeTextBinding(element.settings)) {
+      const repeating = isInsideRepeatingElement(useElementStore.getState().elements, id);
+      toast.info(
+        repeating
+          ? "This text comes from your card's data"
+          : "This text updates automatically",
+        {
+          id: "dynamic-text-edit-hint",
+          description: repeating
+            ? "Update the source item in CMS/Data, or open Settings to replace it with fixed text for all cards."
+            : "Open Settings to replace it with fixed text, or update its source in CMS/Data.",
+          duration: 4500,
+        },
+      );
+      setCanvasSelection({
+        selectedElementId: id,
+        editingElementId: undefined,
+        editingElementNode: null,
+      });
+      return;
+    }
     const editable = element !== undefined && elementUtils.isEditableElement(element);
     if (editable) {
       const point = clientToIframeClient(

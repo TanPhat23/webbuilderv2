@@ -3,6 +3,7 @@ import { Accordion } from "@/components/ui/accordion";
 import { ElementType } from "@webbuilder/site-runtime/types/global.type";
 import React, { Suspense } from "react";
 import { useSelectedElement } from "@/features/editor";
+import { DynamicTextConfiguration } from "./DynamicTextConfiguration";
 
 // Lazy-loaded configuration panels — each panel and its dependencies are
 // only loaded when the user actually selects the corresponding element type.
@@ -194,6 +195,7 @@ export default function Settings() {
 
   return (
     <div className="w-full">
+      <DynamicTextConfiguration element={selectedElement} />
       <Accordion type="multiple" className="w-full">
         <Suspense fallback={<ConfigurationFallback />}>
           <React.Fragment key={selectedElement.id}>
