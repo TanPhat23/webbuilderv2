@@ -11,7 +11,11 @@
 import { Route as rootRouteImport } from './app/__root'
 import { Route as IndexRouteImport } from './app/index'
 import { Route as ProtectedRouteImport } from './app/_protected'
+import { Route as ForgotPasswordRouteImport } from './app/forgot-password'
 import { Route as HelppageRouteImport } from './app/helppage'
+import { Route as LoginRouteImport } from './app/login'
+import { Route as RegisterRouteImport } from './app/register'
+import { Route as VerifyEmailRouteImport } from './app/verify-email'
 import { Route as ProtectedAcceptInvitationRouteImport } from './app/_protected/accept-invitation'
 import { Route as ProtectedDashboardRouteImport } from './app/_protected/dashboard'
 import { Route as ProtectedHelpRouteImport } from './app/_protected/help'
@@ -27,10 +31,7 @@ import { Route as ProtectedDashboardIndexRouteImport } from './app/_protected/da
 import { Route as ProtectedEditorIdRouteImport } from './app/_protected/editor.$id'
 import { Route as ProtectedNotificationsIndexRouteImport } from './app/_protected/notifications/index'
 import { Route as ProtectedProfileIndexRouteImport } from './app/_protected/profile/index'
-import { Route as ApiAuthCallbackRouteImport } from './app/api/auth/callback'
-import { Route as ApiAuthLoginRouteImport } from './app/api/auth/login'
-import { Route as ApiAuthLogoutRouteImport } from './app/api/auth/logout'
-import { Route as ApiAuthSessionRouteImport } from './app/api/auth/session'
+import { Route as ApiAuthSplatRouteImport } from './app/api/auth/$'
 import { Route as ApiNotificationsIndexRouteImport } from './app/api/notifications/index'
 import { Route as ApiNotificationsProfileUpdateRouteImport } from './app/api/notifications/profile-update'
 import { Route as ApiSiteAuthTestRouteImport } from './app/api/site-auth/test'
@@ -47,9 +48,29 @@ const ProtectedRoute = ProtectedRouteImport.update({
   id: '/_protected',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelppageRoute = HelppageRouteImport.update({
   id: '/helppage',
   path: '/helppage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyEmailRoute = VerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProtectedAcceptInvitationRoute =
@@ -129,24 +150,9 @@ const ProtectedProfileIndexRoute = ProtectedProfileIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ProtectedProfileRoute,
 } as any)
-const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
-  id: '/api/auth/callback',
-  path: '/api/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
-  id: '/api/auth/login',
-  path: '/api/auth/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
-  id: '/api/auth/logout',
-  path: '/api/auth/logout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthSessionRoute = ApiAuthSessionRouteImport.update({
-  id: '/api/auth/session',
-  path: '/api/auth/session',
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNotificationsIndexRoute = ApiNotificationsIndexRouteImport.update({
@@ -183,7 +189,11 @@ const ProtectedEditorIdIndexRoute = ProtectedEditorIdIndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/helppage': typeof HelppageRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/accept-invitation': typeof ProtectedAcceptInvitationRoute
   '/dashboard': typeof ProtectedDashboardRouteWithChildren
   '/help': typeof ProtectedHelpRoute
@@ -196,10 +206,7 @@ export interface FileRoutesByFullPath {
   '/sign-in/': typeof SignInIndexRoute
   '/sign-up/': typeof SignUpIndexRoute
   '/editor/$id': typeof ProtectedEditorIdRouteWithChildren
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -212,7 +219,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/helppage': typeof HelppageRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/accept-invitation': typeof ProtectedAcceptInvitationRoute
   '/help': typeof ProtectedHelpRoute
   '/api/generate-code': typeof ApiGenerateCodeRoute
@@ -221,10 +232,7 @@ export interface FileRoutesByTo {
   '/sign-up/$': typeof SignUpSplatRoute
   '/sign-in': typeof SignInIndexRoute
   '/sign-up': typeof SignUpIndexRoute
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -239,7 +247,11 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_protected': typeof ProtectedRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/helppage': typeof HelppageRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/_protected/accept-invitation': typeof ProtectedAcceptInvitationRoute
   '/_protected/dashboard': typeof ProtectedDashboardRouteWithChildren
   '/_protected/help': typeof ProtectedHelpRoute
@@ -252,10 +264,7 @@ export interface FileRoutesById {
   '/sign-in/': typeof SignInIndexRoute
   '/sign-up/': typeof SignUpIndexRoute
   '/_protected/editor/$id': typeof ProtectedEditorIdRouteWithChildren
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -270,7 +279,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/forgot-password'
     | '/helppage'
+    | '/login'
+    | '/register'
+    | '/verify-email'
     | '/accept-invitation'
     | '/dashboard'
     | '/help'
@@ -283,10 +296,7 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/sign-up/'
     | '/editor/$id'
-    | '/api/auth/callback'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/session'
+    | '/api/auth/$'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -299,7 +309,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/forgot-password'
     | '/helppage'
+    | '/login'
+    | '/register'
+    | '/verify-email'
     | '/accept-invitation'
     | '/help'
     | '/api/generate-code'
@@ -308,10 +322,7 @@ export interface FileRouteTypes {
     | '/sign-up/$'
     | '/sign-in'
     | '/sign-up'
-    | '/api/auth/callback'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/session'
+    | '/api/auth/$'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -325,7 +336,11 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_protected'
+    | '/forgot-password'
     | '/helppage'
+    | '/login'
+    | '/register'
+    | '/verify-email'
     | '/_protected/accept-invitation'
     | '/_protected/dashboard'
     | '/_protected/help'
@@ -338,10 +353,7 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/sign-up/'
     | '/_protected/editor/$id'
-    | '/api/auth/callback'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/session'
+    | '/api/auth/$'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -356,17 +368,18 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ProtectedRoute: typeof ProtectedRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelppageRoute: typeof HelppageRoute
+  LoginRoute: typeof LoginRoute
+  RegisterRoute: typeof RegisterRoute
+  VerifyEmailRoute: typeof VerifyEmailRoute
   ApiGenerateCodeRoute: typeof ApiGenerateCodeRoute
   ApiGettokenRoute: typeof ApiGettokenRoute
   SignInSplatRoute: typeof SignInSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
   SignInIndexRoute: typeof SignInIndexRoute
   SignUpIndexRoute: typeof SignUpIndexRoute
-  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
-  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
-  ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
-  ApiAuthSessionRoute: typeof ApiAuthSessionRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiNotificationsProfileUpdateRoute: typeof ApiNotificationsProfileUpdateRoute
   ApiSiteAuthTestRoute: typeof ApiSiteAuthTestRoute
   PreviewIdSplatRoute: typeof PreviewIdSplatRoute
@@ -390,11 +403,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/helppage': {
       id: '/helppage'
       path: '/helppage'
       fullPath: '/helppage'
       preLoaderRoute: typeof HelppageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-email': {
+      id: '/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_protected/accept-invitation': {
@@ -502,32 +543,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedProfileIndexRouteImport
       parentRoute: typeof ProtectedProfileRoute
     }
-    '/api/auth/callback': {
-      id: '/api/auth/callback'
-      path: '/api/auth/callback'
-      fullPath: '/api/auth/callback'
-      preLoaderRoute: typeof ApiAuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/login': {
-      id: '/api/auth/login'
-      path: '/api/auth/login'
-      fullPath: '/api/auth/login'
-      preLoaderRoute: typeof ApiAuthLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/logout': {
-      id: '/api/auth/logout'
-      path: '/api/auth/logout'
-      fullPath: '/api/auth/logout'
-      preLoaderRoute: typeof ApiAuthLogoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/session': {
-      id: '/api/auth/session'
-      path: '/api/auth/session'
-      fullPath: '/api/auth/session'
-      preLoaderRoute: typeof ApiAuthSessionRouteImport
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/notifications/': {
@@ -647,17 +667,18 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ProtectedRoute: ProtectedRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   HelppageRoute: HelppageRoute,
+  LoginRoute: LoginRoute,
+  RegisterRoute: RegisterRoute,
+  VerifyEmailRoute: VerifyEmailRoute,
   ApiGenerateCodeRoute: ApiGenerateCodeRoute,
   ApiGettokenRoute: ApiGettokenRoute,
   SignInSplatRoute: SignInSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
   SignInIndexRoute: SignInIndexRoute,
   SignUpIndexRoute: SignUpIndexRoute,
-  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
-  ApiAuthLoginRoute: ApiAuthLoginRoute,
-  ApiAuthLogoutRoute: ApiAuthLogoutRoute,
-  ApiAuthSessionRoute: ApiAuthSessionRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiNotificationsProfileUpdateRoute: ApiNotificationsProfileUpdateRoute,
   ApiSiteAuthTestRoute: ApiSiteAuthTestRoute,
   PreviewIdSplatRoute: PreviewIdSplatRoute,

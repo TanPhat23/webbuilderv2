@@ -1,0 +1,84 @@
+@import "@fontsource-variable/bricolage-grotesque/standard.css";
+
+.wb-auth {
+  --auth-signal: var(--primary);
+  --auth-canvas-bg: color-mix(in srgb, var(--background) 96%, var(--foreground) 4%);
+  --auth-grid-faint: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --auth-grid-reveal: color-mix(in srgb, var(--primary) 34%, transparent);
+  --auth-chip-shadow: 3px 3px 0 var(--foreground);
+  --auth-danger-soft: color-mix(in srgb, var(--destructive) 12%, transparent);
+  --auth-danger-border: color-mix(in srgb, var(--destructive) 36%, transparent);
+  --auth-primary-soft: color-mix(in srgb, var(--primary) 13%, transparent);
+  --auth-ok: #2fb86e;
+  --auth-ok-soft: rgba(47, 184, 110, 0.14);
+  --auth-warn: #f59e0b;
+
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wb-auth .font-display {
+  font-family: "Bricolage Grotesque Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  font-variation-settings: "opsz" 96, "wdth" 88;
+  letter-spacing: -0.04em;
+}
+
+.wb-auth .font-mono-label {
+  font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.65625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wb-auth .auth-grid-faint {
+  background-image:
+    linear-gradient(to right, var(--auth-grid-faint) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--auth-grid-faint) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.wb-auth .auth-grid-reveal {
+  background-image:
+    linear-gradient(to right, var(--auth-grid-reveal) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--auth-grid-reveal) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(300px circle at var(--mx, 64%) var(--my, 42%), #000 0%, transparent 100%);
+  mask-image: radial-gradient(300px circle at var(--mx, 64%) var(--my, 42%), #000 0%, transparent 100%);
+}
+
+.wb-auth .auth-canvas-card {
+  box-shadow: var(--auth-chip-shadow);
+}
+
+.wb-auth .auth-chip-float {
+  box-shadow: var(--auth-chip-shadow);
+  transform: rotate(-3deg);
+}
+
+@keyframes wbAuthCursorFloat {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-18px, 12px);
+  }
+}
+
+.wb-auth .auth-cursor-badge {
+  animation: wbAuthCursorFloat 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-auth .auth-cursor-badge {
+    animation: none;
+  }
+  .wb-auth *,
+  .wb-auth *::before,
+  .wb-auth *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
