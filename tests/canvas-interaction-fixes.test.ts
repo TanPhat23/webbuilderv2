@@ -288,6 +288,29 @@ test('codeText-bound elements never enter inline contentEditable mode on the can
   assert.equal(node.getAttribute('contenteditable'), null);
 });
 
+test('setCanvasSelection tracks selectedElementNode for repeated cards and clears it when changing element id', () => {
+  const first = document.createElement('div');
+  const second = document.createElement('div');
+  first.dataset.elementId = 'card-title';
+  second.dataset.elementId = 'card-title';
+  document.body.append(first, second);
+
+  try {
+    SelectionStore.setState({
+      selectedElementId: 'card-title',
+      selectedElementNode: second,
+    });
+    assert.equal(SelectionStore.getState().selectedElementNode, second);
+
+    SelectionStore.getState().setSelectedElement(makeText('other-el'));
+    assert.equal(SelectionStore.getState().selectedElementId, 'other-el');
+    assert.equal(SelectionStore.getState().selectedElementNode, null);
+  } finally {
+    first.remove();
+    second.remove();
+  }
+});
+
 // ---- M4 -------------------------------------------------------------------
 
 test('getSelectedElement ignores the hovered element', () => {

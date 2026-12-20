@@ -10,6 +10,8 @@ export interface InspectorHighlight {
 
 type SelectionStoreState = {
   selectedElementId: string | undefined;
+  /** Specific DOM node selected when repeated list items share an element id. */
+  selectedElementNode: HTMLElement | null;
   /** Element whose text is being edited inline; always implies it is selected. */
   editingElementId: string | undefined;
   /** Specific DOM node being edited when repeated list items share an element id. */
@@ -30,6 +32,7 @@ type SelectionStoreState = {
 
 export const useSelectionStore = create<SelectionStoreState>((set) => ({
   selectedElementId: undefined,
+  selectedElementNode: null,
   editingElementId: undefined,
   editingElementNode: null,
   draggingElementId: undefined,
@@ -43,6 +46,7 @@ export const useSelectionStore = create<SelectionStoreState>((set) => ({
         ? state
         : {
             selectedElementId: element?.id,
+            selectedElementNode: null,
             editingElementId: undefined,
             editingElementNode: null,
             highlightedElement: undefined,
@@ -60,6 +64,7 @@ export const useSelectionStore = create<SelectionStoreState>((set) => ({
   clearSelection: () =>
     set({
       selectedElementId: undefined,
+      selectedElementNode: null,
       editingElementId: undefined,
       editingElementNode: null,
       draggingElementId: undefined,

@@ -122,12 +122,135 @@ export function isInsideRepeatingElement(
   elementId: string,
 ): boolean {
   const chain = getAncestorChain(elements, elementId);
-  return chain.slice(1).some(
-    (ancestor) =>
-      ancestor.type === "CMSContentList" ||
-      ancestor.type === "CMSContentGrid" ||
-      readRepeat(ancestor.settings) !== undefined,
+  return chain.slice(1).some(isRepeatingContainer);
+}
+
+export type DataBindingSourceKind = "cms" | "appData" | "api" | "code" | "none";
+
+export interface DataBindingInfo {
+  readonly isDynamicText: boolean;
+  readonly isInsideRepeat: boolean;
+  readonly sourceKind: DataBindingSourceKind;
+  readonly sourceLabel: string | undefined;
+  readonly friendlyText: string | undefined;
+  readonly repeatAncestorId: string | undefined;
+  readonly contentTypeId: string | undefined;
+  readonly appTable: string | undefined;
+}
+
+function isRepeatingContainer(element: EditorElement): boolean {
+  return (
+    element.type === "CMSContentList" ||
+    element.type === "CMSContentGrid" ||
+    readRepeat(element.settings) !== undefined
   );
+}
+
+function readNonEmptyString(
+  record: Readonly<Record<string, unknown>>,
+  key: string,
+): string | undefined {
+  const value = record[key];
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/**
+ * Summarizes whether an element is driven by `settings.codeText` and/or sits
+ * inside a repeating CMS/data/code container, so canvas pills, banners, and
+ * inspector controls give users clear, accurate guidance on where to edit.
+ */
+export function describeDataBinding(
+  elements: EditorElement[],
+  element: EditorElement,
+): DataBindingInfo {
+  const isDynamicText = hasCodeTextBinding(element.settings);
+  const friendlyText = isDynamicText ? formatFriendlyCodeText(element.settings) : undefined;
+  const ancestor = getAncestorChain(elements, element.id)
+    .slice(1)
+    .find(isRepeatingContainer);
+
+  if (!ancestor) {
+    return {
+      isDynamicText,
+      isInsideRepeat: false,
+      sourceKind: isDynamicText ? "code" : "none",
+      sourceLabel: isDynamicText ? "Dynamic binding" : undefined,
+      friendlyText,
+      repeatAncestorId: undefined,
+      contentTypeId: undefined,
+      appTable: undefined,
+    };
+  }
+
+  const settings = isRecord(ancestor.settings) ? ancestor.settings : {};
+  const sourceType = readNonEmptyString(settings, "sourceType");
+  const contentTypeId = readNonEmptyString(settings, "contentTypeId");
+  const appTable = readNonEmptyString(settings, "appTable");
+
+  if (sourceType === "api") {
+    return {
+      isDynamicText,
+      isInsideRepeat: true,
+      sourceKind: "api",
+      sourceLabel: "API feed",
+      friendlyText,
+      repeatAncestorId: ancestor.id,
+      contentTypeId: undefined,
+      appTable: undefined,
+    };
+  }
+
+  if (contentTypeId !== undefined) {
+    return {
+      isDynamicText,
+      isInsideRepeat: true,
+      sourceKind: "cms",
+      sourceLabel: "CMS collection",
+      friendlyText,
+      repeatAncestorId: ancestor.id,
+      contentTypeId,
+      appTable: undefined,
+    };
+  }
+
+  if (appTable !== undefined) {
+    return {
+      isDynamicText,
+      isInsideRepeat: true,
+      sourceKind: "appData",
+      sourceLabel: `Table "${appTable}"`,
+      friendlyText,
+      repeatAncestorId: ancestor.id,
+      contentTypeId: undefined,
+      appTable,
+    };
+  }
+
+  if (ancestor.type === "CMSContentList" || ancestor.type === "CMSContentGrid") {
+    return {
+      isDynamicText,
+      isInsideRepeat: true,
+      sourceKind: "cms",
+      sourceLabel: "CMS collection",
+      friendlyText,
+      repeatAncestorId: ancestor.id,
+      contentTypeId: undefined,
+      appTable: undefined,
+    };
+  }
+
+  return {
+    isDynamicText,
+    isInsideRepeat: true,
+    sourceKind: "code",
+    sourceLabel: "Card data",
+    friendlyText,
+    repeatAncestorId: ancestor.id,
+    contentTypeId: undefined,
+    appTable: undefined,
+  };
 }
 
 /** Returns true when `settings.codeProps` defines a dynamic binding for `propName`. */

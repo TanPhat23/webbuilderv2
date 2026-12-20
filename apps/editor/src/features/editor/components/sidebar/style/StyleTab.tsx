@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { Database, MoreHorizontal } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -7,6 +7,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useElementStore } from "@/features/editor/store/element-store";
+import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
+import { describeDataBinding } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 import { BREAKPOINTS, isTextElement, type Breakpoint } from "./styleModel";
 import { useStyleProps } from "./useStyleProps";
 import { useStyleClipboard } from "./styleClipboard";
@@ -25,9 +28,12 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
   const sp = useStyleProps(breakpoint);
   const copied = useStyleClipboard((s) => s.copied);
   const copy = useStyleClipboard((s) => s.copy);
+  const elements = useElementStore((s) => s.elements);
+  const openInspectorTab = useEditorChromeStore((s) => s.openInspectorTab);
   const element = sp.element;
   if (!element) return null;
 
+  const binding = describeDataBinding(elements, element);
   const bpLabel = BREAKPOINTS.find((b) => b.id === breakpoint)?.label ?? "Base";
   const name = element.name || element.type;
 
@@ -78,6 +84,31 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {(binding.isDynamicText || binding.isInsideRepeat) && (
+        <div className="flex items-start gap-2 border-b border-border/60 bg-primary/5 px-3 py-2">
+          <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[11px] font-medium leading-tight text-foreground">
+              {binding.isDynamicText
+                ? `Data-bound (${binding.sourceLabel ?? "dynamic"})`
+                : `Shared ${binding.sourceLabel ?? "card"} element`}
+            </p>
+            <p className="text-[10px] leading-snug text-muted-foreground">
+              {binding.isDynamicText
+                ? "Text comes from your card's data. Double-click editing is locked so code isn't overwritten."
+                : "Changes here apply to every card in this list."}
+            </p>
+            <button
+              type="button"
+              onClick={() => openInspectorTab("settings")}
+              className="text-[10px] font-medium text-primary hover:underline"
+            >
+              {binding.isDynamicText ? "Open Settings to edit source →" : "View card data settings →"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <LayoutSection sp={sp} />
       <SpacingSection sp={sp} />

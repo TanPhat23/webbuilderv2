@@ -1,10 +1,13 @@
-import React, { Suspense, useState, type ReactElement } from "react";
+import React, { Suspense, type ReactElement } from "react";
 import { PanelRightClose } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useSelectedElement } from "@/features/editor";
 import { useCanvasViewportStore } from "@/features/editor/store/canvas-viewport-store";
-import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
+import {
+  useEditorChromeStore,
+  type InspectorTab,
+} from "@/features/editor/store/editor-chrome-store";
 import { componentSetting } from "@webbuilder/site-runtime/projects/components";
 import { ComponentConfiguration } from "./configurations/ComponentConfiguration";
 import PageProperties from "./PageProperties";
@@ -51,9 +54,14 @@ function CollapseButton() {
   );
 }
 
+function isInspectorTab(value: string): value is InspectorTab {
+  return value === "style" || value === "settings" || value === "interact";
+}
+
 export default function Inspector(): ReactElement {
   const selected = useSelectedElement();
-  const [tab, setTab] = useState("style");
+  const tab = useEditorChromeStore((s) => s.inspectorTab);
+  const setTab = useEditorChromeStore((s) => s.setInspectorTab);
   const breakpoint = useCanvasViewportStore((s) => s.activeBreakpoint);
   const setBreakpoint = useCanvasViewportStore((s) => s.setActiveBreakpoint);
 
@@ -73,7 +81,11 @@ export default function Inspector(): ReactElement {
       ) : selected ? (
         <Tabs
           value={tab}
-          onValueChange={setTab}
+          onValueChange={(value) => {
+            if (isInspectorTab(value)) {
+              setTab(value);
+            }
+          }}
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
           <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-2 pr-1.5">

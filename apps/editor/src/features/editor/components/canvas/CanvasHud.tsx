@@ -441,9 +441,16 @@ export function CanvasHud({
   const stageWidth = useCanvasViewportStore((s) => s.stageWidthPx);
   const stageHeight = useCanvasViewportStore((s) => s.stageHeightPx);
   const selectedElement = useSelectedElement();
+  const selectedElementNode = useSelectionStore((s) => s.selectedElementNode);
   const hoveredId = useHoveredElementId();
   const highlighted = useSelectionStore((s) => s.highlightedElement);
-  const selected = useStageElementRect(siteRoot, stageEl, iframeEl, selectedElement?.id);
+  const selected = useStageElementRect(
+    siteRoot,
+    stageEl,
+    iframeEl,
+    selectedElement?.id,
+    selectedElementNode,
+  );
 
   const projectRect = useCallback(
     (node: HTMLElement): ElementRect | null =>

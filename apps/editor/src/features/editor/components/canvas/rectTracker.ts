@@ -36,6 +36,7 @@ export interface SubscribeStageRectParams {
   readonly stageEl: HTMLElement | null;
   readonly iframeEl: HTMLIFrameElement | null;
   readonly id: string | undefined;
+  readonly preferredNode?: HTMLElement | null;
 }
 
 const EMPTY_SNAPSHOT: StageElementSnapshot = {
@@ -185,7 +186,7 @@ export function subscribeStageRect(
   params: SubscribeStageRectParams,
   onChange: (snapshot: StageElementSnapshot) => void,
 ): () => void {
-  const { siteRoot, stageEl, iframeEl, id } = params;
+  const { siteRoot, stageEl, iframeEl, id, preferredNode = null } = params;
   if (!siteRoot || !stageEl || !iframeEl || !id) {
     onChange(EMPTY_SNAPSHOT);
     return () => {};
@@ -226,7 +227,12 @@ export function subscribeStageRect(
   };
 
   const measure = (): StageElementSnapshot => {
-    const node = findElementNode(siteRoot, id);
+    const node =
+      preferredNode !== null &&
+      siteRoot.contains(preferredNode) &&
+      preferredNode.dataset.elementId === id
+        ? preferredNode
+        : findElementNode(siteRoot, id);
     if (!node) return EMPTY_SNAPSHOT;
     const { rect, visibleInFrame } = measureStageElementNode(node, stageEl, iframeEl);
     return { node, rect, visibleInFrame };
@@ -333,6 +339,7 @@ export function useStageElementRect(
   stageEl: HTMLElement | null,
   iframeEl: HTMLIFrameElement | null,
   id: string | undefined,
+  preferredNode?: HTMLElement | null,
 ): StageElementSnapshot {
   const [snapshot, setSnapshot] = useState<StageElementSnapshot>(EMPTY_SNAPSHOT);
 
@@ -340,10 +347,13 @@ export function useStageElementRect(
     if (!siteRoot || !stageEl || !iframeEl || !id) {
       return;
     }
-    return subscribeStageRect({ siteRoot, stageEl, iframeEl, id }, (next) => {
-      setSnapshot((prev) => (isSameSnapshot(prev, next) ? prev : next));
-    });
-  }, [siteRoot, stageEl, iframeEl, id]);
+    return subscribeStageRect(
+      { siteRoot, stageEl, iframeEl, id, preferredNode },
+      (next) => {
+        setSnapshot((prev) => (isSameSnapshot(prev, next) ? prev : next));
+      },
+    );
+  }, [siteRoot, stageEl, iframeEl, id, preferredNode]);
 
   if (!siteRoot || !stageEl || !iframeEl || !id) {
     return EMPTY_SNAPSHOT;

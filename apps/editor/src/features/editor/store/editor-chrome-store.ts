@@ -47,8 +47,11 @@ export function sanitizeChrome(value: unknown): ChromeLayout {
   };
 }
 
+export type InspectorTab = "style" | "settings" | "interact";
+
 interface EditorChromeState extends ChromeLayout {
   settingsOpen: boolean;
+  inspectorTab: InspectorTab;
   /** Opens `id`; re-selecting the open panel collapses it. */
   selectPanel: (id: RailId) => void;
   /** Shows `id` and never collapses it (unlike selectPanel on the open panel). */
@@ -56,6 +59,9 @@ interface EditorChromeState extends ChromeLayout {
   togglePanel: () => void;
   closePanel: () => void;
   toggleInspector: () => void;
+  setInspectorTab: (tab: InspectorTab) => void;
+  /** Shows the inspector (if collapsed) and switches to `tab`. */
+  openInspectorTab: (tab: InspectorTab) => void;
   setSettingsOpen: (open: boolean) => void;
 }
 
@@ -64,6 +70,7 @@ export const useEditorChromeStore = create<EditorChromeState>()(
     (set) => ({
       ...DEFAULT_CHROME,
       settingsOpen: false,
+      inspectorTab: "style",
       selectPanel: (id) =>
         set((s) =>
           s.activePanel === id && s.panelOpen
@@ -74,6 +81,8 @@ export const useEditorChromeStore = create<EditorChromeState>()(
       togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
       closePanel: () => set({ panelOpen: false }),
       toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
+      setInspectorTab: (inspectorTab) => set({ inspectorTab }),
+      openInspectorTab: (inspectorTab) => set({ inspectorOpen: true, inspectorTab }),
       setSettingsOpen: (open) => set({ settingsOpen: open }),
     }),
     {

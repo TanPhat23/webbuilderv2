@@ -87,3 +87,14 @@ test('sanitizeChrome keeps valid fields', () => {
 test('a saved legacy workflows panel falls back to the insert panel', () => {
   assert.equal(sanitizeChrome({ activePanel: 'workflows' }).activePanel, DEFAULT_CHROME.activePanel);
 });
+
+test('inspectorTab switches cleanly and openInspectorTab expands a collapsed inspector', () => {
+  useEditorChromeStore.setState({ ...DEFAULT_CHROME, inspectorOpen: false, inspectorTab: 'style' });
+  useEditorChromeStore.getState().setInspectorTab('interact');
+  assert.equal(useEditorChromeStore.getState().inspectorTab, 'interact');
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, false);
+
+  useEditorChromeStore.getState().openInspectorTab('settings');
+  assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
+});

@@ -13,6 +13,7 @@ redirectModules({
 });
 
 const { ElementLabel } = await import('../apps/editor/src/features/editor/components/resizehandler/ElementLabel');
+const { useEditorChromeStore } = await import('../apps/editor/src/features/editor/store/editor-chrome-store');
 const { ElementStore } = await import('../apps/editor/src/features/editor/store/element-store');
 const { SelectionStore } = await import('../apps/editor/src/features/editor/store/selection-store');
 
@@ -97,4 +98,33 @@ test('repeated clicks as the HUD re-renders for the new selection climb to the r
   await cleanup();
   const r3 = await mount(section);
   assert.equal(button(r3.container), null);
+});
+
+test('dynamic text inside a repeating card shows a Data badge that opens Settings', async () => {
+  const dynTitle = el('dyn-title', 'Text', {
+    parentId: 'cms-list',
+    settings: { codeText: [{ expr: 'item.title' }] },
+  });
+  const list = el('cms-list', 'CMSContentList', {
+    settings: { contentTypeId: 'ct-1' },
+    elements: [dynTitle],
+  });
+  ElementStore.getState().setElements([list], true);
+  useEditorChromeStore.setState({ inspectorOpen: false, inspectorTab: 'style' });
+
+  const r = await mount(dynTitle);
+  const badge = r.container.querySelector<HTMLElement>('[data-action="open-data-settings"]');
+  assert.ok(badge);
+  assert.match(badge.textContent ?? '', /Data/);
+
+  await act(() => {
+    badge.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
+  });
+  assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
+  assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
+});
+
+test('plain element outside a repeating card shows no Data or Card badge', async () => {
+  const r = await mount(image);
+  assert.equal(r.container.querySelector('[data-action="open-data-settings"]'), null);
 });

@@ -51,6 +51,7 @@ export function findElement(id: string): EditorElement | undefined {
 
 export function setCanvasSelection(patch: {
   selectedElementId?: string | undefined;
+  selectedElementNode?: HTMLElement | null;
   editingElementId?: string | undefined;
   editingElementNode?: HTMLElement | null;
   hoveredElementId?: string | undefined;
@@ -59,23 +60,17 @@ export function setCanvasSelection(patch: {
   const changesSelection =
     "selectedElementId" in patch &&
     patch.selectedElementId !== useSelectionStore.getState().selectedElementId;
-  // Selecting a different element leaves text editing unless told otherwise.
-  if (changesSelection && !("editingElementId" in patch)) {
-    useSelectionStore.setState({
-      ...patch,
-      editingElementId: undefined,
-      editingElementNode: null,
-    });
-    return;
+  const next: typeof patch =
+    changesSelection && !("selectedElementNode" in patch)
+      ? { ...patch, selectedElementNode: null }
+      : { ...patch };
+  if (changesSelection && !("editingElementId" in next)) {
+    next.editingElementId = undefined;
+    next.editingElementNode = null;
+  } else if ("editingElementId" in next && !("editingElementNode" in next)) {
+    next.editingElementNode = null;
   }
-  if ("editingElementId" in patch && !("editingElementNode" in patch)) {
-    useSelectionStore.setState({
-      ...patch,
-      editingElementNode: null,
-    });
-    return;
-  }
-  useSelectionStore.setState(patch);
+  useSelectionStore.setState(next);
 }
 
 export function hasElementDragPayload(dt: Pick<DataTransfer, "types">): boolean {

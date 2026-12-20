@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import type { ButtonElement } from "@webbuilder/site-runtime/types/elements";
 import {
   applyCanvasBindingText,
+  describeDataBinding,
   formatFriendlyCodeText,
   hasCodeTextBinding,
   hasDynamicCodeProp,
@@ -92,5 +93,105 @@ describe("canvasCodeBindings", () => {
     const tree = [repeated, plain] as unknown as Parameters<typeof isInsideRepeatingElement>[0];
     assert.equal(isInsideRepeatingElement(tree, "leaf-1"), true);
     assert.equal(isInsideRepeatingElement(tree, "leaf-2"), false);
+  });
+
+  test("describeDataBinding identifies cms, appData, api, code, and plain elements", () => {
+    const dynText = {
+      id: "dyn-title",
+      pageId: "page-1",
+      type: "Text",
+      content: "{item.title}",
+      settings: { codeText: [{ expr: "item.title" }] },
+    };
+    const staticLabel = {
+      id: "static-lbl",
+      pageId: "page-1",
+      type: "Text",
+      content: "US Size",
+    };
+    const cmsList = {
+      id: "cms-list",
+      pageId: "page-1",
+      type: "CMSContentList",
+      settings: { contentTypeId: "ct-products" },
+      elements: [dynText, staticLabel],
+    };
+    const appText = {
+      id: "app-price",
+      pageId: "page-1",
+      type: "Text",
+      content: "{p.price}",
+      settings: { codeText: [{ expr: "p.price" }] },
+    };
+    const appList = {
+      id: "app-list",
+      pageId: "page-1",
+      type: "Frame",
+      settings: { repeat: { items: "products", params: ["p"] }, appTable: "products" },
+      elements: [appText],
+    };
+    const apiText = {
+      id: "api-title",
+      pageId: "page-1",
+      type: "Text",
+      content: "{item.name}",
+      settings: { codeText: [{ expr: "item.name" }] },
+    };
+    const apiList = {
+      id: "api-list",
+      pageId: "page-1",
+      type: "CMSContentGrid",
+      settings: { sourceType: "api", apiUrl: "https://example.com/items" },
+      elements: [apiText],
+    };
+    const standaloneDyn = {
+      id: "solo-dyn",
+      pageId: "page-1",
+      type: "Text",
+      content: "{count}",
+      settings: { codeText: [{ expr: "count" }] },
+    };
+    const plain = {
+      id: "plain-text",
+      pageId: "page-1",
+      type: "Text",
+      content: "Hello",
+    };
+
+    const tree = [cmsList, appList, apiList, standaloneDyn, plain] as unknown as Parameters<
+      typeof describeDataBinding
+    >[0];
+    const [cmsNode, appNode, apiNode, soloNode, plainNode] = tree;
+    assert.ok(cmsNode && appNode && apiNode && soloNode && plainNode);
+
+    assert.deepEqual(describeDataBinding(tree, dynText as typeof plainNode), {
+      isDynamicText: true,
+      isInsideRepeat: true,
+      sourceKind: "cms",
+      sourceLabel: "CMS collection",
+      friendlyText: "Title",
+      repeatAncestorId: "cms-list",
+      contentTypeId: "ct-products",
+      appTable: undefined,
+    });
+    assert.deepEqual(describeDataBinding(tree, staticLabel as typeof plainNode), {
+      isDynamicText: false,
+      isInsideRepeat: true,
+      sourceKind: "cms",
+      sourceLabel: "CMS collection",
+      friendlyText: undefined,
+      repeatAncestorId: "cms-list",
+      contentTypeId: "ct-products",
+      appTable: undefined,
+    });
+    assert.equal(describeDataBinding(tree, appText as typeof plainNode).sourceKind, "appData");
+    assert.equal(
+      describeDataBinding(tree, appText as typeof plainNode).sourceLabel,
+      'Table "products"',
+    );
+    assert.equal(describeDataBinding(tree, apiText as typeof plainNode).sourceKind, "api");
+    assert.equal(describeDataBinding(tree, soloNode).sourceKind, "code");
+    assert.equal(describeDataBinding(tree, soloNode).isInsideRepeat, false);
+    assert.equal(describeDataBinding(tree, plainNode).sourceKind, "none");
   });
 });

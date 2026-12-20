@@ -804,16 +804,18 @@ export function useCanvasManipulation({
           if (!wasDrag) {
             // A click (within the slop): select, Alt+click the parent, or
             // Ctrl/Cmd+click to climb to the selection's parent.
+            const nextSelectedId = resolveClickSelection(
+              useElementStore.getState().elements,
+              {
+                clickedId: elementId,
+                selectedId: useSelectionStore.getState().selectedElementId,
+                alt: altClick,
+                mod: modClick,
+              },
+            );
             setCanvasSelection({
-              selectedElementId: resolveClickSelection(
-                useElementStore.getState().elements,
-                {
-                  clickedId: elementId,
-                  selectedId: useSelectionStore.getState().selectedElementId,
-                  alt: altClick,
-                  mod: modClick,
-                },
-              ),
+              selectedElementId: nextSelectedId,
+              selectedElementNode: nextSelectedId === elementId ? node : null,
               editingElementId: undefined,
             });
             return;

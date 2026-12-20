@@ -1,10 +1,14 @@
 
 import React, { memo } from "react";
-import { CornerLeftUp, X, Plus, Zap } from "lucide-react";
+import { CornerLeftUp, Database, X, Plus, Zap } from "lucide-react";
 import { hasInteractions } from "@/features/interactions/ops";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import {
+  describeDataBinding,
+} from "@/features/editor/components/elements/shared/canvasCodeBindings";
 import { useParentLayout } from "@/features/editor/hooks/useParentLayout";
+import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
 import { useElementStore } from "@/features/editor/store/element-store";
 import { SelectionStore } from "@/features/editor/store/selection-store";
 import { elementTree } from "@webbuilder/site-runtime/elements/lib/element-tree-helper";
@@ -28,6 +32,8 @@ export const ElementLabel = memo(function ElementLabel({
   const layout = useParentLayout(element);
   // The id, not the element: a primitive keeps the label from re-rendering on every subtree edit.
   const parentId = useElementStore((s) => findParentElement(s.elements, element.id)?.id);
+  const elements = useElementStore((s) => s.elements);
+  const binding = describeDataBinding(elements, element);
   const base = (element.styles?.default ?? {}) as SizingStyles;
   return (
     <div
@@ -66,6 +72,31 @@ export const ElementLabel = memo(function ElementLabel({
         </button>
       )}
       <span className="font-semibold truncate max-w-25">{element.type}</span>
+      {(binding.isDynamicText || binding.isInsideRepeat) && (
+        <button
+          type="button"
+          data-action="open-data-settings"
+          title={
+            binding.isDynamicText
+              ? `Dynamic text from ${binding.sourceLabel ?? "data"} — click to open Settings`
+              : "Shared card template — edits apply to all cards"
+          }
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            useEditorChromeStore.getState().openInspectorTab("settings");
+          }}
+          className={cn(
+            "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium leading-none transition-colors pointer-events-auto cursor-pointer",
+            showSpacingInfo
+              ? "bg-orange-200/70 text-orange-800 hover:bg-orange-200"
+              : "bg-white/20 text-white hover:bg-white/30",
+          )}
+        >
+          <Database size={10} strokeWidth={2.5} className="shrink-0" />
+          <span>{binding.isDynamicText ? "Data" : "Card"}</span>
+        </button>
+      )}
       {hasInteractions(element) && (
         <Zap size={10} strokeWidth={3} aria-label="Has interactions" className="shrink-0" />
       )}

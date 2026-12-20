@@ -7,12 +7,12 @@ import {
   computeEffectiveZoom,
   useCanvasViewportStore,
 } from "@/features/editor/store/canvas-viewport-store";
+import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
 import { useElementStore } from "@/features/editor/store/element-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { showErrorToast, PERMISSION_ERRORS } from "@/utils/errors/errorToast";
 import {
-  hasCodeTextBinding,
-  isInsideRepeatingElement,
+  describeDataBinding,
 } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 import type { CanvasDropResolution, ManipulationSession } from "./canvasTypes";
 import {
@@ -219,26 +219,30 @@ export function useCanvasController({
       return;
     }
     const element = findElement(id);
-    if (element !== undefined && hasCodeTextBinding(element.settings)) {
-      const repeating = isInsideRepeatingElement(useElementStore.getState().elements, id);
-      toast.info(
-        repeating
-          ? "This text comes from your card's data"
-          : "This text updates automatically",
-        {
-          id: "dynamic-text-edit-hint",
-          description: repeating
-            ? "Update the source item in CMS/Data, or open Settings to replace it with fixed text for all cards."
-            : "Open Settings to replace it with fixed text, or update its source in CMS/Data.",
-          duration: 4500,
-        },
-      );
-      setCanvasSelection({
-        selectedElementId: id,
-        editingElementId: undefined,
-        editingElementNode: null,
-      });
-      return;
+    if (element !== undefined) {
+      const binding = describeDataBinding(useElementStore.getState().elements, element);
+      if (binding.isDynamicText) {
+        useEditorChromeStore.getState().openInspectorTab("settings");
+        toast.info(
+          binding.isInsideRepeat
+            ? "Opened Settings for card data"
+            : "Opened Settings for dynamic text",
+          {
+            id: "dynamic-text-edit-hint",
+            description: binding.isInsideRepeat
+              ? `Edit item values in ${binding.sourceLabel ?? "CMS/Data"}, or replace with fixed text in Settings.`
+              : "Edit the source data or replace with fixed text in Settings.",
+            duration: 4000,
+          },
+        );
+        setCanvasSelection({
+          selectedElementId: id,
+          selectedElementNode: targetNode,
+          editingElementId: undefined,
+          editingElementNode: null,
+        });
+        return;
+      }
     }
     const editable = element !== undefined && elementUtils.isEditableElement(element);
     if (editable) {
@@ -250,6 +254,7 @@ export function useCanvasController({
     }
     setCanvasSelection({
       selectedElementId: id,
+      selectedElementNode: targetNode,
       editingElementId: editable ? id : undefined,
       editingElementNode: editable ? targetNode : null,
     });
@@ -262,14 +267,16 @@ export function useCanvasController({
     const shared = (event.target as Element | null)?.closest<HTMLElement>(
       "[data-shared-section-id]",
     );
-    const id =
-      shared?.dataset.sharedSectionId ??
-      findElementNodeFromTarget(siteRoot, event.target)?.dataset.elementId;
+    const targetNode = findElementNodeFromTarget(siteRoot, event.target);
+    const id = shared?.dataset.sharedSectionId ?? targetNode?.dataset.elementId;
     if (!id) {
       event.preventDefault();
       return;
     }
-    setCanvasSelection({ selectedElementId: id });
+    setCanvasSelection({
+      selectedElementId: id,
+      selectedElementNode: shared ? null : targetNode,
+    });
   };
 
   return {
