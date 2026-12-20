@@ -14,8 +14,8 @@ const support = (name: string): string => resolve(root, 'tests/support', name);
  */
 export const harnessStubs: ReadonlyArray<readonly [RegExp, string]> = [
   [/^@tanstack\/react-start$/, support('test-start-stub.ts')],
-  [/^@clerk\/tanstack-react-start$/, support('test-clerk-stub.ts')],
-  [/^@clerk\/tanstack-react-start\/server$/, support('test-clerk-server-stub.ts')],
+  [/^@\/features\/auth\/context\/AuthContext$/, support('test-auth-stub.ts')],
+  [/^@\/features\/auth\/server\/session$/, support('test-auth-server-stub.ts')],
   [/^@\/features\/auth\/lib\/gettoken$/, harnessStub('auth-token-stub.ts')],
   [/^@\/features\/editor\/lib\/dropElement$/, fixture('interactions-pick-drop-stub.ts')],
   [/^@\/features\/editor\/utils\/element\/create\/ElementFactory$/, fixture('interactions-pick-factory-stub.ts')],

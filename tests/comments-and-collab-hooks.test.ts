@@ -17,13 +17,13 @@ import type {
 import type { CommentThread } from '../apps/editor/src/features/comments/interfaces/elementcomment.interface';
 
 redirectModules({
-  '@clerk/tanstack-react-start': './test-clerk-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-clerk-server-stub.ts',
+  '@/features/auth/context/AuthContext': './test-auth-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
   '@tanstack/react-start': './test-start-stub.ts',
   '@tanstack/react-router': './editor-router-stub.ts',
 });
 
-const { authState, userState } = await import('./support/test-clerk-stub');
+const { authState, userState } = await import('./support/test-auth-stub');
 const { routerState } = await import('./support/editor-router-stub');
 const { useProjectComments, commentThreadKeys } = await import('../apps/editor/src/features/comments/hooks/useProjectComments');
 const { dispatchCommentBroadcast } = await import('../apps/editor/src/features/comments/utils/commentEventBus');
@@ -102,7 +102,19 @@ beforeEach(() => {
   routerState.search = {};
   authState.userId = 'user-1';
   authState.isLoaded = true;
-  userState.user = { id: 'user-1' };
+  userState.user = {
+    id: 'user-1',
+    sub: 'sub-user-1',
+    email: 'user-1@example.test',
+    firstName: 'Test',
+    lastName: 'User',
+    username: 'testuser',
+    bio: '',
+    address: '',
+    imageUrl: '',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
   console.error = () => {};
   console.warn = () => {};
   globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket;

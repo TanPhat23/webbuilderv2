@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Loader2, Store } from "lucide-react";

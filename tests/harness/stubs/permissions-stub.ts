@@ -1,4 +1,4 @@
-/** Full edit rights without Clerk or the permissions API. */
+/** Full edit rights without platform auth or the permissions API. */
 export function useEditorPermissions(): Record<string, unknown> {
   return {
     role: 'owner',

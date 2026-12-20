@@ -1,6 +1,9 @@
 
 import { useState, useEffect } from "react";
-import { useUser } from '@clerk/tanstack-react-start';
+import { useUser } from "@/features/auth/context/AuthContext";
+import { isApiError } from "@webbuilder/site-runtime/api-error";
+import { imageService } from "@/features/images/services/image.service";
+import { updateCurrentUserProfile } from "../services/profile.service";
 import {
   Dialog,
   DialogContent,
@@ -26,18 +29,19 @@ export function EditProfileDialog({
   open,
   onOpenChange,
 }: EditProfileDialogProps) {
-  const { user, isLoaded } = useUser();
+  const { user, isLoaded, reload } = useUser();
   const createProfileNotification = useCreateProfileUpdateNotification();
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
-  const buildInitialProfileValues = () => ({
-    firstName:
-      (user?.unsafeMetadata?.firstName as string) || user?.firstName || "",
-    lastName:
-      (user?.unsafeMetadata?.lastName as string) || user?.lastName || "",
-    username:
-      (user?.unsafeMetadata?.username as string) || user?.username || "",
+  const buildInitialProfileValues = (): {
+    firstName: string;
+    lastName: string;
+    username: string;
+  } => ({
+    firstName: user?.firstName || "",
+    lastName: user?.lastName || "",
+    username: user?.username || "",
   });
 
   const [formData, setFormData] = useState(buildInitialProfileValues());
@@ -72,7 +76,7 @@ export function EditProfileDialog({
       setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
-        setImagePreview(reader.result as string);
+        setImagePreview(typeof reader.result === "string" ? reader.result : null);
       };
       reader.readAsDataURL(file);
     }
@@ -97,30 +101,33 @@ export function EditProfileDialog({
     setIsUpdating(true);
 
     try {
+      let uploadedImageUrl: string | undefined;
       if (imageFile) {
         setIsUploadingImage(true);
-        await user.setProfileImage({ file: imageFile });
+        const uploaded = await imageService.uploadImage(
+          imageFile,
+          `avatar-${user.id}`,
+        );
+        uploadedImageUrl = uploaded.imageLink;
         setIsUploadingImage(false);
         toast.success("Profile image updated successfully!");
       }
 
-      await user.update({
-        unsafeMetadata: {
-          ...user.unsafeMetadata,
-          firstName: formData.firstName || undefined,
-          lastName: formData.lastName || undefined,
-          username: formData.username || undefined,
-        },
+      await updateCurrentUserProfile({
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        username: formData.username.trim(),
+        ...(uploadedImageUrl ? { imageUrl: uploadedImageUrl } : {}),
       });
 
-      await user.reload();
+      await reload();
 
       // Create notification for profile update
-      const updates = [];
-      if (formData.firstName) updates.push(`first name`);
-      if (formData.lastName) updates.push(`last name`);
-      if (formData.username) updates.push(`username`);
-      if (imageFile) updates.push(`profile picture`);
+      const updates: string[] = [];
+      if (formData.firstName) updates.push("first name");
+      if (formData.lastName) updates.push("last name");
+      if (formData.username) updates.push("username");
+      if (imageFile) updates.push("profile picture");
 
       const description =
         updates.length > 0
@@ -136,23 +143,14 @@ export function EditProfileDialog({
     } catch (error: unknown) {
       console.error("Error updating profile:", error);
 
-      // Handle specific Clerk errors
-      const firstClerkError =
-        typeof error === "object" &&
-        error !== null &&
-        "errors" in error &&
-        Array.isArray((error as { errors?: unknown[] }).errors)
-          ? (error as { errors: Array<{ code?: string; message?: string }> }).errors[0]
-          : undefined;
-
-      if (firstClerkError?.code === "username_exists") {
-        toast.error("This username is already taken");
-      } else if (firstClerkError?.code === "form_param_format_invalid") {
-        toast.error("Invalid format for one of the fields");
-      } else if (firstClerkError?.code === "form_param_nil") {
-        toast.error("Required fields cannot be empty");
+      if (isApiError(error)) {
+        if (error.status === 409) {
+          toast.error("This username is already taken");
+        } else {
+          toast.error(error.message || "Failed to update profile");
+        }
       } else {
-        toast.error(firstClerkError?.message || "Failed to update profile");
+        toast.error("Failed to update profile");
       }
     } finally {
       setIsUpdating(false);
@@ -189,7 +187,10 @@ export function EditProfileDialog({
         <div className="grid gap-6 py-4">
           <div className="flex flex-col items-center gap-4">
             <Avatar className="h-24 w-24 border-4 border-background shadow-lg">
-              <AvatarImage src={currentImage} alt={user.fullName || "User"} />
+              <AvatarImage
+                src={currentImage}
+                alt={`${user.firstName} ${user.lastName}`.trim() || "User"}
+              />
               <AvatarFallback className="bg-primary/20 text-primary text-2xl font-bold">
                 {initials || "U"}
               </AvatarFallback>
@@ -282,7 +283,7 @@ export function EditProfileDialog({
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
-                value={user.primaryEmailAddress?.emailAddress || ""}
+                value={user.email || ""}
                 disabled
                 className="bg-muted"
               />

@@ -15,7 +15,7 @@ import {
 import type { FrameElement } from "@webbuilder/site-runtime/types/elements/elements";
 
 redirectModules({
-  "@clerk/tanstack-react-start": "./test-clerk-stub.ts",
+  "@/features/auth/context/AuthContext": "./test-auth-stub.ts",
   "@tanstack/react-router": "./editor-router-stub.ts",
 });
 

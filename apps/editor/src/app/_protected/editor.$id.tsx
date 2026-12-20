@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 import { getUserProjectAccess, requirePermission, Permission } from "@/features/auth";
 import EditorProvider from "@/providers/editorprovider";
 

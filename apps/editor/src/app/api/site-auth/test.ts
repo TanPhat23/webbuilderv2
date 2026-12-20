@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 import { parseProjectAuthConfig } from "@webbuilder/site-runtime/auth";
 import {
   supabaseTestConnection,

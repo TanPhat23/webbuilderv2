@@ -1,4 +1,4 @@
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 
 export async function getAuthToken(): Promise<{ userId: string; token: string }> {
   const { userId, getToken } = await auth();

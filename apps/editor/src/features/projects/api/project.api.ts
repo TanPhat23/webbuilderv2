@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { projectService } from "@/features/projects/services/project.service";
-import { auth } from "@clerk/tanstack-react-start/server";
 import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import type { Page } from "@/features/pages";
 import type { Project, PublishSnapshotSummary } from "@webbuilder/site-runtime/projects/project.interface";

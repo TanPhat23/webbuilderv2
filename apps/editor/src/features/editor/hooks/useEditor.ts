@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, type SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import type { Page } from "@/features/pages";
 import { useProject, useProjectPages } from "@/features/projects/hooks/useProjects";
 import type { Viewport, UseEditorReturn } from "../context/EditorContext";

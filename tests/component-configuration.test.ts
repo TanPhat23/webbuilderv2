@@ -5,8 +5,8 @@ import { redirectModules } from "./support/test-stub-modules";
 import { $q, $$q, cleanup, React, render, win } from "./support/sidebar-dom-harness";
 
 redirectModules({
-  "@clerk/tanstack-react-start": "./test-clerk-stub.ts",
-  "@clerk/tanstack-react-start/server": "./test-clerk-server-stub.ts",
+  "@/features/auth/context/AuthContext": "./test-auth-stub.ts",
+  "@/features/auth/server/session": "./test-auth-server-stub.ts",
   "@tanstack/react-start": "./test-start-stub.ts",
   "@tanstack/react-router": "./editor-router-stub.ts",
 });

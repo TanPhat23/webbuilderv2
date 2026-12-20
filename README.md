@@ -7,7 +7,7 @@ A modern, full-stack web builder application built with Next.js 15, TypeScript, 
 - **Framework**: Next.js 15.3.3 with App Router
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4 with PostCSS
-- **Authentication**: Clerk (6.20.2)
+- **Authentication**: Self-hosted Zitadel (BFF OIDC Authorization Code + PKCE S256 with AES-256-GCM encrypted httpOnly cookies)
 - **State Management**: TanStack React Query (5.80.2)
 - **UI Components**: Shadcn/ui components
 - **Icons**: Lucide React
@@ -58,7 +58,7 @@ webbuilder/
 │   ├── hooks/                   # Shared hooks and barrel file
 │   ├── services/                # Shared services (apiclient, token)
 │   ├── utils/                   # Shared utilities (errors, query, urlbuilder)
-│   └── proxy.ts                 # Clerk authentication middleware
+│   └── features/auth/server/    # Zitadel OIDC & encrypted session helpers
 ├── components.json              # Shadcn/ui configuration
 ├── next.config.ts               # Next.js configuration
 ├── package.json                 # Dependencies & scripts
@@ -70,10 +70,10 @@ webbuilder/
 
 ### 🛡️ Authentication & Authorization
 
-- **Clerk Integration**: Complete authentication system with sign-in/sign-up
-- **Route Protection**: Middleware-based protection for sensitive routes
-- **JWT Tokens**: Custom token service for API authentication
-- **Session Management**: Cached token system for performance
+- **Zitadel BFF OIDC**: Server-side Authorization Code + PKCE (S256) flow via `/api/auth/{login,callback,logout,session}`
+- **Encrypted Sessions**: Chunked AES-256-GCM `HttpOnly` `SameSite=Lax` cookies (`wb_session`, `wb_oauth`) with automatic refresh-token rotation and zero tokens in `localStorage`
+- **JWT Tokens**: `/api/gettoken` returns `{ tokenJWT }` with `Cache-Control: private, no-store` for Go API authentication
+- **Route Protection**: Protected routes validate sessions via `auth()` in `@/features/auth/server/session`
 
 ### 🎨 Editor System
 
@@ -152,7 +152,7 @@ The DataLoaderElement enables dynamic data binding by fetching data from APIs an
 1. **Client-Side**: React Query manages server state and caching
 2. **API Layer**: Custom services handle data fetching and mutations
 3. **Backend Integration**: Go server API for data persistence
-4. **Authentication**: Clerk tokens for secure API communication
+4. **Authentication**: Zitadel OIDC access tokens verified via JWKS for secure API communication
 
 ## 🚀 Getting Started
 
@@ -179,16 +179,20 @@ npm install
 ```
 
 3. **Environment Setup**
-   Create a `.env.local` file with:
+   Create a `.env` file (see `.env.example`) with:
 
 ```env
-# Clerk Authentication
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-CLERK_SECRET_KEY=your_clerk_secret_key
+# Zitadel OIDC (server-only; never prefix with VITE_)
+ZITADEL_ISSUER=http://localhost:8085
+ZITADEL_CLIENT_ID=your_zitadel_web_app_client_id
+ZITADEL_CLIENT_SECRET=optional_for_confidential_web_app
+ZITADEL_PROJECT_ID=your_zitadel_project_id
+SESSION_SECRET=replace_with_at_least_32_bytes_of_random_secret
 
-# Backend API
-GO_SERVER_URL=http://localhost:8080
-NEXT_PUBLIC_GO_SERVER_URL=http://localhost:8080
+# Backend API & Base URL
+VITE_BASE_URL=http://localhost:3000
+VITE_API_URL=http://localhost:8080
+VITE_GO_SERVER_URL=http://localhost:8080
 ```
 
 4. **Run the development server**

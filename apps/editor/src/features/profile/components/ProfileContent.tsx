@@ -1,6 +1,6 @@
 
 import { useState, useMemo } from "react";
-import { useUser } from '@clerk/tanstack-react-start';
+import { useUser } from "@/features/auth/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Link } from '@tanstack/react-router';
 import {
@@ -33,26 +33,19 @@ export function ProfileContent() {
       year: "numeric",
     });
 
-    const metaFirstName =
-      (user.unsafeMetadata?.firstName as string) || user.firstName || "";
-    const metaLastName =
-      (user.unsafeMetadata?.lastName as string) || user.lastName || "";
-    const metaUsername =
-      (user.unsafeMetadata?.username as string) || user.username || "";
-
-    const fullName = `${metaFirstName} ${metaLastName}`.trim();
+    const fullName = `${user.firstName} ${user.lastName}`.trim();
 
     return {
-      name: fullName || user.fullName || "User",
-      email: user.primaryEmailAddress?.emailAddress || "Not provided",
-      address: (user.unsafeMetadata?.address as string) || "Not provided",
-      bio: (user.unsafeMetadata?.bio as string) || "No bio yet",
+      name: fullName || user.username || "User",
+      email: user.email || "Not provided",
+      address: user.address || "Not provided",
+      bio: user.bio || "No bio yet",
       joinDate,
       avatar: user.imageUrl || "",
       initials:
-        `${metaFirstName[0] || ""}${metaLastName[0] || ""}`.toUpperCase() ||
+        `${user.firstName[0] || ""}${user.lastName[0] || ""}`.toUpperCase() ||
         "U",
-      username: metaUsername,
+      username: user.username,
     };
   }, [user]);
 
@@ -87,11 +80,12 @@ export function ProfileContent() {
     if (!user) return;
 
     const data = {
-      name: user.fullName,
-      email: user.primaryEmailAddress?.emailAddress,
+      name: `${user.firstName} ${user.lastName}`.trim(),
+      email: user.email,
       username: user.username,
+      bio: user.bio,
+      address: user.address,
       createdAt: user.createdAt,
-      metadata: user.unsafeMetadata,
     };
 
     const blob = new Blob([JSON.stringify(data, null, 2)], {

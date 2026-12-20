@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Users, UserPlus } from "lucide-react";
 import { CollaborationSettingsPanel } from "@/features/collaboration";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { useProject } from "@/features/projects/hooks/useProjects";
 
 interface CollaborationButtonProps {

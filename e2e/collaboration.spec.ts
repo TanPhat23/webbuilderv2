@@ -1,19 +1,19 @@
-import { clerk } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { collaborationTestConfig } from './clerk-test-config';
+import { collaborationTestConfig } from './auth-test-config';
 import { createCollaborationFixture } from './helpers/collaboration-fixture';
+import { getEditorAccessToken, signInWithZitadel } from './helpers/oidc-login';
 
 test.skip(process.env.E2E_COLLAB !== '1', 'Set E2E_COLLAB=1 and configure two test users and an isolated local API.');
 
-async function openLogic(page: Page) {
+async function openLogic(page: Page): Promise<void> {
   const rail = page.getByRole('navigation', { name: 'Editor panels' });
   const logic = rail.getByRole('button', { name: 'Logic', exact: true });
   await expect(logic).toBeVisible();
   // A click that lands while the editor is still loading can be undone when it
   // restores its panel state, so retry until the panel is really open.
   await expect(async () => {
-    if (await logic.getAttribute('aria-pressed') !== 'true') await logic.click();
+    if ((await logic.getAttribute('aria-pressed')) !== 'true') await logic.click();
     await expect(page.getByLabel('New variable name')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 }
@@ -21,18 +21,21 @@ async function openLogic(page: Page) {
 test('two signed-in editors see and persist each other’s logic changes', async ({ page, browser, baseURL }) => {
   const config = collaborationTestConfig(process.env);
   if (!config || !baseURL) throw new Error('Collaboration configuration and baseURL are required.');
+  if (config.mode !== 'oidc') {
+    throw new Error('Browser collaboration E2E requires Zitadel OIDC credentials for both test users.');
+  }
+
   let secondContext: Awaited<ReturnType<typeof browser.newContext>> | undefined;
   const name = `e2e_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   let fixture: Awaited<ReturnType<typeof createCollaborationFixture>> | undefined;
   try {
     await page.goto(new URL('/dashboard', baseURL).href);
     const request = async (method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<unknown> => {
-      const tokenResponse = await page.request.get(new URL('/api/gettoken', baseURL).href);
-      if (!tokenResponse.ok()) throw new Error(`Could not obtain test session token (${tokenResponse.status()}).`);
-      const { tokenJWT } = await tokenResponse.json() as { tokenJWT?: string };
-      if (!tokenJWT) throw new Error('Test session returned no token.');
+      const tokenJWT = await getEditorAccessToken(page, baseURL);
       const response = await page.request.fetch(new URL(path, config.apiURL).href, {
-        method, headers: { Authorization: `Bearer ${tokenJWT}` }, ...(body === undefined ? {} : { data: body }),
+        method,
+        headers: { Authorization: `Bearer ${tokenJWT}` },
+        ...(body === undefined ? {} : { data: body }),
       });
       if (!response.ok()) throw new Error(`Test API ${method} ${path.split('?')[0]} failed (${response.status()}).`);
       return response.status() === 204 ? undefined : response.json();
@@ -42,8 +45,12 @@ test('two signed-in editors see and persist each other’s logic changes', async
     // Start signed out: browser.newContext() otherwise inherits the owner's storageState from the project config.
     secondContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const second = await secondContext.newPage();
-    await second.goto(new URL('/', baseURL).href);
-    await clerk.signIn({ page: second, emailAddress: config.email });
+    await signInWithZitadel(second, {
+      baseURL,
+      email: config.email,
+      password: config.password,
+      redirectPath: '/dashboard',
+    });
     await Promise.all([page.goto(editorURL), second.goto(editorURL)]);
     await Promise.all([openLogic(page), openLogic(second)]);
 

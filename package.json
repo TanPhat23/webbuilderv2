@@ -38,7 +38,6 @@
     "check:element-sync": "bun test tests/element-specs-sync.test.ts"
   },
   "devDependencies": {
-    "@clerk/testing": "^2.3.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.2",
     "dotenv": "^17.4.2",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import {
   MessageSquare,
   PanelLeftClose,
@@ -354,7 +354,7 @@ export default function AiChatPanel({
 
         if (providerId?.startsWith("api:")) {
           const sessionKey = makeSessionKey(conversationId, providerId);
-          const clerkToken = (await getToken()) ?? undefined;
+          const authToken = (await getToken()) ?? undefined;
           const turnReq: ChatTurnRequest = {
             conversationId,
             providerId,
@@ -365,7 +365,7 @@ export default function AiChatPanel({
           };
           await streamApiProviderTurn(
             turnReq,
-            clerkToken,
+            authToken,
             (ev) => handleEvent(ev, sessionKey),
           );
           return;

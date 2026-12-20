@@ -5,7 +5,7 @@ import { redirectModules } from './support/test-stub-modules';
 redirectModules({
   '@tanstack/react-start': './test-start-stub.ts',
   '@tanstack/react-router': './test-router-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-clerk-server-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
 });
 
 const { paramsState, searchState } = await import('./support/test-router-stub');

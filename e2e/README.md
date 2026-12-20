@@ -1,24 +1,53 @@
 # End-to-end tests
 
-The suite uses Firefox, a Clerk development instance and the configured backend. Install the browser with `bunx playwright install firefox` if needed.
+The suite uses Firefox, a Zitadel OIDC instance (Login V1 enabled), and the configured backend. Install the browser with `bunx playwright install firefox` if needed.
 
-Create a dedicated, existing test user in the development Clerk instance. The user must not require MFA or session tasks. A `+clerk_test` email suppresses Clerk's test-user emails. Set these values in the ignored `.env.test` file or in the environment; the two Clerk keys and the test-user emails (`E2E_EMAIL`, `E2E_COLLAB_EMAIL`) can instead come from the app's `.env` when absent from both:
+## Configuration
+
+### Option 1: Zitadel OIDC (browser E2E suite)
+
+Create a dedicated, existing test user in your Zitadel test/dev instance (no MFA or pending password reset). Set these values in the ignored `.env.test` file or in the environment (`E2E_ZITADEL_ISSUER` falls back to `ZITADEL_ISSUER` from `.env` when unset):
 
 ```dotenv
-CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-E2E_EMAIL=e2e+clerk_test@example.com
+E2E_AUTH_MODE=oidc
+E2E_ZITADEL_ISSUER=http://localhost:8085
+E2E_EMAIL=e2e-owner@example.test
+E2E_PASSWORD=...
 ```
 
-Use the matching development instance in the app and API. The setup rejects live Clerk keys, obtains a Clerk testing token and signs in with `@clerk/testing`, then saves the session in the ignored `e2e/.auth/session.json`. No test-user password is needed. See [Clerk's authenticated Playwright guide](https://clerk.com/docs/guides/development/testing/playwright/test-authenticated-flows).
+The setup script validates the issuer URL (`https://` everywhere except loopback `http://`) and signs in via `/api/auth/login?redirect=/dashboard` through Zitadel's Login V1 form, then saves the encrypted `wb_session` cookie state in the ignored `e2e/.auth/session.json`.
 
-Run `bun run test:e2e` for the suite, `bun run test:e2e:ui` for the interactive runner, or `bun run test:e2e:report` to view the latest report. The configuration starts Vite on port 3000 unless an existing server is listening there. Start the backend separately and point it at an isolated test database: project creation tests write and delete real project records. Both the backend and Clerk must be available.
+For the two-user collaboration test, also configure a second distinct test user:
+
+```dotenv
+E2E_COLLAB_EMAIL=e2e-collab@example.test
+E2E_COLLAB_PASSWORD=...
+```
+
+### Option 2: `TEST_AUTH_BYPASS` (direct local Go API / smoke seeding only)
+
+The Go API supports `TEST_AUTH_BYPASS=true` with an `X-Test-User-Id` header **only** when `ENV` is `test`, `local`, or `development` (it is rejected in `production`, `prod`, and `staging`). For local API scripts or database seeding:
+
+```dotenv
+E2E_AUTH_MODE=bypass
+TEST_AUTH_BYPASS=true
+E2E_EMAIL=e2e-owner@example.test
+E2E_TEST_USER_ID=00000000-0000-4000-8000-000000000001
+E2E_COLLAB_EMAIL=e2e-collab@example.test
+E2E_COLLAB_USER_ID=00000000-0000-4000-8000-000000000002
+```
+
+Browser Playwright specs (`global.setup.ts`, `collaboration.spec.ts`, and `editor-bot.ts`) require Zitadel OIDC mode because the editor BFF authenticates solely through encrypted OIDC session cookies.
+
+## Running the suite
+
+Run `bun run test:e2e` for the suite, `bun run test:e2e:ui` for the interactive runner, or `bun run test:e2e:report` to view the latest report. The configuration starts Vite on port 3000 unless an existing server is listening there. Start the backend separately and point it at an isolated test database: project creation tests write and delete real project records. Both the backend and Zitadel must be available.
 
 The tests in `create-project.spec.ts` cover the dashboard's project creation dialog, including validation, persistence, and a failing server. Projects are named `e2e-<run>-<label>` and deleted after each test through `helpers/projects.ts`; if a run crashes, delete leftover `e2e-…` projects by hand. `sanity.spec.ts` checks basic navigation and unauthenticated access.
 
-For the live two-user editor check, run `bun run test:e2e:collab`. It starts throwaway PostgreSQL and Redis, applies the API's migrations, copies both Clerk test users (`E2E_EMAIL`, `E2E_COLLAB_EMAIL`) into that database, starts the API from `GO_API_DIR` (default `~/Code/Go/webbuilder/webbuilder.api.go`) with an explicit environment so its `.env` is never read, runs the test and removes everything. Port 3000 must be free. It needs docker, go, psql, node and bunx; extra arguments go to Playwright (for example `--headed`).
+For the live two-user editor check, run `bun run test:e2e:collab`. It starts throwaway PostgreSQL and Redis, applies the API's migrations, starts the API from `GO_API_DIR` (default `~/Code/Go/webbuilder/webbuilder.api.go`) with an explicit environment (`ENV=test` plus either `ZITADEL_ISSUER`/`ZITADEL_AUDIENCE` or `TEST_AUTH_BYPASS=true` when `E2E_AUTH_MODE=bypass` for seeding/API smoke), runs the test and removes everything. Port 3000 must be free. It needs docker, go, psql, node and bunx; extra arguments go to Playwright (for example `--headed`).
 
-To run it by hand instead, start the API on a loopback address using an isolated test database. Both dedicated Clerk test users must already exist in that database. Set `E2E_COLLAB_EMAIL` to the second user's email and `E2E_TEST_API_URL` to the local API origin, for example `http://127.0.0.1:8080`. Run:
+To run it by hand instead, start the API on a loopback address using an isolated test database. Set `E2E_COLLAB_EMAIL`, `E2E_COLLAB_PASSWORD`, and `E2E_TEST_API_URL` (for example `http://127.0.0.1:8080`). Run:
 
 ```bash
 E2E_COLLAB=1 bunx playwright test e2e/collaboration.spec.ts
@@ -28,7 +57,7 @@ The test creates a uniquely named temporary project and adds the second user as 
 
 ## Agent sandbox (`scripts/sandbox`)
 
-A disposable copy of the whole stack for testing MCP tools and the editor together, without a human editor tab or any real data. `scripts/sandbox/sandbox.sh up` starts Postgres and Redis (docker, ports 55432/56379), applies the API migrations, copies the Clerk test user into the database, builds and starts the API (18080) and MCP server (18090) from your working trees, starts Vite on 3100, and launches a headless, signed-in Chrome that creates a "Sandbox project" and keeps its editor tab open. It uses the same Clerk development keys and `E2E_EMAIL` as the e2e suite, never reads the API's or MCP's `.env`, and binds only to loopback.
+A disposable copy of the whole stack for testing MCP tools and the editor together, without a human editor tab or any real data. `scripts/sandbox/sandbox.sh up` starts Postgres and Redis (docker, ports 55432/56379), applies the API migrations, optionally seeds local test users via `e2e/helpers/test-users.ts` (in `bypass` mode), builds and starts the API (18080) and MCP server (18090) from your working trees, starts Vite on 3100, and launches a headless, signed-in browser that creates a "Sandbox project" and keeps its editor tab open. It uses the same Zitadel OIDC configuration as the e2e suite (fetching bearer tokens via `/api/gettoken`), never reads the API's or MCP's `.env`, and binds only to loopback.
 
 ```bash
 scripts/sandbox/sandbox.sh up                       # idempotent; prints project id, URLs, MCP token

@@ -1,11 +1,10 @@
 // Headless, signed-in editor tab for the sandbox (see sandbox.sh). It signs the
-// Clerk test user in, creates (or reuses) a project through the API, opens the
+// Zitadel test user in, creates (or reuses) a project through the API, opens the
 // editor on it and keeps the tab open so MCP tools have an editor to talk to.
 // A tiny control server on 127.0.0.1 lets the sandbox take screenshots, reload,
 // navigate and read console output. Every request needs the random key written
 // to <sandbox>/bot.key. POST /exec runs a repo-local script against the signed-in
 // page (see runExec); it only imports files inside the repo, never request text.
-import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { chromium, firefox, type ConsoleMessage, type Page } from '@playwright/test';
 import { config } from 'dotenv';
 import { randomBytes } from 'node:crypto';
@@ -14,25 +13,28 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { format } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { clerkTestConfig, withClerkKeyFallback } from '../../e2e/clerk-test-config';
+import { authTestConfig, withAuthEnvFallback } from '../../e2e/auth-test-config';
+import { getEditorAccessToken, signInWithZitadel } from '../../e2e/helpers/oidc-login';
 import {
   ExecInputError, describeError, isInside, resolveExecFile, resolveExecTimeout, toJsonSafe,
   type ExecContext, type ExecFn, type ExecResponse,
 } from './exec-helpers';
 
 config({ path: '.env.test', quiet: true });
-withClerkKeyFallback(process.env, config({ path: '.env', processEnv: {}, quiet: true }).parsed ?? {});
+withAuthEnvFallback(process.env, config({ path: '.env', processEnv: {}, quiet: true }).parsed ?? {});
 
-const need = (k: string) => process.env[k] || (() => { throw new Error(`${k} is required`); })();
+const need = (k: string): string => process.env[k] || (() => { throw new Error(`${k} is required`); })();
 const dir = need('SANDBOX_DIR'), web = need('SANDBOX_WEB'), api = need('SANDBOX_API');
 const mcp = need('SANDBOX_MCP'), port = Number(need('SANDBOX_BOT_PORT'));
-const { email } = clerkTestConfig(process.env);
+const authConfig = authTestConfig(process.env);
+if (authConfig.mode !== 'oidc') {
+  throw new Error('Sandbox editor bot requires Zitadel OIDC credentials (E2E_ZITADEL_ISSUER, E2E_EMAIL, E2E_PASSWORD).');
+}
 mkdirSync(path.join(dir, 'shots'), { recursive: true });
 
 const key = randomBytes(24).toString('hex');
 writeFileSync(path.join(dir, 'bot.key'), key, { mode: 0o600 });
 
-await clerkSetup();
 // Installed Google Chrome by default (no download); SANDBOX_BROWSER=firefox uses Playwright's Firefox.
 const browser = process.env.SANDBOX_BROWSER === 'firefox'
   ? await firefox.launch({ headless: true })
@@ -57,25 +59,41 @@ const survive = (kind: string) => (e: unknown) => {
 process.on('unhandledRejection', survive('unhandledRejection'));
 process.on('uncaughtException', survive('uncaughtException'));
 
-await page.goto('/');
-await clerk.signIn({ page, emailAddress: email });
-await page.goto('/dashboard');
+await signInWithZitadel(page, {
+  baseURL: web,
+  email: authConfig.email,
+  password: authConfig.password,
+  redirectPath: '/dashboard',
+});
 await page.getByRole('heading', { name: /my projects/i }).waitFor({ timeout: 30_000 });
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function readProjectId(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.id === 'string' && value.id) return value.id;
+  if (isRecord(value.data) && typeof value.data.id === 'string' && value.data.id) return value.data.id;
+  if (isRecord(value.project) && typeof value.project.id === 'string' && value.project.id) return value.project.id;
+  return undefined;
+}
+
 const envFile = path.join(dir, 'env.json');
-const stored = existsSync(path.join(dir, 'project.json')) ? JSON.parse(readFileSync(path.join(dir, 'project.json'), 'utf8')) : null;
-let projectId: string = stored?.id;
+const storedRaw: unknown = existsSync(path.join(dir, 'project.json'))
+  ? JSON.parse(readFileSync(path.join(dir, 'project.json'), 'utf8'))
+  : null;
+let projectId: string = readProjectId(storedRaw) ?? '';
 if (!projectId) {
-  await page.waitForFunction(() => (window as any).Clerk?.session, undefined, { timeout: 20_000 });
-  const token = await page.evaluate(() => (window as any).Clerk.session.getToken());
+  const token = await getEditorAccessToken(page, web);
   const res = await fetch(`${api}/api/v1/projects`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'Sandbox project', description: null }),
   });
   if (!res.ok) throw new Error(`create project failed: ${res.status} ${await res.text()}`);
-  const body: any = await res.json();
-  projectId = body.id ?? body.data?.id ?? body.project?.id;
+  const body: unknown = await res.json();
+  projectId = readProjectId(body) ?? '';
   if (!projectId) throw new Error(`no project id in response: ${JSON.stringify(body).slice(0, 300)}`);
   writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ id: projectId }));
 }
@@ -94,7 +112,8 @@ const ready = await openEditor();
 
 writeFileSync(envFile, JSON.stringify({
   web, api, mcp, projectId, editorUrl: `${web}/editor/${projectId}`, editorCanvasReady: ready,
-  mcpToken: readFileSync(path.join(dir, 'token'), 'utf8').trim(), shots: path.join(dir, 'shots'),
+  mcpToken: existsSync(path.join(dir, 'token')) ? readFileSync(path.join(dir, 'token'), 'utf8').trim() : null,
+  shots: path.join(dir, 'shots'),
 }, null, 2));
 
 // ---- POST /exec -----------------------------------------------------------
@@ -248,7 +267,7 @@ createServer(async (req, res) => {
       // GET an API path as the signed-in sandbox user; reports status, time and size (not the body).
       const target = url.searchParams.get('path') ?? '';
       if (!target.startsWith('/api/')) return send(400, { error: 'path must start with /api/' });
-      const token = await page.evaluate(() => (window as any).Clerk.session.getToken());
+      const token = await getEditorAccessToken(page, web);
       const started = performance.now();
       const res = await fetch(`${api}${target}`, { headers: { authorization: `Bearer ${token}` } });
       const bytes = (await res.arrayBuffer()).byteLength;

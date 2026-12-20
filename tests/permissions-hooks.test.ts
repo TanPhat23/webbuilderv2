@@ -6,11 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { redirectModules } from './support/test-stub-modules';
 
 redirectModules({
-  '@clerk/tanstack-react-start': './test-clerk-stub.ts',
+  '@/features/auth/context/AuthContext': './test-auth-stub.ts',
   '@tanstack/react-router': './test-router-stub.ts',
 });
 
-const { authState } = await import('./support/test-clerk-stub');
+const { authState } = await import('./support/test-auth-stub');
 const { paramsState } = await import('./support/test-router-stub');
 const { CollaboratorRole } = await import('../apps/editor/src/types/collaboration');
 const { Permission, ROLE_PERMISSIONS } = await import('../apps/editor/src/features/auth/constants/rbac');
@@ -88,7 +88,7 @@ test('role resolution also matches on the nested user id and ignores other users
   assert.equal(stranger.hasAllPermissions([Permission.PROJECT_VIEW]), false);
 });
 
-test('signed-out users have no role and the hook reports loading until Clerk is ready', () => {
+test('signed-out users have no role and the hook reports loading until auth is ready', () => {
   const out = render(() => projectPerms.useProjectPermissions('p1'), as(null));
   assert.equal(out.role, null);
   assert.equal(out.canView, false);

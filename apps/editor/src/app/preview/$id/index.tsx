@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   buildDirectPreviewUrl,
-  mintPreviewLaunchUrl,
   resolvePreviewOrigin,
-} from "@/features/preview/api/preview-ticket.api";
+} from "@/features/preview/api/preview-ticket.url";
+import { mintPreviewLaunchUrl } from "@/features/preview/api/preview-ticket.server";
 
 const SAFE_PROJECT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 

@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SignUp } from "@clerk/tanstack-react-start";
+import { AuthRedirectView } from "@/features/auth/components/AuthRedirectView";
 
 export const Route = createFileRoute("/sign-up/")({
+  validateSearch: (search: Record<string, unknown>): { error?: string } => ({
+    error: typeof search.error === "string" ? search.error : undefined,
+  }),
   component: SignUpPage,
 });
 
-function SignUpPage() {
-  return (
-    <main className="flex min-h-screen w-full items-center justify-center">
-      <SignUp path="/sign-up" routing="path" forceRedirectUrl={"/dashboard"}/>
-    </main>
-  );
+function SignUpPage(): React.ReactElement {
+  const { error } = Route.useSearch();
+  return <AuthRedirectView mode="signup" errorCode={error} />;
 }

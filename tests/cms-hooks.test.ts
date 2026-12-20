@@ -5,7 +5,7 @@ import type { ContentFieldValue, ContentItem } from '../apps/editor/src/features
 
 redirectModules({
   '@tanstack/react-start': './test-start-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-clerk-server-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
 });
 
 const dom = await import('./support/cms-dom-harness');

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Runs the two-user Clerk collaboration test (e2e/collaboration.spec.ts)
+# Runs the two-user collaboration test (e2e/collaboration.spec.ts)
 # end to end against a throwaway backend:
 #   1. starts disposable PostgreSQL and Redis on random loopback ports,
 #   2. applies the API's goose migrations,
-#   3. copies the two dedicated Clerk test users (E2E_EMAIL, E2E_COLLAB_EMAIL)
-#      into the "User" table,
+#   3. in bypass mode, seeds local test users (e2e/helpers/test-users.ts); in
+#      oidc mode, the Go API JIT-provisions Zitadel users on first login,
 #   4. starts the API from a scratch directory with an explicit environment, so
 #      the API repo's .env (which points at real databases) is never read,
 #   5. runs Playwright, which starts its own Vite server pointed at that API.
 # Everything is removed afterwards. Needs docker, go, psql, node and bunx.
-# Clerk keys must be development keys (pk_test_/sk_test_); see e2e/README.md.
+# See e2e/README.md for ZITADEL_* / E2E_* configuration.
 # Extra arguments are passed to Playwright, e.g. --headed or --debug.
 set -euo pipefail
 
@@ -33,15 +33,30 @@ if (exec 3<>/dev/tcp/127.0.0.1/3000) 2>/dev/null; then
   exit 1
 fi
 
-# The Clerk keys come from .env.test, falling back to .env (same as playwright.config.ts).
+# Auth settings come from .env.test, falling back to .env (same as playwright.config.ts).
 read_env() { node -e '
   const { config } = require("dotenv");
   const test = config({ path: ".env.test", processEnv: {}, quiet: true }).parsed ?? {};
   const app = config({ path: ".env", processEnv: {}, quiet: true }).parsed ?? {};
   const v = process.env[process.argv[1]] || test[process.argv[1]] || app[process.argv[1]] || "";
   process.stdout.write(v);' "$1"; }
-CLERK_SECRET_KEY="$(read_env CLERK_SECRET_KEY)"
-case "$CLERK_SECRET_KEY" in sk_test_*) ;; *) echo "CLERK_SECRET_KEY must be a development key (sk_test_...)." >&2; exit 1 ;; esac
+
+E2E_AUTH_MODE="$(read_env E2E_AUTH_MODE)"
+ZITADEL_ISSUER="$(read_env E2E_ZITADEL_ISSUER)"
+[ -n "$ZITADEL_ISSUER" ] || ZITADEL_ISSUER="$(read_env ZITADEL_ISSUER)"
+ZITADEL_AUDIENCE="$(read_env ZITADEL_AUDIENCE)"
+TEST_AUTH_BYPASS="$(read_env TEST_AUTH_BYPASS)"
+
+API_AUTH_ENV=()
+if [ "$E2E_AUTH_MODE" = "bypass" ] || { [ -z "$E2E_AUTH_MODE" ] && [ "$TEST_AUTH_BYPASS" = "true" ]; }; then
+  API_AUTH_ENV+=(TEST_AUTH_BYPASS=true)
+else
+  if [ -z "$ZITADEL_ISSUER" ] || [ -z "$ZITADEL_AUDIENCE" ]; then
+    echo "Set E2E_ZITADEL_ISSUER (or ZITADEL_ISSUER) and ZITADEL_AUDIENCE, or E2E_AUTH_MODE=bypass for direct API mode." >&2
+    exit 1
+  fi
+  API_AUTH_ENV+=(ZITADEL_ISSUER="$ZITADEL_ISSUER" ZITADEL_AUDIENCE="$ZITADEL_AUDIENCE")
+fi
 
 PG_CONTAINER="$(docker run -d --rm -e POSTGRES_PASSWORD=test -e POSTGRES_DB=wb -p 127.0.0.1::5432 postgres:16)"
 REDIS_CONTAINER="$(docker run -d --rm -p 127.0.0.1::6379 redis:7)"
@@ -56,13 +71,15 @@ for _ in $(seq 1 60); do
 done
 (cd "$WORK" && env -i PATH="$PATH" DATABASE_URL="$DB_URL" ./migrate up >/dev/null)
 
-E2E_COLLAB=1 E2E_TEST_API_URL="http://127.0.0.1:1" node --import tsx e2e/helpers/clerk-test-users.ts > "$WORK/users.csv"
-PGPASSWORD=test psql -h 127.0.0.1 -p "$PG_PORT" -U postgres wb -q -v ON_ERROR_STOP=1 \
-  -c '\copy "User"("Id","Email","FirstName","LastName","CreatedAt","UpdatedAt") FROM STDIN WITH (FORMAT csv)' < "$WORK/users.csv"
+if [ "$E2E_AUTH_MODE" = "bypass" ] || { [ -z "$E2E_AUTH_MODE" ] && [ "$TEST_AUTH_BYPASS" = "true" ]; }; then
+  E2E_COLLAB=1 node --import tsx e2e/helpers/test-users.ts > "$WORK/users.csv"
+  PGPASSWORD=test psql -h 127.0.0.1 -p "$PG_PORT" -U postgres wb -q -v ON_ERROR_STOP=1 \
+    -c '\copy "User"("Id","Email","FirstName","LastName","CreatedAt","UpdatedAt") FROM STDIN WITH (FORMAT csv)' < "$WORK/users.csv"
+fi
 
 API_PORT="$(node -e 'const n=require("net").createServer();n.listen(0,"127.0.0.1",()=>{console.log(n.address().port);n.close()})')"
-(cd "$WORK" && exec env -i PATH="$PATH" HOME="$WORK" PORT="$API_PORT" DATABASE_URL="$DB_URL" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" \
-  CLERK_SECRET_KEY="$CLERK_SECRET_KEY" ALLOWED_ORIGINS="http://localhost:3000" BASE_URL="http://localhost:3000" \
+(cd "$WORK" && exec env -i PATH="$PATH" HOME="$WORK" ENV=test PORT="$API_PORT" DATABASE_URL="$DB_URL" REDIS_URL="redis://127.0.0.1:$REDIS_PORT/0" \
+  "${API_AUTH_ENV[@]}" ALLOWED_ORIGINS="http://localhost:3000" BASE_URL="http://localhost:3000" \
   ./api >"$WORK/api.log" 2>&1) &
 API_PID=$!
 for _ in $(seq 1 60); do

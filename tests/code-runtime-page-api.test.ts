@@ -4,10 +4,10 @@ import { redirectModules } from "./support/test-stub-modules";
 
 redirectModules({
   "@tanstack/react-start": "./test-start-stub.ts",
-  "@clerk/tanstack-react-start/server": "./test-clerk-server-stub.ts",
+  "@/features/auth/server/session": "./test-auth-server-stub.ts",
 });
 
-const { serverAuth } = await import("./support/test-clerk-server-stub");
+const { serverAuth } = await import("./support/test-auth-server-stub");
 const { mapApiPageToPage } = await import("../apps/editor/src/features/projects/services/project.service");
 const { updateProjectPage } = await import("../apps/editor/src/features/projects/api/page.api");
 const { savePageCodePreamble } = await import("../apps/editor/src/features/editor/services/code-runtime.service");

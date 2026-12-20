@@ -1,6 +1,6 @@
 /**
  * RBAC data access: asks the Go API for the signed-in user's role on a
- * project. Server-only (uses the request's Clerk session token).
+ * project. Server-only (uses the request's session access token).
  */
 
 import { CollaboratorRole } from "@/types/collaboration";

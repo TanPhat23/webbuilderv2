@@ -388,6 +388,7 @@ function collectSiteRuntimeViolations(
         pkg.endsWith("/") ? specifier.startsWith(pkg) : specifier === pkg || specifier.startsWith(`${pkg}/`),
       );
       const escapesIntoEditor =
+        specifier.includes("features/auth") ||
         specifier.includes("features/editor") ||
         specifier.includes("features/collaboration") ||
         specifier.includes("apps/editor") ||
@@ -408,7 +409,7 @@ function isClientImportingServerTailwind(rel: string, specifier: string): boolea
   );
 }
 
-test("boundary rule 8: packages/site-runtime/** and apps/sites/** stay strictly isolated from Clerk, Editor, Collaboration, and heavy builder deps", () => {
+test("boundary rule 8: packages/site-runtime/** and apps/sites/** stay strictly isolated from platform auth, Editor, Collaboration, and heavy builder deps", () => {
   const pkgViolations = collectSiteRuntimeViolations(
     SITE_RUNTIME_ROOT,
     "packages/site-runtime/src",
@@ -554,7 +555,7 @@ test("boundary rule 10: legacy portal-in-iframe canvas modules are gone and the 
 });
 
 // Page code runs through `new Function` in CodeBindingsProvider, which SitePageView mounts. The
-// editor canvas is a srcdoc iframe, which is same-origin with the editor app and its Clerk
+// editor canvas is a srcdoc iframe, which is same-origin with the editor app and its auth
 // session, so page code must never execute there. Live code runs only on the sites app
 // (Preview and the live site), a separate origin. codeRuntimeContract is data only and
 // stays allowed.

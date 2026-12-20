@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import {
   Check,
   ChevronDown,
@@ -310,10 +310,10 @@ export function AiAgentTab({
   const handleMintSessionMcp = async (): Promise<void> => {
     setMintingMcp(true);
     try {
-      const clerkToken = (await getToken()) ?? undefined;
+      const authToken = (await getToken()) ?? undefined;
       const created = await agentTokenService.create(
         "Copilot Bridge",
-        clerkToken,
+        authToken,
       );
       setMcpCredentials(created.mcpUrl, created.token);
       setAttachMcp(true);

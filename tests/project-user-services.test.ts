@@ -4,15 +4,15 @@ import { redirectModules } from './support/test-stub-modules';
 
 redirectModules({
   '@tanstack/react-start': './test-start-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-clerk-server-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
 });
 
-const { serverAuth } = await import('./support/test-clerk-server-stub');
+const { serverAuth } = await import('./support/test-auth-server-stub');
 const { projectService, mapApiPageToPage } = await import('../apps/editor/src/features/projects/services/project.service');
 const projectApi = await import('../apps/editor/src/features/projects/api/project.api');
 const { userService } = await import('../apps/editor/src/features/users/services/user.service');
 const { getAuthToken } = await import('../apps/editor/src/features/auth/lib/gettoken');
-const { default: getToken } = await import('../apps/editor/src/services/token');
+const { default: getToken, clearTokenCache } = await import('../apps/editor/src/services/token');
 
 interface Recorded {
   url: URL;
@@ -29,6 +29,7 @@ let requests: Recorded[] = [];
 let respond: (req: Recorded) => Response = () => Response.json({});
 
 beforeEach(() => {
+  clearTokenCache();
   requests = [];
   respond = () => Response.json({});
   serverAuth.userId = 'user-1';
@@ -178,7 +179,7 @@ test('a failing API response surfaces as a thrown error', async () => {
   await assert.rejects(projectService.getProjectAccess('p1', 'T'));
 });
 
-test('server functions fetch the Clerk token and delegate to the service', async () => {
+test('server functions fetch the auth token and delegate to the service', async () => {
   respond = (r) =>
     r.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ id: 'p1', name: 'N' });
   await projectApi.getUserProjects();
@@ -222,6 +223,7 @@ test('getToken reads the JWT from the token endpoint and throws on failure', asy
   assert.equal(await getToken(), 'jwt-123');
   assert.equal(requests[0].url.pathname, '/api/gettoken');
 
+  clearTokenCache();
   respond = () => new Response('', { status: 401 });
   await assert.rejects(getToken(), /Failed to get authentication token/);
 });

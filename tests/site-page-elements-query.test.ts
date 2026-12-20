@@ -6,8 +6,10 @@ async function requestedUrls(run: () => Promise<unknown>): Promise<string[]> {
   const originalFetch = globalThis.fetch;
   const urls: string[] = [];
   globalThis.fetch = async (input) => {
-    urls.push(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
-    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    urls.push(url);
+    const body = url.includes("/api/gettoken") ? '{"tokenJWT":"tok-test"}' : "[]";
+    return new Response(body, { status: 200, headers: { "Content-Type": "application/json" } });
   };
   try {
     await run();

@@ -12,7 +12,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { SignOutButton, useUser } from "@clerk/tanstack-react-start";
+import { useAuth, useUser } from "@/features/auth/context/AuthContext";
 import {
   Sidebar,
   SidebarContent,
@@ -118,6 +118,7 @@ function SidebarBrand({
 
 function SidebarUserMenu() {
   const { user } = useUser();
+  const { signOut } = useAuth();
 
   if (!user) {
     return null;
@@ -149,7 +150,7 @@ function SidebarUserMenu() {
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">{fullName}</span>
                 <span className="truncate text-xs">
-                  {user.primaryEmailAddress?.emailAddress}
+                  {user.email}
                 </span>
               </div>
               <ChevronUp className="ml-auto size-4" />
@@ -174,15 +175,13 @@ function SidebarUserMenu() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <div className="w-full">
-                <SignOutButton redirectUrl="/">
-                  <button type="button" className="flex items-center">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span className="ml-2">Log out</span>
-                  </button>
-                </SignOutButton>
-              </div>
+            <DropdownMenuItem
+              onSelect={() => {
+                void signOut("/");
+              }}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>Log out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -1,4 +1,4 @@
-import getToken from "./token";
+import getToken, { clearTokenCache } from "./token";
 import { networkError, parseErrorResponse } from "@webbuilder/site-runtime/api-error";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -64,6 +64,7 @@ class ApiClient {
     // A token can expire between being fetched and being checked. Fetch a
     // fresh one and retry once, but only when we own the token.
     if (response.status === 401 && token === undefined) {
+      clearTokenCache();
       resolvedToken = await getToken();
       response = await this.request(method, url, data, options, resolvedToken);
     }

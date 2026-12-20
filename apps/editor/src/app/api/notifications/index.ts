@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 import { notificationsServer } from "@/features/notifications/server/notifications.server";
 import { isApiError } from "@webbuilder/site-runtime/api-error";
 
-/** The caller's Clerk session token, or null when signed out. */
+/** The caller's session access token, or null when signed out. */
 async function sessionToken(): Promise<string | null> {
   const { userId, getToken } = await auth();
   if (!userId) return null;

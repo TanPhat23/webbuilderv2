@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react";
-import { useUser } from '@clerk/tanstack-react-start';
+import { useUser } from "@/features/auth/context/AuthContext";
+import { updateCurrentUserProfile } from "../services/profile.service";
 import {
   Dialog,
   DialogContent,
@@ -25,12 +26,12 @@ export function UpdateMetadataDialog({
   open,
   onOpenChange,
 }: UpdateMetadataDialogProps) {
-  const { user, isLoaded } = useUser();
+  const { user, isLoaded, reload } = useUser();
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const buildInitialMetadataValues = () => ({
-    bio: (user?.unsafeMetadata?.bio as string) || "",
-    address: (user?.unsafeMetadata?.address as string) || "",
+  const buildInitialMetadataValues = (): { bio: string; address: string } => ({
+    bio: user?.bio || "",
+    address: user?.address || "",
   });
 
   const [formData, setFormData] = useState(buildInitialMetadataValues());
@@ -57,15 +58,12 @@ export function UpdateMetadataDialog({
     setIsUpdating(true);
 
     try {
-      await user.update({
-        unsafeMetadata: {
-          ...user.unsafeMetadata,
-          bio: formData.bio || undefined,
-          address: formData.address || undefined,
-        },
+      await updateCurrentUserProfile({
+        bio: formData.bio,
+        address: formData.address,
       });
 
-      await user.reload();
+      await reload();
 
       toast.success("Additional information updated successfully!");
       onOpenChange(false);

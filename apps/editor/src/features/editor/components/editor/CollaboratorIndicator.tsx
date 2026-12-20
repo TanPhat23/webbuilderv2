@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Users } from "lucide-react";
 import { useCollaboratorUsers } from "@/features/editor";
-import { useAuth } from '@clerk/tanstack-react-start';
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 // Helper functions for user display
 const getFullName = (user: { userName: string; email: string }) => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toast } from 'sonner';
 
-redirectModules({ '@clerk/tanstack-react-start': './test-clerk-stable-stub.ts' });
+redirectModules({ '@/features/auth/context/AuthContext': './test-auth-stable-stub.ts' });
 
 const { default: ConnectCliPanel } = await import('../apps/editor/src/features/agent/components/ConnectCliPanel');
 const { useAgentActivity } = await import('../apps/editor/src/features/agent/activity');

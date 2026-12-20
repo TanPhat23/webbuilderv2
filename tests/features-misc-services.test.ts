@@ -5,11 +5,11 @@ import { redirectModules } from './support/test-stub-modules';
 redirectModules({
   '@tanstack/react-start': './test-start-stub.ts',
   '@tanstack/react-start/server': './test-features-misc-start-server-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-features-misc-clerk-server-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
 });
 
 const { installFetch, muteConsole } = await import('./support/test-features-misc-harness');
-const { serverAuth } = await import('./support/test-features-misc-clerk-server-stub');
+const { serverAuth } = await import('./support/test-auth-server-stub');
 const { responseHeaders } = await import('./support/test-features-misc-start-server-stub');
 const { agentTokenService } = await import('../apps/editor/src/features/agent/services/agentTokens.service');
 const { aiContentService } = await import('../apps/editor/src/features/ai/services/aicontent.service');

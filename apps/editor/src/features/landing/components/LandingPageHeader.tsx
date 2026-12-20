@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { LayoutDashboard, Menu, X } from "lucide-react";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useUser } from "@/features/auth/context/AuthContext";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 

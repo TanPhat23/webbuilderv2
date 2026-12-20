@@ -1,75 +1,40 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@clerk/tanstack-react-start/server";
-import { createClerkClient } from "@clerk/backend";
-
-const clerkClient = createClerkClient({
-  secretKey: process.env.CLERK_SECRET_KEY!,
-});
-
-interface CachedToken {
-  jwt: string;
-  expiresAt: number;
-}
-
-const tokenCache = new Map<string, CachedToken>();
-const CACHE_TTL_MS = 45 * 1000;
-
-function getCachedToken(sessionId: string): string | null {
-  const cached = tokenCache.get(sessionId);
-  if (!cached) return null;
-  if (Date.now() > cached.expiresAt) {
-    tokenCache.delete(sessionId);
-    return null;
-  }
-  return cached.jwt;
-}
-
-function setCachedToken(sessionId: string, jwt: string): void {
-  tokenCache.set(sessionId, { jwt, expiresAt: Date.now() + CACHE_TTL_MS });
-}
-
-setInterval(() => {
-  const now = Date.now();
-  for (const [sessionId, cached] of tokenCache.entries()) {
-    if (now > cached.expiresAt) tokenCache.delete(sessionId);
-  }
-}, 2 * 60 * 1000);
+import { isSecureRequest } from "@/features/auth/server/oidc";
+import {
+  appendSetCookies,
+  buildClearSessionSetCookies,
+  buildSessionSetCookies,
+  getSessionWithRefresh,
+} from "@/features/auth/server/session";
 
 export const Route = createFileRoute("/api/gettoken")({
   server: {
     handlers: {
-      GET: async () => {
-        const { sessionId } = await auth();
+      GET: async ({ request }) => {
+        const isSecure = isSecureRequest(request);
+        const resolution = await getSessionWithRefresh(request);
+        const headers = new Headers({
+          "Cache-Control": "private, no-store",
+        });
 
-        if (!sessionId) {
-          return new Response("Unauthorized", { status: 401 });
-        }
-
-        const cachedJWT = getCachedToken(sessionId);
-        if (cachedJWT) {
-          return Response.json(
-            { tokenJWT: cachedJWT },
-            { headers: { "Cache-Control": "private, no-cache", "X-Cache": "HIT" } },
+        if (resolution.refreshed && resolution.session) {
+          appendSetCookies(
+            headers,
+            buildSessionSetCookies(resolution.session, isSecure),
           );
+        } else if (resolution.expired) {
+          appendSetCookies(headers, buildClearSessionSetCookies(isSecure));
         }
 
-        try {
-          const token = await clerkClient.sessions.getToken(sessionId, "usertemp");
-
-          if (!token?.jwt) {
-            return new Response("Failed to get token", { status: 500 });
-          }
-
-          setCachedToken(sessionId, token.jwt);
-
-          return Response.json(
-            { tokenJWT: token.jwt },
-            { headers: { "Cache-Control": "private, no-cache", "X-Cache": "MISS" } },
-          );
-        } catch (error) {
-          console.error("Token retrieval error:", error);
-          return new Response("Failed to get token", { status: 500 });
+        if (!resolution.session?.accessToken) {
+          return new Response("Unauthorized", { status: 401, headers });
         }
+
+        headers.set("Content-Type", "application/json");
+        return new Response(
+          JSON.stringify({ tokenJWT: resolution.session.accessToken }),
+          { status: 200, headers },
+        );
       },
     },
   },

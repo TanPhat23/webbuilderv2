@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 import { notificationsServer } from "@/features/notifications/server/notifications.server";
 
 export const Route = createFileRoute("/api/notifications/profile-update")({

@@ -3,7 +3,7 @@ import { newEntityId } from "@webbuilder/site-runtime/lib/entity-id";
 import { ComponentConversionUnconfirmed, persistComponentInstance } from "../services/component-conversion";
 import { RealtimeRequestRejected } from "@/features/collaboration/lib/realtime/MessageDispatcher";
 import { useCallback } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Page } from "@/features/pages";
 import { projectKeys } from "@/features/projects/hooks/useProjects";

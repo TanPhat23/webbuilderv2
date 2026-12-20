@@ -18,10 +18,10 @@
 #   scripts/sandbox/sandbox.sh restart api|mcp   rebuild + restart Go services after code changes (web hot-reloads)
 #   scripts/sandbox/sandbox.sh down      stop everything and delete all sandbox data
 #
-# Needs docker, go, psql, node, bun, Firefox for Playwright, and Clerk
-# DEVELOPMENT keys + E2E_EMAIL (same setup as e2e/README.md). Never reads the
-# API's or MCP's .env; nothing points at a real database. Ports are fixed and
-# bound to loopback: pg 55432, redis 56379, api 18080, mcp 18090, web 3100, bot 18099.
+# Needs docker, go, psql, node, bun, Firefox for Playwright, and Zitadel OIDC
+# env settings (same setup as e2e/README.md). Never reads the API's or MCP's
+# .env; nothing points at a real database. Ports are fixed and bound to
+# loopback: pg 55432, redis 56379, api 18080, mcp 18090, web 3100, bot 18099.
 set -euo pipefail
 
 CALLER_PWD="$PWD"
@@ -59,8 +59,26 @@ cmd_up() {
       echo "Port $port is already in use by something that is not this sandbox." >&2; exit 1
     fi
   done
-  local sk; sk="$(read_env CLERK_SECRET_KEY)"
-  case "$sk" in sk_test_*) ;; *) echo "CLERK_SECRET_KEY must be a development key (sk_test_...)." >&2; exit 1 ;; esac
+  local auth_mode issuer audience bypass
+  auth_mode="$(read_env E2E_AUTH_MODE)"
+  issuer="$(read_env E2E_ZITADEL_ISSUER)"
+  [ -n "$issuer" ] || issuer="$(read_env ZITADEL_ISSUER)"
+  audience="$(read_env ZITADEL_AUDIENCE)"
+  bypass="$(read_env TEST_AUTH_BYPASS)"
+  local use_bypass=0
+  if [ "$auth_mode" = "bypass" ] || { [ -z "$auth_mode" ] && [ "$bypass" = "true" ]; }; then
+    use_bypass=1
+  elif [ -z "$issuer" ] || [ -z "$audience" ]; then
+    echo "Set E2E_ZITADEL_ISSUER (or ZITADEL_ISSUER) and ZITADEL_AUDIENCE, or E2E_AUTH_MODE=bypass." >&2
+    exit 1
+  fi
+
+  local api_auth_env=()
+  if [ "$use_bypass" = 1 ]; then
+    api_auth_env+=(TEST_AUTH_BYPASS=true)
+  else
+    api_auth_env+=(ZITADEL_ISSUER="$issuer" ZITADEL_AUDIENCE="$audience")
+  fi
 
   if ! docker ps --format '{{.Names}}' | grep -qx "$PG_NAME"; then
     docker rm -f "$PG_NAME" >/dev/null 2>&1 || true
@@ -78,25 +96,36 @@ cmd_up() {
 
   if [ "${NEW_DB:-0}" = 1 ]; then
     (cd "$S" && env -i PATH="$PATH" DATABASE_URL="$DB_URL" ./bin/migrate up >/dev/null)
-    (cd "$ROOT" && E2E_COLLAB=1 E2E_COLLAB_EMAIL="${E2E_COLLAB_EMAIL:-$(read_env E2E_COLLAB_EMAIL)}" E2E_TEST_API_URL="http://127.0.0.1:1" \
-      node --import tsx e2e/helpers/clerk-test-users.ts) >"$S/users.csv"
-    PGPASSWORD=sandbox psql -h 127.0.0.1 -p $PG_PORT -U postgres wb -q -v ON_ERROR_STOP=1 \
-      -c '\copy "User"("Id","Email","FirstName","LastName","CreatedAt","UpdatedAt") FROM STDIN WITH (FORMAT csv)' <"$S/users.csv"
+    if [ "$use_bypass" = 1 ]; then
+      local collab_email; collab_email="${E2E_COLLAB_EMAIL:-$(read_env E2E_COLLAB_EMAIL)}"
+      if [ -n "$collab_email" ]; then
+        (cd "$ROOT" && E2E_COLLAB=1 E2E_COLLAB_EMAIL="$collab_email" node --import tsx e2e/helpers/test-users.ts) >"$S/users.csv"
+      else
+        (cd "$ROOT" && E2E_COLLAB=0 node --import tsx e2e/helpers/test-users.ts) >"$S/users.csv"
+      fi
+      PGPASSWORD=sandbox psql -h 127.0.0.1 -p $PG_PORT -U postgres wb -q -v ON_ERROR_STOP=1 \
+        -c '\copy "User"("Id","Email","FirstName","LastName","CreatedAt","UpdatedAt") FROM STDIN WITH (FORMAT csv)' <"$S/users.csv"
+    fi
     rm -f "$S/env.json" "$S/token" "$S/project.json"   # a fresh database has none of the old project ids
   fi
 
-  alive api || { (cd "$S" && start_bg api env -i PATH="$PATH" HOME="$S" PORT=$API_PORT DATABASE_URL="$DB_URL" REDIS_URL="$REDIS_URL" \
-    CLERK_SECRET_KEY="$sk" ALLOWED_ORIGINS="http://localhost:$WEB_PORT" BASE_URL="http://localhost:$WEB_PORT" ./bin/api); }
+  alive api || { (cd "$S" && start_bg api env -i PATH="$PATH" HOME="$S" ENV=test PORT=$API_PORT DATABASE_URL="$DB_URL" REDIS_URL="$REDIS_URL" \
+    "${api_auth_env[@]}" ALLOWED_ORIGINS="http://localhost:$WEB_PORT" BASE_URL="http://localhost:$WEB_PORT" ./bin/api); }
   wait_http "http://127.0.0.1:$API_PORT/health" api 60
 
   # The agent token: only its sha256 is stored, like the API does.
   if [ ! -f "$S/token" ]; then
-    echo "wbk_sandbox_$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)" >"$S/token"; chmod 600 "$S/token"
-    local owner hash
-    hash="$(printf %s "$(cat "$S/token")" | sha256sum | cut -d' ' -f1)"
+    local owner
     owner="$(PGPASSWORD=sandbox psql -h 127.0.0.1 -p $PG_PORT -U postgres wb -Atc "SELECT \"Id\" FROM \"User\" ORDER BY \"CreatedAt\" LIMIT 1")"
-    PGPASSWORD=sandbox psql -h 127.0.0.1 -p $PG_PORT -U postgres wb -q -v ON_ERROR_STOP=1 -c \
-      "INSERT INTO \"AgentToken\"(\"Id\",\"UserId\",\"Name\",\"Prefix\",\"TokenHash\") VALUES ('sandbox-token','$owner','sandbox','wbk_sandbox','$hash')"
+    if [ -n "$owner" ]; then
+      echo "wbk_sandbox_$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)" >"$S/token"; chmod 600 "$S/token"
+      local hash
+      hash="$(printf %s "$(cat "$S/token")" | sha256sum | cut -d' ' -f1)"
+      PGPASSWORD=sandbox psql -h 127.0.0.1 -p $PG_PORT -U postgres wb -q -v ON_ERROR_STOP=1 -c \
+        "INSERT INTO \"AgentToken\"(\"Id\",\"UserId\",\"Name\",\"Prefix\",\"TokenHash\") VALUES ('sandbox-token','$owner','sandbox','wbk_sandbox','$hash')"
+    else
+      echo "No user row present yet (OIDC mode JIT-provisions on first sign-in); skipping sandbox agent token seed." >&2
+    fi
   fi
   alive mcp || { (cd "$S" && start_bg mcp env -i PATH="$PATH" HOME="$S" PORT=$MCP_PORT DATABASE_URL="$DB_URL" REDIS_URL="$REDIS_URL" ./bin/mcp); }
   wait_http "http://127.0.0.1:$MCP_PORT/health" mcp 30

@@ -1,7 +1,7 @@
 import { useCMSContentTypes } from "@/features/cms/hooks/useCMSContent";
 import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { useMonaco, type Monaco, type OnMount } from "@monaco-editor/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type * as monacoEditor from "monaco-editor";

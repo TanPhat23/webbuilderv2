@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { useLayoutEffect, useRef } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 

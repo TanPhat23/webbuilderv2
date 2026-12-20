@@ -1,6 +1,6 @@
 # Editor component harness
 
-A login-free page that mounts real editor components in a real browser. There is no Clerk, backend or network, so an agent can try a UI feature, drive it and read the state back.
+A login-free page that mounts real editor components in a real browser. There is no auth provider, backend or network, so an agent can try a UI feature, drive it and read the state back.
 
 ```sh
 bun run harness        # http://127.0.0.1:3200/  (loopback only, strict port)

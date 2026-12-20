@@ -1,5 +1,5 @@
 
-import { useAuth } from '@clerk/tanstack-react-start';
+import { useAuth } from "@/features/auth/context/AuthContext";
 import {
   CollaboratorRole,
   Collaborator,

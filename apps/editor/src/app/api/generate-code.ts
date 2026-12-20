@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@clerk/tanstack-react-start/server";
+import { auth } from "@/features/auth/server/session";
 import { verifySameOriginRequest } from "@webbuilder/site-runtime/supabase-auth";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { readDocument } from "@webbuilder/site-runtime/interactions/logicSnapshot";

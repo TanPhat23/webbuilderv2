@@ -1,4 +1,4 @@
-import { ClerkProvider } from "@clerk/tanstack-react-start";
+import { AuthProvider } from "@/features/auth/context/AuthContext";
 import QueryProvider from "./queryprovider";
 import { ThemeProvider } from "./themeprovider";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -6,10 +6,10 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 export default function RootProviders({
   children,
 }: {
-  children: React.ReactNode;
-}) {
+  readonly children: React.ReactNode;
+}): React.ReactElement {
   return (
-    <ClerkProvider>
+    <AuthProvider>
       <QueryProvider>
         <SidebarProvider>
           <ThemeProvider
@@ -22,6 +22,6 @@ export default function RootProviders({
           </ThemeProvider>
         </SidebarProvider>
       </QueryProvider>
-    </ClerkProvider>
+    </AuthProvider>
   );
 }

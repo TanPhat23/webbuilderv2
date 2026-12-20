@@ -164,6 +164,7 @@ export const API_ENDPOINTS = {
     DUPLICATE: (id: string) => `/api/v1/custom-elements/${id}/duplicate`,
   },
   USERS: {
+    ME: "/api/v1/users/me",
     SEARCH: "/api/v1/users/search",
     GET_BY_EMAIL: (email: string) => `/api/v1/users/email/${email}`,
     GET_BY_USERNAME: (username: string) => `/api/v1/users/username/${username}`,

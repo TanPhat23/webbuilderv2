@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useUser } from "@/features/auth/context/AuthContext";
 import { QUERY_CONFIG } from "@/utils/query/queryConfig";
 import { createMutationErrorHandler } from "@/hooks/utils/mutationUtils";
 import { Permission, useProjectPermissions } from "@/features/projects";

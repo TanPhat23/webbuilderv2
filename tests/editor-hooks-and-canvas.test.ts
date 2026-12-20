@@ -13,11 +13,11 @@ import type { FrameElement, TextElement } from '@webbuilder/site-runtime/types/e
 import type { StageElementSnapshot } from '../apps/editor/src/features/editor/components/canvas/rectTracker';
 
 redirectModules({
-  '@clerk/tanstack-react-start': './test-clerk-stub.ts',
+  '@/features/auth/context/AuthContext': './test-auth-stub.ts',
   '@tanstack/react-router': './editor-router-stub.ts',
 });
 
-const { authState } = await import('./support/test-clerk-stub');
+const { authState } = await import('./support/test-auth-stub');
 const { routerState } = await import('./support/editor-router-stub');
 const { useElementStore } = await import('../apps/editor/src/features/editor/store/element-store');
 const { useSelectionStore } = await import('../apps/editor/src/features/editor/store/selection-store');

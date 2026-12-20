@@ -1,7 +1,7 @@
 /**
  * Dashboard "Create Project" flow.
  *
- * Needs a signed-in Clerk session (see global.setup.ts) and a reachable
+ * Needs a signed-in Zitadel session (see global.setup.ts) and a reachable
  * backend. Use a dedicated test account: these tests create real projects.
  * Every project is named `e2e-<run>-<label>` and removed after its test, so a
  * crashed run leaves only clearly marked leftovers.

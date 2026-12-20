@@ -27,6 +27,10 @@ import { Route as ProtectedDashboardIndexRouteImport } from './app/_protected/da
 import { Route as ProtectedEditorIdRouteImport } from './app/_protected/editor.$id'
 import { Route as ProtectedNotificationsIndexRouteImport } from './app/_protected/notifications/index'
 import { Route as ProtectedProfileIndexRouteImport } from './app/_protected/profile/index'
+import { Route as ApiAuthCallbackRouteImport } from './app/api/auth/callback'
+import { Route as ApiAuthLoginRouteImport } from './app/api/auth/login'
+import { Route as ApiAuthLogoutRouteImport } from './app/api/auth/logout'
+import { Route as ApiAuthSessionRouteImport } from './app/api/auth/session'
 import { Route as ApiNotificationsIndexRouteImport } from './app/api/notifications/index'
 import { Route as ApiNotificationsProfileUpdateRouteImport } from './app/api/notifications/profile-update'
 import { Route as ApiSiteAuthTestRouteImport } from './app/api/site-auth/test'
@@ -125,6 +129,26 @@ const ProtectedProfileIndexRoute = ProtectedProfileIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ProtectedProfileRoute,
 } as any)
+const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
+  id: '/api/auth/callback',
+  path: '/api/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
+  id: '/api/auth/login',
+  path: '/api/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
+  id: '/api/auth/logout',
+  path: '/api/auth/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSessionRoute = ApiAuthSessionRouteImport.update({
+  id: '/api/auth/session',
+  path: '/api/auth/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNotificationsIndexRoute = ApiNotificationsIndexRouteImport.update({
   id: '/api/notifications/',
   path: '/api/notifications/',
@@ -172,6 +196,10 @@ export interface FileRoutesByFullPath {
   '/sign-in/': typeof SignInIndexRoute
   '/sign-up/': typeof SignUpIndexRoute
   '/editor/$id': typeof ProtectedEditorIdRouteWithChildren
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -193,6 +221,10 @@ export interface FileRoutesByTo {
   '/sign-up/$': typeof SignUpSplatRoute
   '/sign-in': typeof SignInIndexRoute
   '/sign-up': typeof SignUpIndexRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -220,6 +252,10 @@ export interface FileRoutesById {
   '/sign-in/': typeof SignInIndexRoute
   '/sign-up/': typeof SignUpIndexRoute
   '/_protected/editor/$id': typeof ProtectedEditorIdRouteWithChildren
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/notifications/profile-update': typeof ApiNotificationsProfileUpdateRoute
   '/api/site-auth/test': typeof ApiSiteAuthTestRoute
   '/preview/$id/$': typeof PreviewIdSplatRoute
@@ -247,6 +283,10 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/sign-up/'
     | '/editor/$id'
+    | '/api/auth/callback'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -268,6 +308,10 @@ export interface FileRouteTypes {
     | '/sign-up/$'
     | '/sign-in'
     | '/sign-up'
+    | '/api/auth/callback'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -294,6 +338,10 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/sign-up/'
     | '/_protected/editor/$id'
+    | '/api/auth/callback'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/notifications/profile-update'
     | '/api/site-auth/test'
     | '/preview/$id/$'
@@ -315,6 +363,10 @@ export interface RootRouteChildren {
   SignUpSplatRoute: typeof SignUpSplatRoute
   SignInIndexRoute: typeof SignInIndexRoute
   SignUpIndexRoute: typeof SignUpIndexRoute
+  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
+  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
+  ApiAuthSessionRoute: typeof ApiAuthSessionRoute
   ApiNotificationsProfileUpdateRoute: typeof ApiNotificationsProfileUpdateRoute
   ApiSiteAuthTestRoute: typeof ApiSiteAuthTestRoute
   PreviewIdSplatRoute: typeof PreviewIdSplatRoute
@@ -450,6 +502,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedProfileIndexRouteImport
       parentRoute: typeof ProtectedProfileRoute
     }
+    '/api/auth/callback': {
+      id: '/api/auth/callback'
+      path: '/api/auth/callback'
+      fullPath: '/api/auth/callback'
+      preLoaderRoute: typeof ApiAuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/login': {
+      id: '/api/auth/login'
+      path: '/api/auth/login'
+      fullPath: '/api/auth/login'
+      preLoaderRoute: typeof ApiAuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/logout': {
+      id: '/api/auth/logout'
+      path: '/api/auth/logout'
+      fullPath: '/api/auth/logout'
+      preLoaderRoute: typeof ApiAuthLogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/session': {
+      id: '/api/auth/session'
+      path: '/api/auth/session'
+      fullPath: '/api/auth/session'
+      preLoaderRoute: typeof ApiAuthSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/notifications/': {
       id: '/api/notifications/'
       path: '/api/notifications'
@@ -574,6 +654,10 @@ const rootRouteChildren: RootRouteChildren = {
   SignUpSplatRoute: SignUpSplatRoute,
   SignInIndexRoute: SignInIndexRoute,
   SignUpIndexRoute: SignUpIndexRoute,
+  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
+  ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiAuthLogoutRoute: ApiAuthLogoutRoute,
+  ApiAuthSessionRoute: ApiAuthSessionRoute,
   ApiNotificationsProfileUpdateRoute: ApiNotificationsProfileUpdateRoute,
   ApiSiteAuthTestRoute: ApiSiteAuthTestRoute,
   PreviewIdSplatRoute: PreviewIdSplatRoute,

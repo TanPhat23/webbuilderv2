@@ -15,13 +15,13 @@ import {
 import type { FrameElement, TextElement } from '@webbuilder/site-runtime/types/elements/elements';
 
 redirectModules({
-  '@clerk/tanstack-react-start': './test-clerk-stub.ts',
-  '@clerk/tanstack-react-start/server': './test-clerk-server-stub.ts',
+  '@/features/auth/context/AuthContext': './test-auth-stub.ts',
+  '@/features/auth/server/session': './test-auth-server-stub.ts',
   '@tanstack/react-start': './test-start-stub.ts',
   '@tanstack/react-router': './editor-router-stub.ts',
 });
 
-const { authState } = await import('./support/test-clerk-stub');
+const { authState } = await import('./support/test-auth-stub');
 const { routerState } = await import('./support/editor-router-stub');
 const { useCanvasController } = await import('../apps/editor/src/features/editor/components/canvas/useCanvasController');
 const { useCanvasViewportStore } = await import('../apps/editor/src/features/editor/store/canvas-viewport-store');

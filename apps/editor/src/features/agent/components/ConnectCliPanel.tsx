@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@clerk/tanstack-react-start";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { toast } from "sonner";
 import { Terminal, Copy, Trash2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useUser } from "@clerk/tanstack-react-start";
+import { useUser } from "@/features/auth/context/AuthContext";
 import Lenis from "lenis";
 
 import {
