@@ -44,11 +44,13 @@ function caretRangeAt(node: HTMLElement, point: CaretPoint): Range | null {
  * resolve it, otherwise after its last character.
  */
 function focusWithCaret(node: HTMLElement, point: CaretPoint | null): void {
-  node.focus();
   const view = node.ownerDocument.defaultView;
   const selection = view?.getSelection();
-  if (!selection) return;
+  // Resolve the caret before focusing so any focus-triggered scroll or layout
+  // change cannot shift the element out from under the double-click point.
   let range = point ? caretRangeAt(node, point) : null;
+  node.focus({ preventScroll: true });
+  if (!selection) return;
   if (!range) {
     range = node.ownerDocument.createRange();
     range.selectNodeContents(node);

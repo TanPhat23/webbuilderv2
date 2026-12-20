@@ -149,7 +149,16 @@ test('double click puts the caret at the click point when the document can resol
   const { node } = await mountEditable('Hello world');
   const text = node.firstChild!;
   const calls: Array<[number, number]> = [];
+  const order: string[] = [];
+  const originalFocus = node.focus.bind(node);
+  let focusOptions: FocusOptions | undefined;
+  node.focus = (options?: FocusOptions): void => {
+    order.push('focus');
+    focusOptions = options;
+    originalFocus(options);
+  };
   (document as unknown as Record<string, unknown>).caretPositionFromPoint = (x: number, y: number) => {
+    order.push('caret');
     calls.push([x, y]);
     return { offsetNode: text, offset: 5 };
   };
@@ -160,6 +169,8 @@ test('double click puts the caret at the click point when the document can resol
   });
 
   assert.deepEqual(calls, [[40, 12]]);
+  assert.deepEqual(order, ['caret', 'focus']);
+  assert.deepEqual(focusOptions, { preventScroll: true });
   const range = window.getSelection()!.getRangeAt(0);
   assert.equal(range.collapsed, true);
   assert.equal(range.startContainer, text);
