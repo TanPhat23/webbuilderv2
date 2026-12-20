@@ -103,6 +103,42 @@ export function formatFriendlyCodeText(settings: unknown): string | undefined {
     .join("");
 }
 
+/**
+ * Extracts unique property names accessed via `.field` in `settings.codeText`
+ * (excluding JS method names and `id`), preserving source order.
+ */
+export function extractCodeTextFieldNames(settings: unknown): readonly string[] {
+  const segments = readCodeText(settings);
+  if (!segments) return [];
+  const fields: string[] = [];
+  const seen = new Set<string>();
+  for (const segment of segments) {
+    if (typeof segment === "string") continue;
+    for (const match of segment.expr.matchAll(/\.([a-zA-Z_$][a-zA-Z0-9_$]*)/g)) {
+      const prop = match[1];
+      if (!prop || prop === "id" || JS_METHOD_NAMES.has(prop) || seen.has(prop)) continue;
+      seen.add(prop);
+      fields.push(prop);
+    }
+  }
+  return fields;
+}
+
+/** Reads a non-empty stringified `item.id` from a `CmsItemScopeProvider` scope. */
+export function readScopeItemId(scope: Readonly<Record<string, unknown>>): string | undefined {
+  const item = scope.item;
+  if (!isRecord(item)) return undefined;
+  const id = item.id;
+  if (typeof id === "string") {
+    const trimmed = id.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  if (typeof id === "number" && Number.isFinite(id)) {
+    return String(id);
+  }
+  return undefined;
+}
+
 /** Returns true when `settings.codeText` binds the element's text to a code expression. */
 export function hasCodeTextBinding(settings: unknown): boolean {
   return readCodeText(settings) !== undefined;

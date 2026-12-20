@@ -11,6 +11,7 @@ import {
 import { SelectionStore } from "@/features/editor/store/selection-store";
 import { showSuccessToast } from "@/utils/errors/errorToast";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import { InlineItemEditor } from "./InlineItemEditor";
 
 interface DynamicTextConfigurationProps {
   readonly element: EditorElement;
@@ -62,31 +63,34 @@ export function DynamicTextConfiguration({
 
   if (!binding.isDynamicText) {
     return (
-      <div className="mb-3 rounded-md border border-border bg-muted/20 px-3 py-2.5 space-y-2">
-        <div className="flex items-start gap-2">
-          <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
-            <Layers className="h-3 w-3" />
+      <>
+        <InlineItemEditor element={element} binding={binding} disabled={disabled} />
+        <div className="mb-3 rounded-md border border-border bg-muted/20 px-3 py-2.5 space-y-2">
+          <div className="flex items-start gap-2">
+            <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
+              <Layers className="h-3 w-3" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-medium text-foreground">Shared card element</p>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                This element is part of a repeating {sourceLabel.toLowerCase()} template. Style or text edits apply to every card.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-medium text-foreground">Shared card element</p>
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              This element is part of a repeating {sourceLabel.toLowerCase()} template. Style or text edits apply to every card.
-            </p>
-          </div>
+          {binding.repeatAncestorId && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={selectRepeatAncestor}
+              className="h-7 w-full justify-start gap-1.5 text-[11px]"
+            >
+              <Database className="h-3 w-3" />
+              Select list data source
+            </Button>
+          )}
         </div>
-        {binding.repeatAncestorId && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={selectRepeatAncestor}
-            className="h-7 w-full justify-start gap-1.5 text-[11px]"
-          >
-            <Database className="h-3 w-3" />
-            Select list data source
-          </Button>
-        )}
-      </div>
+      </>
     );
   }
 
@@ -119,7 +123,9 @@ export function DynamicTextConfiguration({
   };
 
   return (
-    <div className="mb-3 rounded-md border border-border px-3 py-3 space-y-2.5 bg-muted/20">
+    <>
+      <InlineItemEditor element={element} binding={binding} disabled={disabled} />
+      <div className="mb-3 rounded-md border border-border px-3 py-3 space-y-2.5 bg-muted/20">
       <div className="flex items-start gap-2">
         <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
           <Database className="h-3 w-3" />
@@ -210,5 +216,6 @@ export function DynamicTextConfiguration({
         </div>
       </div>
     </div>
+    </>
   );
 }

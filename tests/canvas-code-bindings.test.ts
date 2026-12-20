@@ -4,11 +4,13 @@ import type { ButtonElement } from "@webbuilder/site-runtime/types/elements";
 import {
   applyCanvasBindingText,
   describeDataBinding,
+  extractCodeTextFieldNames,
   formatFriendlyCodeText,
   hasCodeTextBinding,
   hasDynamicCodeProp,
   humanizeCodeExpression,
   isInsideRepeatingElement,
+  readScopeItemId,
   stripCodeTextSetting,
 } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 
@@ -193,5 +195,43 @@ describe("canvasCodeBindings", () => {
     assert.equal(describeDataBinding(tree, soloNode).sourceKind, "code");
     assert.equal(describeDataBinding(tree, soloNode).isInsideRepeat, false);
     assert.equal(describeDataBinding(tree, plainNode).sourceKind, "none");
+  });
+
+  test("extractCodeTextFieldNames extracts unique editable field names excluding id and methods", () => {
+    assert.deepEqual(
+      extractCodeTextFieldNames({
+        codeText: [{ expr: 'String(product.description || "")' }],
+      }),
+      ["description"],
+    );
+    assert.deepEqual(
+      extractCodeTextFieldNames({
+        codeText: ["$", { expr: "Number(product.compare_at_price).toFixed(0)" }],
+      }),
+      ["compare_at_price"],
+    );
+    assert.deepEqual(
+      extractCodeTextFieldNames({
+        codeText: [
+          { expr: 'String(product.brand || "") + " - " + String(product.name || "")' },
+        ],
+      }),
+      ["brand", "name"],
+    );
+    assert.deepEqual(
+      extractCodeTextFieldNames({
+        codeText: [{ expr: "String(product.id).trim()" }],
+      }),
+      [],
+    );
+    assert.deepEqual(extractCodeTextFieldNames({}), []);
+  });
+
+  test("readScopeItemId reads string and numeric item ids cleanly", () => {
+    assert.equal(readScopeItemId({ item: { id: "row-123", name: "Shoe" } }), "row-123");
+    assert.equal(readScopeItemId({ item: { id: 42 } }), "42");
+    assert.equal(readScopeItemId({ item: { id: "   " } }), undefined);
+    assert.equal(readScopeItemId({ item: null }), undefined);
+    assert.equal(readScopeItemId({}), undefined);
   });
 });

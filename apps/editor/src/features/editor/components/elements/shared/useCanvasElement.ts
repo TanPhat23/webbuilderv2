@@ -5,10 +5,11 @@ import { useEventModeStore, useIsEditingElement, useUpdateElement } from "@/feat
 import { useSelectionStore } from "@/features/editor/store/selection-store";
 import { useEditorFlagsOptional } from "@/features/editor/components/context/EditorFlagsContext";
 import { elementUtils } from "@webbuilder/site-runtime/elements/lib/elementhelper";
+import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import { staticStyleFromCodeProps } from "@/features/editor/lib/code/codePropsStyle";
 import { eventsStyle } from "./eventsStyle";
 import { takeCaretRequest, type CaretPoint } from "./caretRequest";
-import { hasCodeTextBinding } from "./canvasCodeBindings";
+import { hasCodeTextBinding, readScopeItemId } from "./canvasCodeBindings";
 
 interface UseCanvasElementOptions {
   /** Extra inline styles, applied over the element's own styles. */
@@ -66,6 +67,7 @@ export type CanvasElementRootProps = {
   ref: React.RefCallback<HTMLElement>;
   "data-element-id": string;
   "data-element-type": string;
+  "data-item-id"?: string;
   className: string | undefined;
   contentEditable: true | undefined;
   suppressContentEditableWarning: true;
@@ -104,6 +106,8 @@ export function useCanvasElement(
   const isEditingThis = useIsEditingElement(element.id);
   const editingElementNode = useSelectionStore((s) => s.editingElementNode);
   const updateElement = useUpdateElement();
+  const scope = useCmsItemScope();
+  const scopeItemId = readScopeItemId(scope);
   const nodeRef = useRef<HTMLElement | null>(null);
 
   // Repeated list items share one element id, so match the specific DOM node
@@ -181,6 +185,7 @@ function fallbackClassNameFromCodeProps(element: EditorElement): string | undefi
     ref: setNode,
     "data-element-id": element.id,
     "data-element-type": element.type,
+    ...(scopeItemId !== undefined ? { "data-item-id": scopeItemId } : {}),
     className: element.tailwindStyles || fallbackClassNameFromCodeProps(element),
     contentEditable: isEditing || undefined,
     suppressContentEditableWarning: true,

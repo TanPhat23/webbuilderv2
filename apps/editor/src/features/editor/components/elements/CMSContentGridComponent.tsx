@@ -5,6 +5,7 @@ import { EditorComponentProps } from "@/features/editor";
 import { CMSContentGridElement } from "@/features/editor";
 import { ContentItem } from "@/features/cms";
 import { LayoutGroup } from "framer-motion";
+import { CmsItemScopeProvider, useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import { ChildElements } from "../context/ChildElementLoaderContext";
 import { getFieldValue } from "@/features/cms/hooks/useCMSContent";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
@@ -12,6 +13,7 @@ import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
 
 const CMSContentGridComponent = ({ element, data }: EditorComponentProps) => {
   const cmsElement = element as CMSContentGridElement;
+  const scope = useCmsItemScope();
   const { rootProps } = useCanvasElement(cmsElement);
 
   const settings = cmsElement.settings || {};
@@ -81,22 +83,28 @@ const CMSContentGridComponent = ({ element, data }: EditorComponentProps) => {
   return (
     <LayoutGroup>
       <CMSCollectionView element={cmsElement} rootProps={rootProps} mode="edit">
-        {limitedItems.map((item, index) => (
-          <React.Fragment key={item.id || index}>
-            {cmsElement.elements?.length ? (
-              <ChildElements
-                elements={cmsElement.elements}
-                data={item as unknown as Record<string, unknown>}
-              />
-            ) : (
-              <DefaultItemCard
-                item={item}
-                index={index}
-                fieldsToShow={fieldsToShow}
-              />
-            )}
-          </React.Fragment>
-        ))}
+        {limitedItems.map((item, index) => {
+          const itemRecord = item as unknown as Record<string, unknown>;
+          return (
+            <CmsItemScopeProvider
+              key={item.id || index}
+              value={{ ...scope, item: itemRecord }}
+            >
+              {cmsElement.elements?.length ? (
+                <ChildElements
+                  elements={cmsElement.elements}
+                  data={itemRecord}
+                />
+              ) : (
+                <DefaultItemCard
+                  item={item}
+                  index={index}
+                  fieldsToShow={fieldsToShow}
+                />
+              )}
+            </CmsItemScopeProvider>
+          );
+        })}
       </CMSCollectionView>
     </LayoutGroup>
   );

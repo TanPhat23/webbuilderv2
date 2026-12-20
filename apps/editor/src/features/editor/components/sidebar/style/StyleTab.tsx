@@ -104,7 +104,7 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
               onClick={() => openInspectorTab("settings")}
               className="text-[10px] font-medium text-primary hover:underline"
             >
-              {binding.isDynamicText ? "Open Settings to edit source →" : "View card data settings →"}
+              {binding.isDynamicText ? "Edit this item in Settings →" : "Edit this card's data in Settings →"}
             </button>
           </div>
         </div>
