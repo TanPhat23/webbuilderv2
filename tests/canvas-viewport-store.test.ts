@@ -24,6 +24,7 @@ const {
   computeEffectiveZoom,
   computeFitZoom,
   minWidthForBreakpoint,
+  nextZoomStep,
   useCanvasViewportStore,
   viewportFromState,
 } = await import("../apps/editor/src/features/editor/store/canvas-viewport-store");
@@ -360,4 +361,27 @@ test("overlayInsets never jump zoom/pan on toggle and only apply on explicit Fit
   store.setOverlayInsets({ left: 0, right: 0 });
   assert.equal(computeEffectiveZoom(useCanvasViewportStore.getState()), fittedZoom);
   assert.equal(useCanvasViewportStore.getState().panX, -20);
+});
+
+test("nextZoomStep and stepZoom cycle cleanly across presets and clamp pan", () => {
+  assert.equal(nextZoomStep(0.25, "in"), 0.5);
+  assert.equal(nextZoomStep(0.87, "in"), 1);
+  assert.equal(nextZoomStep(1, "in"), 1.25);
+  assert.equal(nextZoomStep(2, "in"), 2);
+  assert.equal(nextZoomStep(2, "out"), 1.5);
+  assert.equal(nextZoomStep(1, "out"), 0.75);
+  assert.equal(nextZoomStep(0.5, "out"), 0.25);
+
+  const store = useCanvasViewportStore.getState();
+  store.resetViewport();
+  store.setStageBounds(1200, 800);
+  store.panBy(200, -100);
+  store.stepZoom("in");
+  assert.equal(useCanvasViewportStore.getState().zoomMode, "manual");
+  assert.equal(useCanvasViewportStore.getState().manualZoom, 1);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
+
+  store.setManualZoom(1);
+  assert.equal(useCanvasViewportStore.getState().manualZoom, 1);
+  assert.equal(useCanvasViewportStore.getState().panY, 0);
 });

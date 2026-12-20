@@ -61,6 +61,7 @@ export default function EditorLayout({
 
   useChromeShortcuts({
     onShowShortcuts: () => setShortcutsOpen(true),
+    zoomEnabled: mode !== "cms",
     onToggleCode:
       mode !== "cms"
         ? () => {

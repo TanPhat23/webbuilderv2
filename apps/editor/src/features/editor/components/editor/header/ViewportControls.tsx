@@ -1,11 +1,19 @@
 import type { ReactElement } from "react";
-import { Monitor, Smartphone, Tablet } from "lucide-react";
+import { ChevronDown, Monitor, Smartphone, Tablet, ZoomIn, ZoomOut } from "lucide-react";
 import type { Breakpoint } from "@webbuilder/site-runtime/types/elements";
 import type { Viewport } from "@/features/editor/context/EditorContext";
 import {
+  ZOOM_PRESETS,
   computeEffectiveZoom,
   useCanvasViewportStore,
 } from "@/features/editor/store/canvas-viewport-store";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
@@ -47,6 +55,8 @@ export default function ViewportControls({
   const stageWidthPx = useCanvasViewportStore((s) => s.stageWidthPx);
   const fitInsets = useCanvasViewportStore((s) => s.fitInsets);
   const resetZoomToFit = useCanvasViewportStore((s) => s.resetZoomToFit);
+  const setManualZoom = useCanvasViewportStore((s) => s.setManualZoom);
+  const stepZoom = useCanvasViewportStore((s) => s.stepZoom);
 
   const effectiveZoom = computeEffectiveZoom({
     zoomMode,
@@ -108,26 +118,84 @@ export default function ViewportControls({
 
       <Separator orientation="vertical" className="mx-0.5 h-4" />
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={() => resetZoomToFit()}
-            aria-label="Reset zoom to fit"
-            className={cn(
-              "inline-flex h-full items-center rounded-md px-2 font-mono text-[11px] tabular-nums transition-colors select-none",
-              zoomMode === "fit"
-                ? "text-muted-foreground hover:text-foreground"
-                : "bg-background text-foreground shadow-xs ring-1 ring-border/60",
-            )}
-          >
-            {Math.round(effectiveZoom * 100)}%
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {zoomMode === "fit" ? "Auto-fit zoom (click to reset)" : "Reset zoom to fit"}
-        </TooltipContent>
-      </Tooltip>
+      <div className="flex h-full items-center">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => resetZoomToFit()}
+              aria-label="Reset zoom to fit"
+              className={cn(
+                "inline-flex h-full items-center rounded-l-md pl-2 pr-1 font-mono text-[11px] tabular-nums transition-colors select-none",
+                zoomMode === "fit"
+                  ? "text-muted-foreground hover:text-foreground"
+                  : "bg-background text-foreground shadow-xs ring-1 ring-border/60",
+              )}
+            >
+              {Math.round(effectiveZoom * 100)}%
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {zoomMode === "fit" ? "Auto-fit zoom (click to reset)" : "Reset zoom to fit"}{" "}
+            <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘0</kbd>
+          </TooltipContent>
+        </Tooltip>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Zoom options"
+              className="inline-flex h-full items-center rounded-r-md px-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronDown className="size-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onSelect={() => resetZoomToFit()}>
+              Fit to screen
+              <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
+                ⌘0
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {ZOOM_PRESETS.map((presetZoom) => {
+              const pct = Math.round(presetZoom * 100);
+              const isCurrent =
+                zoomMode === "manual" && Math.abs(manualZoom - presetZoom) < 0.005;
+              return (
+                <DropdownMenuItem
+                  key={pct}
+                  onSelect={() => setManualZoom(presetZoom)}
+                  className={cn(isCurrent && "font-medium text-foreground")}
+                >
+                  <span className="font-mono tabular-nums">{pct}%</span>
+                  {pct === 100 ? (
+                    <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
+                      ⌘1
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => stepZoom("in")}>
+              <ZoomIn className="mr-2 size-3.5" />
+              Zoom in
+              <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
+                ⌘+
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => stepZoom("out")}>
+              <ZoomOut className="mr-2 size-3.5" />
+              Zoom out
+              <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
+                ⌘-
+              </span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

@@ -12,10 +12,23 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey?: boolean; shiftKey?: boolean };
 
-/** Editor-chrome shortcuts: ⌘\ panel, ⌘. inspector, ⌘K pages, C comment mode, ? help. */
+/** Editor-chrome shortcuts: ⌘\ panel, ⌘. inspector, ⌘J code, ⌘K pages, ⌘0/⌘1/⌘+/⌘- zoom, C comment mode, ? help. */
 export function isChromeShortcut(e: KeyLike): boolean {
   const mod = e.metaKey || e.ctrlKey;
-  if (mod) return e.key === "\\" || e.key === "." || e.key === "k";
+  if (mod) {
+    return (
+      e.key === "\\" ||
+      e.key === "." ||
+      e.key === "k" ||
+      e.key.toLowerCase() === "j" ||
+      e.key === "0" ||
+      e.key === "1" ||
+      e.key === "=" ||
+      e.key === "+" ||
+      e.key === "-" ||
+      e.key === "_"
+    );
+  }
   if (e.altKey || e.shiftKey) return e.key === "?";
   return e.key === "?" || e.key.toLowerCase() === "c";
 }

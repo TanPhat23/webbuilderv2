@@ -4,6 +4,7 @@ import { ChevronRight, X } from "lucide-react";
 import type * as monacoEditor from "monaco-editor";
 import { useMonacoEditor } from "@/features/editor/hooks/useMonacoEditor";
 import { useWorkspaceFiles } from "@/features/editor/hooks/useWorkspaceFiles";
+import { useSelectedElementId } from "@/features/editor/store/selectors/selection-selectors";
 import type { CodeDiagnostic } from "@/features/editor/lib/code/astLiterals";
 import {
   VIRTUAL_CSS_PATH,
@@ -13,6 +14,20 @@ import {
 import FileExplorerSidebar from "./FileExplorerSidebar";
 
 const THEME_MARKER_OWNER = "webbuilder-theme";
+const SELECTED_LINE_CLASS = "wb-code-selected-line";
+
+/** Finds the 1-based line number containing `data-element-id="<elementId>"`. */
+export function findElementIdLine(source: string, elementId: string): number | null {
+  if (!elementId) return null;
+  const marker = `data-element-id="${elementId}"`;
+  const index = source.indexOf(marker);
+  if (index === -1) return null;
+  let line = 1;
+  for (let i = 0; i < index; i += 1) {
+    if (source.charCodeAt(i) === 10) line += 1;
+  }
+  return line;
+}
 
 function applyThemeDiagnosticMarkers(
   monaco: Monaco | null,
@@ -54,6 +69,7 @@ export default function EditorCodePanel({
 }: EditorCodePanelProps = {}): ReactElement {
   const {
     value,
+    editorRef,
     handleValueChange,
     handleBeforeMount,
     handleMount,
@@ -88,9 +104,21 @@ export default function EditorCodePanel({
     handleThemeChange,
   } = useWorkspaceFiles(Boolean(interactions));
 
+  const selectedElementId = useSelectedElementId();
   const themeEditorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
   const themeMonacoRef = useRef<Monaco | null>(null);
   const [themeMountCount, setThemeMountCount] = useState(0);
+  const [tsxMountCount, setTsxMountCount] = useState(0);
+  const selectionDecorationsRef = useRef<string[]>([]);
+  const lastRevealedIdRef = useRef<string | undefined>(undefined);
+
+  const handleTsxMount = useCallback<OnMount>(
+    (editor, monaco) => {
+      handleMount(editor, monaco);
+      setTsxMountCount((count) => count + 1);
+    },
+    [handleMount],
+  );
 
   const handleThemeMount = useCallback<OnMount>((editor, monaco) => {
     themeEditorRef.current = editor;
@@ -108,6 +136,50 @@ export default function EditorCodePanel({
 
   const isEditingTsx =
     activeFile.kind === "page" || activeFile.kind === "component";
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!isEditingTsx || !selectedElementId) {
+      selectionDecorationsRef.current = editor.deltaDecorations(
+        selectionDecorationsRef.current,
+        [],
+      );
+      lastRevealedIdRef.current = undefined;
+      return;
+    }
+    const model = editor.getModel();
+    if (!model) return;
+    const line = findElementIdLine(model.getValue(), selectedElementId);
+    if (line === null) {
+      selectionDecorationsRef.current = editor.deltaDecorations(
+        selectionDecorationsRef.current,
+        [],
+      );
+      return;
+    }
+    selectionDecorationsRef.current = editor.deltaDecorations(
+      selectionDecorationsRef.current,
+      [
+        {
+          range: {
+            startLineNumber: line,
+            startColumn: 1,
+            endLineNumber: line,
+            endColumn: 1,
+          },
+          options: {
+            isWholeLine: true,
+            className: SELECTED_LINE_CLASS,
+          },
+        },
+      ],
+    );
+    if (lastRevealedIdRef.current !== selectedElementId) {
+      lastRevealedIdRef.current = selectedElementId;
+      editor.revealLineInCenterIfOutsideViewport(line, 0);
+    }
+  }, [editorRef, isEditingTsx, selectedElementId, value, tsxMountCount]);
   const tsxEntry = isEditingTsx
     ? activeFile
     : activePageFile ??
@@ -230,6 +302,7 @@ export default function EditorCodePanel({
         </div>
 
         <div className="relative min-h-0 flex-1">
+          <style>{`.${SELECTED_LINE_CLASS}{background-color:rgba(56,189,248,0.14);border-left:2px solid rgba(56,189,248,0.85)}`}</style>
           <div className={isEditingTsx ? "h-full w-full" : "hidden"}>
             <Editor
               height="100%"
@@ -240,7 +313,7 @@ export default function EditorCodePanel({
               value={value}
               onChange={handleValueChange}
               beforeMount={handleBeforeMount}
-              onMount={handleMount}
+              onMount={handleTsxMount}
               options={{
                 readOnly: !canEdit || (isEditingTsx && activeFile.readOnly),
                 smoothScrolling: true,

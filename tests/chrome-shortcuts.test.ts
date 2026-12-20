@@ -8,11 +8,14 @@ import {
 const key = (k: string, mod = false) => ({ key: k, metaKey: mod, ctrlKey: false });
 
 test('chrome shortcuts are recognised, ordinary keys are not', () => {
-  for (const k of ['\\', '.', 'k']) assert.equal(isChromeShortcut(key(k, true)), true, k);
+  for (const k of ['\\', '.', 'k', 'j', 'J', '0', '1', '=', '+', '-', '_']) {
+    assert.equal(isChromeShortcut(key(k, true)), true, k);
+  }
   assert.equal(isChromeShortcut({ key: '.', metaKey: false, ctrlKey: true }), true);
   assert.equal(isChromeShortcut(key('?')), true);
   assert.equal(isChromeShortcut(key('.')), false);
   assert.equal(isChromeShortcut(key('k')), false);
+  assert.equal(isChromeShortcut(key('0')), false);
   assert.equal(isChromeShortcut(key('c', true)), false);
   assert.equal(isChromeShortcut(key('Delete')), false);
 });

@@ -38,7 +38,8 @@ export default function EditorTopBar({
   const surface = toSurface(mode, editingMode);
   const isCodeOpen = surface === "code";
   const showCodeToggle = surface === "design" || surface === "code";
-  const showCanvasControls = surface === "design";
+  const showCanvasControls = surface === "design" || surface === "code";
+  const showEventToggle = surface === "design";
   const showCommentControls = surface === "design" || surface === "wireframe";
 
   const currentPage = useCurrentPage();
@@ -103,7 +104,7 @@ export default function EditorTopBar({
 
       {/* Right: Contextual tools + Collaborators + Preview & Live/Publish */}
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-        {showCanvasControls && <EventModeToggle />}
+        {showEventToggle && <EventModeToggle />}
         {showCommentControls && <CommentsToggle />}
 
         {showCodeToggle && (

@@ -12,6 +12,19 @@ export const MIN_FRAME_WIDTH_PX = 320;
 export const MAX_FRAME_WIDTH_PX = 2560;
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2.0;
+export const ZOOM_PRESETS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+export function nextZoomStep(current: number, direction: "in" | "out"): number {
+  const epsilon = 0.005;
+  if (direction === "in") {
+    const next = ZOOM_PRESETS.find((preset) => preset > current + epsilon);
+    return next ?? MAX_ZOOM;
+  }
+  for (let i = ZOOM_PRESETS.length - 1; i >= 0; i -= 1) {
+    if (ZOOM_PRESETS[i] < current - epsilon) return ZOOM_PRESETS[i];
+  }
+  return MIN_ZOOM;
+}
 
 export const PRESET_WIDTHS: Readonly<Record<ViewportPreset, number>> = {
   mobile: 375,
@@ -69,6 +82,7 @@ export interface CanvasViewportStoreState extends CanvasViewportData {
    */
   zoomByWheel: (deltaY: number, anchor?: StagePoint) => void;
   setManualZoom: (zoom: number) => void;
+  stepZoom: (direction: "in" | "out") => void;
   resetZoomToFit: () => void;
   panBy: (dx: number, dy: number) => void;
   resetViewport: () => void;
@@ -246,9 +260,25 @@ export const useCanvasViewportStore = create<CanvasViewportStoreState>((set) => 
     }),
 
   setManualZoom: (zoom) =>
-    set({
-      zoomMode: "manual",
-      manualZoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM),
+    set((s) => {
+      const clamped = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+      return {
+        zoomMode: "manual",
+        manualZoom: clamped,
+        panX: clampZoomPanX(s.panX, s, clamped),
+        panY: 0,
+      };
+    }),
+
+  stepZoom: (direction) =>
+    set((s) => {
+      const next = nextZoomStep(computeEffectiveZoom(s), direction);
+      return {
+        zoomMode: "manual",
+        manualZoom: next,
+        panX: clampZoomPanX(s.panX, s, next),
+        panY: 0,
+      };
     }),
 
   resetZoomToFit: () =>

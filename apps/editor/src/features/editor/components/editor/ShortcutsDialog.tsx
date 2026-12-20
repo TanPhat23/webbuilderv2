@@ -20,6 +20,10 @@ const SHORTCUTS: { label: string; keys: string[] }[] = [
   { label: "Toggle left panel", keys: ["⌘", "\\"] },
   { label: "Toggle inspector", keys: ["⌘", "."] },
   { label: "Toggle code", keys: ["⌘", "J"] },
+  { label: "Zoom to fit", keys: ["⌘", "0"] },
+  { label: "Zoom to 100%", keys: ["⌘", "1"] },
+  { label: "Zoom in", keys: ["⌘", "+"] },
+  { label: "Zoom out", keys: ["⌘", "-"] },
   { label: "Show shortcuts", keys: ["?"] },
 ];
 
