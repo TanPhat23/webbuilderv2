@@ -503,6 +503,46 @@ export async function handleLogout(
   );
 }
 
+export async function handleGetSession(
+  request: Request,
+  loadConfig: ProjectAuthConfigLoader,
+): Promise<Response> {
+  if (!verifySameOriginRequest(request)) {
+    return jsonError("Cross-site requests are not allowed", 403);
+  }
+
+  const projectId = new URL(request.url).searchParams.get("projectId")?.trim() ?? "";
+  if (!projectId || projectId.length > 255) {
+    return jsonError("projectId is required", 400);
+  }
+
+  const cfg = await loadConfig(projectId, request);
+  if (!cfg) {
+    return jsonOk({ ok: true, authenticated: false, user: null });
+  }
+
+  const session = await resolveAuthenticatedSession(
+    cfg,
+    projectId,
+    request.headers.get("cookie"),
+    isSecureRequest(request),
+  );
+  const cookieHeader = session.setCookieHeader
+    ? { "Set-Cookie": session.setCookieHeader }
+    : undefined;
+  if (!session.ok) {
+    if (session.transientError) {
+      return jsonError("Authentication service is temporarily unavailable.", 503);
+    }
+    return jsonOk({ ok: true, authenticated: false, user: null }, cookieHeader);
+  }
+
+  return jsonOk(
+    { ok: true, authenticated: true, user: session.user },
+    cookieHeader,
+  );
+}
+
 export async function handleSessionHandoff(
   request: Request,
   loadConfig: ProjectAuthConfigLoader,

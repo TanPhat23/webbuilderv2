@@ -41,6 +41,7 @@ import {
   handleAuthCallback,
   handleChangePassword,
   handleForgotPassword,
+  handleGetSession,
   handleLogin,
   handleLogout,
   handleMagicLink,
@@ -956,6 +957,59 @@ test("core login, signup, magic-link, session handoff, logout, OTP callback, and
     if (validSession.ok) {
       assert.deepEqual(validSession.user.roles, ["vip"]);
     }
+
+    const getMissingProjectRes = await handleGetSession(
+      new Request("http://localhost:3001/api/site-auth/session", {
+        method: "GET",
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
+      loadCfg,
+    );
+    assert.equal(getMissingProjectRes.status, 400);
+
+    const getCrossSiteRes = await handleGetSession(
+      new Request("http://localhost:3001/api/site-auth/session?projectId=proj-1", {
+        method: "GET",
+        headers: { "sec-fetch-site": "cross-site" },
+      }),
+      loadCfg,
+    );
+    assert.equal(getCrossSiteRes.status, 403);
+
+    const getUnauthRes = await handleGetSession(
+      new Request("http://localhost:3001/api/site-auth/session?projectId=proj-1", {
+        method: "GET",
+        headers: { "sec-fetch-site": "same-origin" },
+      }),
+      loadCfg,
+    );
+    assert.equal(getUnauthRes.status, 200);
+    assertNoStoreJson(getUnauthRes);
+    assert.deepEqual(await getUnauthRes.json(), {
+      ok: true,
+      authenticated: false,
+      user: null,
+    });
+
+    const getAuthRes = await handleGetSession(
+      new Request("http://localhost:3001/api/site-auth/session?projectId=proj-1", {
+        method: "GET",
+        headers: {
+          "sec-fetch-site": "same-origin",
+          cookie: makeAuthCookie("proj-1", "valid-tok"),
+        },
+      }),
+      loadCfg,
+    );
+    assert.equal(getAuthRes.status, 200);
+    assertNoStoreJson(getAuthRes);
+    assert.ok(validSession.ok);
+    const getAuthBody: unknown = await getAuthRes.json();
+    assert.deepEqual(getAuthBody, {
+      ok: true,
+      authenticated: true,
+      user: validSession.user,
+    });
 
     const logoutRes = await handleLogout(
       new Request("http://localhost:3001/api/site-auth/logout", {
