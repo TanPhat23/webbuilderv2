@@ -54,7 +54,7 @@ async function formatSource(source: string): Promise<string> {
       parser: "babel-ts",
       plugins: [babelPlugin, estreePlugin],
       singleQuote: true,
-      printWidth: 80,
+      printWidth: 120,
     });
   } catch (err) {
     console.warn("Could not format generated code:", err);

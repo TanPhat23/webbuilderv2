@@ -2,6 +2,11 @@ import { usageCount } from "@webbuilder/site-runtime/projects/components";
 import { sanitizeProjectCss } from "@webbuilder/site-runtime/projects/project-css";
 import type { ComponentCatalog } from "@/features/editor/lib/code/catalog";
 import { parseCode } from "@/features/editor/lib/code/parseCode";
+import {
+  buildPersistOnCompileFailure,
+  toPersistedCodePreamble,
+} from "@/features/editor/lib/code/runtimePersistence";
+import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import { generateThemeFile, parseThemeFile } from "@/features/editor/lib/workspace/themeFile";
 import {
   buildVirtualFileTree,
@@ -35,6 +40,25 @@ export interface VirtualFileToolsDeps {
     isCompPageOverride?: boolean,
     autoCreateOverride?: unknown,
   ) => Promise<ApplyCodeResult>;
+}
+
+function remapElementIds(
+  element: EditorElement,
+  nodeIds: ReadonlyMap<string, string>,
+): EditorElement {
+  const nextId = nodeIds.get(element.id) ?? element.id;
+  const nextParentId =
+    element.parentId !== undefined ? (nodeIds.get(element.parentId) ?? element.parentId) : undefined;
+  const nextElements =
+    "elements" in element && Array.isArray(element.elements)
+      ? element.elements.map((child) => remapElementIds(child, nodeIds))
+      : undefined;
+  return {
+    ...element,
+    id: nextId,
+    ...(nextParentId !== undefined ? { parentId: nextParentId } : {}),
+    ...(nextElements !== undefined ? { elements: nextElements } : {}),
+  } as EditorElement;
 }
 
 export async function listVirtualFiles(deps: VirtualFileToolsDeps): Promise<AgentOutcome> {
@@ -286,6 +310,31 @@ export async function writeVirtualFile(
       return error("internal", "Component creation from code is not supported by this editor session.");
     }
     const created = await host.createComponentFromTree(parsedPath.name, parsed.elements[0]);
+    let runtimeError: string | undefined;
+    if (host.persistCodeRuntime) {
+      try {
+        const { compilePageRuntime } = await import("@/features/editor/lib/code/compileRuntime");
+        const remappedRoot = created.nodeIds
+          ? remapElementIds(parsed.elements[0], created.nodeIds)
+          : parsed.elements[0];
+        const runtime = compilePageRuntime(parsed.runtimePreamble, [remappedRoot]);
+        if (!runtime.ok) {
+          runtimeError = runtime.error;
+        }
+        host.persistCodeRuntime(
+          created.id,
+          runtime.ok
+            ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
+            : buildPersistOnCompileFailure(undefined, parsed.preamble),
+        );
+      } catch (err: unknown) {
+        runtimeError = err instanceof Error ? err.message : "Could not compile component runtime.";
+        host.persistCodeRuntime(
+          created.id,
+          buildPersistOnCompileFailure(undefined, parsed.preamble),
+        );
+      }
+    }
     host.notifyProjectChanged(`Component "${parsedPath.name}" created`);
     return {
       ok: true,
@@ -293,6 +342,7 @@ export async function writeVirtualFile(
         path: normalizedPath,
         pageId: created.id,
         created: true,
+        ...runtimeWarning(runtimeError),
       },
     };
   }

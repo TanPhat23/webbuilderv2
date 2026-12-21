@@ -15,6 +15,11 @@ import {
 } from "@/features/editor/lib/monaco/types";
 import { contentChange } from "@/features/editor/lib/monaco/content-change";
 import { useElements, useReplaceTree, useElementStore } from "@/features/editor";
+import { useSelectedElementId } from "@/features/editor/store/selectors/selection-selectors";
+import {
+  findElementSubtree,
+  replaceElementSubtree,
+} from "@/features/editor/lib/code/scopedElement";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
 import {
@@ -67,6 +72,8 @@ function useDebouncedValue<T>(value: T, delay = 50) {
 const APPLY_DELAY_MS = 500;
 const MARKER_OWNER = "webbuilder-code";
 
+export type CodeScope = "page" | "selected";
+
 export function useMonacoEditor(initialValue: string = "") {
   const monaco = useMonaco();
   const elements = useElements();
@@ -110,6 +117,44 @@ export function useMonacoEditor(initialValue: string = "") {
   const canEdit = !editor.isReadOnly && !editor.isLocked && permissions.canEditElements;
   const pageId = useElementStore((s) => s.activePage?.pageId);
   const isComponentPage = useElementStore((s) => s.isComponentPage);
+  const selectedElementId = useSelectedElementId();
+  const [codeScope, setCodeScopeState] = useState<CodeScope>("page");
+  const [pinnedScopeId, setPinnedScopeId] = useState<string | null>(null);
+
+  const liveSelectedSubtree = useMemo(
+    () => (selectedElementId ? findElementSubtree(elements, selectedElementId) : null),
+    [elements, selectedElementId],
+  );
+  // While holding a parse error in Selected scope, stay pinned to the element being edited so clicking away never swaps buffers.
+  const effectiveScopedId =
+    codeScope === "selected" && !isComponentPage
+      ? (hasParseError && pinnedScopeId ? pinnedScopeId : selectedElementId ?? pinnedScopeId)
+      : null;
+  const activeScopedElement = useMemo(
+    () => (effectiveScopedId ? findElementSubtree(elements, effectiveScopedId) : null),
+    [elements, effectiveScopedId],
+  );
+  const activeScopedElementRef = useRef<EditorElement | null>(null);
+  activeScopedElementRef.current = activeScopedElement;
+  const codeScopeRef = useRef<CodeScope>("page");
+  codeScopeRef.current = codeScope;
+
+  const setCodeScope = useCallback((next: CodeScope): void => {
+    setCodeScopeState(next);
+    if (next === "selected") {
+      setPinnedScopeId(selectedElementId ?? null);
+    } else {
+      setPinnedScopeId(null);
+    }
+    updateParseError(false);
+    setPendingCode(null);
+  }, [selectedElementId, setPendingCode, updateParseError]);
+
+  useEffect(() => {
+    if (codeScope === "selected" && !hasParseError && selectedElementId) {
+      setPinnedScopeId(selectedElementId);
+    }
+  }, [codeScope, hasParseError, selectedElementId]);
 
   const catalogInputs = useMemo<CatalogComponentInput[]>(() => {
     const entries: CatalogComponentInput[] = [];
@@ -208,6 +253,7 @@ export function useMonacoEditor(initialValue: string = "") {
     updatePendingComponentNames([]);
     updateParseError(false);
     setPendingCode(null);
+    setPinnedScopeId(null);
     const persisted = projectId
       ? readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId)
       : undefined;
@@ -335,12 +381,13 @@ export function useMonacoEditor(initialValue: string = "") {
 
     const currentCode = editorRef.current?.getValue() ?? valueRef.current;
     const activePageId = useElementStore.getState().activePage?.pageId;
+    const scopedTarget = codeScopeRef.current === "selected" ? activeScopedElementRef.current : null;
     const { parseCode, bindExtractedComponentInstances } = await import(
       "@/features/editor/lib/code/parseCode"
     );
     if (useElementStore.getState().activePage?.pageId !== activePageId) return;
 
-    const result = parseCode(currentCode, elementsRef.current, activePageId, {
+    const result = parseCode(currentCode, scopedTarget ? [scopedTarget] : elementsRef.current, activePageId, {
       catalog: catalogRef.current,
       mode: "commit",
       autoCreateComponents: autoCreateComponentsRef.current,
@@ -353,13 +400,30 @@ export function useMonacoEditor(initialValue: string = "") {
       return;
     }
 
+    if (scopedTarget && result.elements.length !== 1) {
+      updateParseError(true);
+      setDiagnosticMarker({
+        line: 1,
+        column: 1,
+        endLine: 1,
+        endColumn: 2,
+        message: "Keep a single root element while editing in Selected scope.",
+      });
+      return;
+    }
+
     updateParseError(false);
     if (result.extractedComponents.length === 0) {
       clearDiagnostics();
       updatePendingComponentNames([]);
-      void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
-      if (diffTrees(elementsRef.current, result.elements).length > 0) {
-        replaceTree(result.elements);
+      const nextElements = scopedTarget
+        ? [...replaceElementSubtree(elementsRef.current, scopedTarget.id, result.elements[0]!)]
+        : result.elements;
+      const nextPreamble = scopedTarget ? preambleRef.current : result.preamble;
+      const nextRuntimePreamble = scopedTarget ? preambleRef.current : result.runtimePreamble;
+      void persistPageCode(activePageId, nextPreamble, nextElements, nextRuntimePreamble);
+      if (diffTrees(elementsRef.current, nextElements).length > 0) {
+        replaceTree(nextElements);
       }
       return;
     }
@@ -537,7 +601,11 @@ export function useMonacoEditor(initialValue: string = "") {
     if (monacoRef.current) updateMonacoCollectionTypes(monacoRef.current, collectionSchemas);
   }, [collectionSchemas]);
 
-  const debouncedElements = useDebouncedValue(elements, 50);
+  const sourceElements = useMemo(
+    () => (activeScopedElement ? [activeScopedElement] : elements),
+    [activeScopedElement, elements],
+  );
+  const debouncedElements = useDebouncedValue(sourceElements, 50);
 
   const {
     data: generated,
@@ -667,7 +735,8 @@ export function useMonacoEditor(initialValue: string = "") {
     if (editorRef.current && editorRef.current.getValue() !== code) return;
 
     const activePageId = useElementStore.getState().activePage?.pageId;
-    const result = parseCode(code, elementsRef.current, activePageId, {
+    const scopedTarget = codeScopeRef.current === "selected" ? activeScopedElementRef.current : null;
+    const result = parseCode(code, scopedTarget ? [scopedTarget] : elementsRef.current, activePageId, {
       catalog: catalogRef.current,
       mode: "preview",
       autoCreateComponents: autoCreateComponentsRef.current,
@@ -679,13 +748,29 @@ export function useMonacoEditor(initialValue: string = "") {
       setDiagnosticMarker(result.diagnostic);
       return;
     }
+    if (scopedTarget && result.elements.length !== 1) {
+      updateParseError(true);
+      setDiagnosticMarker({
+        line: 1,
+        column: 1,
+        endLine: 1,
+        endColumn: 2,
+        message: "Keep a single root element while editing in Selected scope.",
+      });
+      return;
+    }
     updateParseError(false);
     clearDiagnostics();
     updatePendingComponentNames(result.pendingComponentNames);
+    const nextElements = scopedTarget
+      ? [...replaceElementSubtree(elementsRef.current, scopedTarget.id, result.elements[0]!)]
+      : result.elements;
+    const nextPreamble = scopedTarget ? preambleRef.current : result.preamble;
+    const nextRuntimePreamble = scopedTarget ? preambleRef.current : result.runtimePreamble;
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
-    void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
-    if (diffTrees(elementsRef.current, result.elements).length === 0) return;
-    replaceTree(result.elements);
+    void persistPageCode(activePageId, nextPreamble, nextElements, nextRuntimePreamble);
+    if (diffTrees(elementsRef.current, nextElements).length === 0) return;
+    replaceTree(nextElements);
   }, [clearDiagnostics, persistPageCode, replaceTree, setDiagnosticMarker, updateParseError, updatePendingComponentNames]);
 
   useEffect(() => {
@@ -737,6 +822,10 @@ export function useMonacoEditor(initialValue: string = "") {
     hasParseError,
     hasPendingCanvasUpdate,
     syncPendingCode,
+    codeScope,
+    setCodeScope,
+    scopedElementName: activeScopedElement?.name || activeScopedElement?.type || null,
+    hasSelectedElement: Boolean(liveSelectedSubtree),
     commitComponents,
     isCommitting,
   };

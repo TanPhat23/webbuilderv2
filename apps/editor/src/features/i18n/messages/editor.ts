@@ -377,6 +377,11 @@ export const editorEn = {
   "editor.code.outOfSyncTitle": "Canvas updated — your code is protected",
   "editor.code.outOfSyncDesc": "Fix the syntax error, or sync to load the latest canvas changes.",
   "editor.code.syncCode": "Sync code",
+  "editor.code.scopeAria": "Code editor scope",
+  "editor.code.scopePage": "Page",
+  "editor.code.scopeSelected": "Selected",
+  "editor.code.scopeSelectedTitle": "Editing subtree: {{name}}",
+  "editor.code.scopeSelectHint": "Select an element on the canvas to scope code to it",
 
   "editor.layout.showInspector": "Show inspector",
 
@@ -778,6 +783,11 @@ export const editorVi = {
   "editor.code.outOfSyncTitle": "Canvas đã cập nhật — mã của bạn được giữ nguyên",
   "editor.code.outOfSyncDesc": "Sửa lỗi cú pháp, hoặc đồng bộ để tải thay đổi mới nhất từ canvas.",
   "editor.code.syncCode": "Đồng bộ mã",
+  "editor.code.scopeAria": "Phạm vi trình sửa mã",
+  "editor.code.scopePage": "Trang",
+  "editor.code.scopeSelected": "Đang chọn",
+  "editor.code.scopeSelectedTitle": "Đang sửa nhánh: {{name}}",
+  "editor.code.scopeSelectHint": "Chọn một phần tử trên canvas để chỉ xem và sửa mã của nó",
 
   "editor.layout.showInspector": "Hiện trình kiểm tra",
 

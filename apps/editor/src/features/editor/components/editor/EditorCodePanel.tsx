@@ -89,6 +89,10 @@ export default function EditorCodePanel({
     hasParseError,
     hasPendingCanvasUpdate,
     syncPendingCode,
+    codeScope,
+    setCodeScope,
+    scopedElementName,
+    hasSelectedElement,
     commitComponents,
     isCommitting,
   } = useMonacoEditor();
@@ -243,6 +247,46 @@ export default function EditorCodePanel({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {activeFile.kind === "page" ? (
+              <div
+                role="group"
+                aria-label={t("editor.code.scopeAria")}
+                className="flex items-center rounded border border-zinc-700 bg-zinc-950 p-0.5 text-[11px]"
+              >
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setCodeScope("page")}
+                  className={
+                    codeScope === "page"
+                      ? "rounded bg-zinc-700 px-1.5 py-0.5 font-medium text-zinc-100"
+                      : "rounded px-1.5 py-0.5 text-zinc-400 hover:text-zinc-200"
+                  }
+                >
+                  {t("editor.code.scopePage")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasSelectedElement && codeScope !== "selected"}
+                  title={
+                    scopedElementName
+                      ? t("editor.code.scopeSelectedTitle", { name: scopedElementName })
+                      : t("editor.code.scopeSelectHint")
+                  }
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setCodeScope("selected")}
+                  className={
+                    codeScope === "selected"
+                      ? "max-w-[110px] truncate rounded bg-sky-600 px-1.5 py-0.5 font-medium text-white"
+                      : "max-w-[110px] truncate rounded px-1.5 py-0.5 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                  }
+                >
+                  {codeScope === "selected" && scopedElementName
+                    ? scopedElementName
+                    : t("editor.code.scopeSelected")}
+                </button>
+              </div>
+            ) : null}
             {isEditingTsx ? (
               <button
                 type="button"
