@@ -15,6 +15,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { ChevronLeft, ChevronRight, Columns3, Search, X } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -101,6 +102,7 @@ export function DataTable<TData, TValue>({
   const totalFiltered = table.getFilteredRowModel().rows.length;
   const pageCount = Math.max(table.getPageCount(), 1);
   const currentPage = table.getState().pagination.pageIndex + 1;
+  const { t } = useTranslation();
 
   return (
     <div className="flex flex-col gap-3">
@@ -136,12 +138,14 @@ export function DataTable<TData, TValue>({
               <PopoverTrigger asChild>
                 <Button type="button" variant="outline" size="sm" className="h-8 text-xs">
                   <Columns3 data-icon="inline-start" />
-                  Columns
+                  {t("dataTable.columns")}
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-48 p-2">
                 <div className="flex flex-col gap-1">
-                  <p className="px-1.5 py-1 text-[11px] font-medium text-muted-foreground">Toggle columns</p>
+                  <p className="px-1.5 py-1 text-[11px] font-medium text-muted-foreground">
+                    {t("dataTable.toggleColumns")}
+                  </p>
                   {hideableColumns.map((column) => {
                     const checked = column.getIsVisible();
                     return (
@@ -229,23 +233,31 @@ export function DataTable<TData, TValue>({
         <div>
           {selectedRows.length > 0 ? (
             <span>
-              {selectedRows.length} of {totalFiltered} row(s) selected
+              {t("dataTable.selectedCount", {
+                selected: selectedRows.length,
+                total: totalFiltered,
+              })}
             </span>
           ) : (
             <span>
-              {totalFiltered} {totalFiltered === 1 ? "record" : "records"}
+              {t(
+                totalFiltered === 1
+                  ? "dataTable.recordOne"
+                  : "dataTable.recordMany",
+                { count: totalFiltered },
+              )}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span>Rows</span>
+            <span>{t("dataTable.rows")}</span>
             <Select
               value={String(table.getState().pagination.pageSize)}
               onValueChange={(value) => table.setPageSize(Number(value))}
             >
-              <SelectTrigger className="h-7 w-16 text-xs" aria-label="Rows per page">
+              <SelectTrigger className="h-7 w-16 text-xs" aria-label={t("dataTable.rowsPerPage")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -261,7 +273,7 @@ export function DataTable<TData, TValue>({
           </div>
 
           <span className="tabular-nums">
-            Page {currentPage} of {pageCount}
+            {t("dataTable.pageOf", { current: currentPage, total: pageCount })}
           </span>
 
           <div className="flex items-center gap-1">

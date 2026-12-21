@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DataTable } from "@/components/ui/data-table";
+import { useTranslation } from "@/features/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -231,6 +232,7 @@ function CellValue({
 }
 
 export function RowsView({ projectId, table, schema, onSelectTable }: Props): React.ReactElement {
+  const { t } = useTranslation();
   const expandCols = useMemo(
     () => table.columns.filter((c) => c.type === "relation" && c.config?.target).map((c) => c.name),
     [table.columns],
@@ -450,7 +452,7 @@ export function RowsView({ projectId, table, schema, onSelectTable }: Props): Re
   }
 
   if (rows.error) {
-    return <p className="text-xs text-destructive">{errorMessage(rows.error, "Could not load records")}</p>;
+    return <p className="text-xs text-destructive">{errorMessage(rows.error, t("appdata.rows.loadError"))}</p>;
   }
 
   const tableLabel = table.label || table.name;
@@ -463,9 +465,9 @@ export function RowsView({ projectId, table, schema, onSelectTable }: Props): Re
         data={rows.data?.rows ?? []}
         getRowId={(row) => getRowIdString(row)}
         isLoading={rows.isLoading}
-        searchPlaceholder={`Filter ${tableLabel.toLowerCase()}…`}
-        emptyTitle={`No ${tableLabel.toLowerCase()} yet`}
-        emptyDescription="Click Add record to create the first entry."
+        searchPlaceholder={t("appdata.rows.filterPlaceholder", { name: tableLabel.toLowerCase() })}
+        emptyTitle={t("appdata.rows.emptyTitle", { name: tableLabel.toLowerCase() })}
+        emptyDescription={t("appdata.rows.emptyDesc")}
         onRowClick={openEditSheet}
         renderBulkActions={(selected, clearSelection) => (
           <Button
@@ -477,13 +479,13 @@ export function RowsView({ projectId, table, schema, onSelectTable }: Props): Re
             onClick={() => void handleBulkDelete(selected, clearSelection)}
           >
             <Trash2 data-icon="inline-start" />
-            Delete ({selected.length})
+            {t("appdata.rows.deleteCount", { count: selected.length })}
           </Button>
         )}
         toolbarActions={
           <Button type="button" size="sm" className="h-8 text-xs" onClick={openCreateSheet}>
             <Plus data-icon="inline-start" />
-            Add record
+            {t("appdata.rows.addRecord")}
           </Button>
         }
       />
@@ -492,10 +494,12 @@ export function RowsView({ projectId, table, schema, onSelectTable }: Props): Re
         <SheetContent side="right" className="flex flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b border-border px-5 py-4">
             <SheetTitle className="text-base">
-              {editingRow ? `Edit ${tableLabel}` : `New ${tableLabel}`}
+              {editingRow
+                ? t("appdata.rows.editTitle", { name: tableLabel })
+                : t("appdata.rows.newTitle", { name: tableLabel })}
             </SheetTitle>
             <SheetDescription className="text-xs">
-              {editingRow ? "Update the fields below and save your changes." : "Fill in the fields to add a new record."}
+              {editingRow ? t("appdata.rows.editDesc") : t("appdata.rows.newDesc")}
             </SheetDescription>
           </SheetHeader>
 

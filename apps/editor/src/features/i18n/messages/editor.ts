@@ -221,6 +221,15 @@ export const editorEn = {
   "editor.collab.statusExpired": "Expired",
   "editor.collab.statusPending": "Pending",
   "editor.collab.leave": "Leave",
+
+  "editor.shop.createPages": "Create Shop Pages",
+  "editor.shop.creating": "Creating shop…",
+  "editor.shop.openShopPage": "Open Shop Page",
+  "editor.shop.openShop": "Open Shop",
+  "editor.shop.signInError": "Sign in with edit permissions to create shop pages.",
+  "editor.shop.createdToast": "Created {{pages}} for your store",
+  "editor.shop.readyToast": "Your shop pages are ready",
+  "editor.shop.createError": "Could not create shop pages",
 } satisfies MessageDictionary;
 
 export const editorVi = {
@@ -444,4 +453,13 @@ export const editorVi = {
   "editor.collab.statusExpired": "Đã hết hạn",
   "editor.collab.statusPending": "Đang chờ",
   "editor.collab.leave": "Rời khỏi",
+
+  "editor.shop.createPages": "Tạo trang cửa hàng",
+  "editor.shop.creating": "Đang tạo cửa hàng…",
+  "editor.shop.openShopPage": "Mở trang cửa hàng",
+  "editor.shop.openShop": "Mở cửa hàng",
+  "editor.shop.signInError": "Vui lòng đăng nhập với quyền chỉnh sửa để tạo trang cửa hàng.",
+  "editor.shop.createdToast": "Đã tạo {{pages}} cho cửa hàng của bạn",
+  "editor.shop.readyToast": "Các trang cửa hàng đã sẵn sàng",
+  "editor.shop.createError": "Không thể tạo trang cửa hàng",
 } satisfies Readonly<Record<keyof typeof editorEn, string>>;
