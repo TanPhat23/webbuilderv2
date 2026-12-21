@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import { useTranslation } from "@/features/i18n";
 import { FONT_OPTIONS } from "../../constants/themePresets";
 
 interface TypographyTabProps {
@@ -37,20 +38,21 @@ export function TypographyTab({
   onFontFamilyChange,
   onLetterTrackingChange,
 }: TypographyTabProps): ReactElement {
+  const { t } = useTranslation();
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Type className="size-4 text-primary" />
-          Typography
+          {t("projectSettings.typography.title")}
         </CardTitle>
         <CardDescription>
-          Choose the project typeface and fine-tune letter tracking.
+          {t("projectSettings.typography.desc")}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="font-family-select">Font Family</Label>
+          <Label htmlFor="font-family-select">{t("projectSettings.typography.fontFamily")}</Label>
           <Select
             value={fontFamily}
             disabled={disabled}
@@ -75,7 +77,7 @@ export function TypographyTab({
 
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <Label>Letter Spacing</Label>
+            <Label>{t("projectSettings.typography.letterSpacing")}</Label>
             <div className="flex items-center gap-1.5">
               {letterTracking !== 0 && (
                 <Button
@@ -87,7 +89,7 @@ export function TypographyTab({
                   className="h-6 px-2 text-xs text-muted-foreground"
                 >
                   <RotateCcw data-icon="inline-start" />
-                  Reset
+                  {t("projectSettings.typography.reset")}
                 </Button>
               )}
               <Badge variant="secondary" className="font-mono text-xs">
@@ -109,9 +111,9 @@ export function TypographyTab({
           />
 
           <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
-            <span>-0.05em (Tight)</span>
+            <span>-0.05em ({t("projectSettings.typography.tight")})</span>
             <span>0.00em</span>
-            <span>+0.10em (Wide)</span>
+            <span>+0.10em ({t("projectSettings.typography.wide")})</span>
           </div>
         </div>
 

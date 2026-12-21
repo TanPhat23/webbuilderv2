@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, HelpCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTranslation } from "@/features/i18n";
 
 interface FAQItem {
     question: string;
@@ -20,6 +21,7 @@ interface FAQSectionProps {
 }
 
 export default function FAQSection({ faqs, searchQuery, expandedFAQ, setExpandedFAQ }: FAQSectionProps) {
+    const { t } = useTranslation();
     const filteredFAQs = faqs.map(category => ({
         ...category,
         items: category.items.filter(item =>
@@ -50,7 +52,7 @@ export default function FAQSection({ faqs, searchQuery, expandedFAQ, setExpanded
                 <CardContent className="py-12 text-center">
                     <HelpCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                     <p className="text-muted-foreground">
-                        Not found your answer? Please contact our support team for further assistance.
+                        {t("help.faq.empty")}
                     </p>
                 </CardContent>
             </Card>

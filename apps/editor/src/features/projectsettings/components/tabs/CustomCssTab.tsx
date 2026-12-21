@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/features/i18n";
 
 interface CustomCssTabProps {
   readonly customCSS: string;
@@ -24,6 +25,7 @@ export function CustomCssTab({
   onCustomCSSChange,
 }: CustomCssTabProps): ReactElement {
   const charCount = customCSS.length;
+  const { t } = useTranslation();
 
   return (
     <Card>
@@ -31,19 +33,19 @@ export function CustomCssTab({
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Code2 className="size-4 text-primary" />
-            Custom CSS
+            {t("projectSettings.css.title")}
           </CardTitle>
           <Badge variant="outline" className="font-mono text-xs">
-            {charCount} chars
+            {t("projectSettings.css.chars", { count: charCount })}
           </Badge>
         </div>
         <CardDescription>
-          Add project-wide CSS overrides applied to the canvas and published site.
+          {t("projectSettings.css.desc")}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="project-custom-css">Stylesheet</Label>
+          <Label htmlFor="project-custom-css">{t("projectSettings.css.stylesheet")}</Label>
           {charCount > 0 && (
             <Button
               type="button"
@@ -54,7 +56,7 @@ export function CustomCssTab({
               className="h-7 px-2 text-xs text-muted-foreground"
             >
               <Eraser data-icon="inline-start" />
-              Clear
+              {t("projectSettings.css.clear")}
             </Button>
           )}
         </div>
@@ -74,7 +76,7 @@ export function CustomCssTab({
         <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            Pure CSS only. Script tags and non-HTTPS imports are stripped automatically when saving.
+            {t("projectSettings.css.hint")}
           </span>
         </p>
       </CardContent>

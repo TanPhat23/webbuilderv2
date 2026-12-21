@@ -122,6 +122,33 @@ export const featuresEn = {
   "projectSettings.general.publishSiteDesc":
     "Make your published pages accessible on the web.",
   "projectSettings.general.subdomain": "Subdomain",
+  "projectSettings.colors.themePresets": "Theme Presets",
+  "projectSettings.colors.reset": "Reset",
+  "projectSettings.colors.brandAccent": "Brand & Accent",
+  "projectSettings.colors.surfaces": "Surfaces",
+  "projectSettings.colors.bordersFeedback": "Borders & Feedback",
+  "projectSettings.typography.title": "Typography",
+  "projectSettings.typography.desc":
+    "Choose the project typeface and fine-tune letter tracking.",
+  "projectSettings.typography.fontFamily": "Font Family",
+  "projectSettings.typography.letterSpacing": "Letter Spacing",
+  "projectSettings.typography.reset": "Reset",
+  "projectSettings.typography.tight": "Tight",
+  "projectSettings.typography.wide": "Wide",
+  "projectSettings.layout.title": "Spacing, Radius & Elevation",
+  "projectSettings.layout.desc":
+    "Configure rhythm, corner rounding, and shadow depth across your UI.",
+  "projectSettings.layout.baseSpacing": "Base Spacing Unit",
+  "projectSettings.layout.borderRadius": "Border Radius",
+  "projectSettings.layout.shadowDepth": "Shadow Depth",
+  "projectSettings.css.title": "Custom CSS",
+  "projectSettings.css.chars": "{{count}} chars",
+  "projectSettings.css.desc":
+    "Add project-wide CSS overrides applied to the canvas and published site.",
+  "projectSettings.css.stylesheet": "Stylesheet",
+  "projectSettings.css.clear": "Clear",
+  "projectSettings.css.hint":
+    "Pure CSS only. Script tags and non-HTTPS imports are stripped automatically when saving.",
 } satisfies MessageDictionary;
 
 export const featuresVi = {
@@ -246,4 +273,31 @@ export const featuresVi = {
   "projectSettings.general.publishSiteDesc":
     "Cho phép truy cập các trang đã xuất bản trên web.",
   "projectSettings.general.subdomain": "Tên miền phụ",
+  "projectSettings.colors.themePresets": "Bộ màu mẫu",
+  "projectSettings.colors.reset": "Đặt lại",
+  "projectSettings.colors.brandAccent": "Thương hiệu & Điểm nhấn",
+  "projectSettings.colors.surfaces": "Bề mặt",
+  "projectSettings.colors.bordersFeedback": "Viền & Phản hồi",
+  "projectSettings.typography.title": "Kiểu chữ",
+  "projectSettings.typography.desc":
+    "Chọn phông chữ cho dự án và tinh chỉnh khoảng cách ký tự.",
+  "projectSettings.typography.fontFamily": "Phông chữ",
+  "projectSettings.typography.letterSpacing": "Giãn cách ký tự",
+  "projectSettings.typography.reset": "Đặt lại",
+  "projectSettings.typography.tight": "Chặt",
+  "projectSettings.typography.wide": "Rộng",
+  "projectSettings.layout.title": "Khoảng cách, Bo góc & Độ nổi",
+  "projectSettings.layout.desc":
+    "Cấu hình nhịp bố cục, bo tròn góc và độ sâu đổ bóng cho giao diện.",
+  "projectSettings.layout.baseSpacing": "Đơn vị khoảng cách cơ bản",
+  "projectSettings.layout.borderRadius": "Bo góc",
+  "projectSettings.layout.shadowDepth": "Độ sâu bóng đổ",
+  "projectSettings.css.title": "CSS tùy chỉnh",
+  "projectSettings.css.chars": "{{count}} ký tự",
+  "projectSettings.css.desc":
+    "Thêm CSS ghi đè toàn dự án, áp dụng cho canvas và trang đã xuất bản.",
+  "projectSettings.css.stylesheet": "Bảng định kiểu",
+  "projectSettings.css.clear": "Xóa",
+  "projectSettings.css.hint":
+    "Chỉ hỗ trợ CSS thuần. Thẻ script và import không dùng HTTPS sẽ tự động bị loại bỏ khi lưu.",
 } satisfies Readonly<Record<keyof typeof featuresEn, string>>;

@@ -2,6 +2,7 @@ import { BookOpen, ChevronRight, HelpCircle, Mail, MessageCircle } from "lucide-
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTranslation } from "@/features/i18n";
 
 const guides = [
     {
@@ -43,6 +44,7 @@ const guides = [
 ];
 
 export default function GuidesSection() {
+    const { t } = useTranslation();
     const fadeInUp = {
         hidden: { opacity: 0, y: 30 },
         visible: { opacity: 1, y: 0 }
@@ -68,9 +70,9 @@ export default function GuidesSection() {
                 variants={fadeInUp}
                 transition={{ duration: 0.5 }}
             >
-                <h2 className="mb-2 text-2xl font-bold">User Guides</h2>
+                <h2 className="mb-2 text-2xl font-bold">{t("help.guides.title")}</h2>
                 <p className="text-muted-foreground">
-                    Detailed documentation and guides for effective use
+                    {t("help.guides.subtitle")}
                 </p>
             </motion.div>
 
@@ -116,9 +118,9 @@ export default function GuidesSection() {
             >
                 <Card className="bg-secondary/20 shadow-md">
                     <CardHeader>
-                        <CardTitle>Additional Resources</CardTitle>
+                        <CardTitle>{t("help.guides.additionalTitle")}</CardTitle>
                         <CardDescription>
-                            Other learning and support resources
+                            {t("help.guides.additionalSubtitle")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>

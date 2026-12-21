@@ -9,8 +9,24 @@ import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
 import { RAIL_ITEMS, type RailItem } from "./railItems";
+import { useTranslation } from "@/features/i18n";
+import type { RailId } from "@/features/editor/store/editor-chrome-store";
+
+const RAIL_LABEL_KEYS: Readonly<Record<RailId, string>> = {
+  insert: "editor.rail.insert",
+  layers: "editor.rail.layers",
+  pages: "editor.rail.pages",
+  components: "editor.rail.components",
+  assets: "editor.rail.assets",
+  cms: "editor.rail.data",
+  logic: "editor.rail.logic",
+  history: "editor.rail.history",
+  ai: "editor.rail.aiAssistant",
+};
 
 function RailButton({ item }: { item: RailItem }) {
+  const { t } = useTranslation();
+  const label = t(RAIL_LABEL_KEYS[item.id] ?? item.label);
   const active = useEditorChromeStore(
     (s) => (s.codeFocus ? s.codePanelOpen : s.panelOpen) && s.activePanel === item.id,
   );
@@ -23,7 +39,7 @@ function RailButton({ item }: { item: RailItem }) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={item.label}
+          aria-label={label}
           aria-pressed={active}
           onClick={() => selectPanel(item.id)}
           className={cn(
@@ -35,12 +51,13 @@ function RailButton({ item }: { item: RailItem }) {
           <Icon className="h-4 w-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
+      <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   );
 }
 
 export default function EditorRail() {
+  const { t } = useTranslation();
   const { projectId } = useEditorContext();
   const settingsOpen = useEditorChromeStore((s) => s.settingsOpen);
   const setSettingsOpen = useEditorChromeStore((s) => s.setSettingsOpen);
@@ -49,7 +66,7 @@ export default function EditorRail() {
 
   return (
     <nav
-      aria-label="Editor panels"
+      aria-label={t("editor.rail.ariaLabel")}
       className="flex w-[46px] shrink-0 flex-col items-center gap-1 border-r border-border bg-card py-2"
     >
       {main.map((item) => (
@@ -67,7 +84,7 @@ export default function EditorRail() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Project settings"
+              aria-label={t("editor.rail.projectSettings")}
               aria-pressed={settingsOpen}
               onClick={() => setSettingsOpen(true)}
               className={cn(
@@ -79,7 +96,7 @@ export default function EditorRail() {
               <Settings className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="right">Project settings</TooltipContent>
+          <TooltipContent side="right">{t("editor.rail.projectSettings")}</TooltipContent>
         </Tooltip>
       )}
     </nav>

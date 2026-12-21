@@ -20,6 +20,7 @@ import { ElementSelector } from "../sidebar/ElementSelector";
 import { FigmaImportButton } from "../figma/FigmaImportDialog";
 import PagesPanel from "./PagesPanel";
 import LayersPanel from "./LayersPanel";
+import { useTranslation } from "@/features/i18n";
 
 import { ensureInteractionsEditorBridge } from "@/features/editor/lib/registerInteractionsBridge";
 
@@ -58,6 +59,7 @@ function CloseableAIChat() {
 
 /** Insert shows Elements & Blocks tabs in Design mode, and the Sections library in Wireframe mode. */
 function InsertPanel() {
+  const { t } = useTranslation();
   const { mode } = useEditorContext();
   const [tab, setTab] = React.useState<"elements" | "blocks">("elements");
 
@@ -88,7 +90,7 @@ function InsertPanel() {
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Elements
+            {t("editor.insert.tabElements")}
           </button>
           <button
             type="button"
@@ -99,7 +101,7 @@ function InsertPanel() {
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Blocks
+            {t("editor.insert.tabBlocks")}
           </button>
         </div>
       </div>

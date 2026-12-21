@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/features/i18n";
 
 const supportChannels = [
   {
@@ -38,6 +39,7 @@ const supportChannels = [
 ];
 
 export default function ContactSection() {
+  const { t } = useTranslation();
   const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0 },
@@ -63,9 +65,9 @@ export default function ContactSection() {
         variants={fadeInUp}
         transition={{ duration: 0.5 }}
       >
-        <h2 className="mb-2 text-2xl font-bold">Contact Support</h2>
+        <h2 className="mb-2 text-2xl font-bold">{t("help.contact.title")}</h2>
         <p className="text-muted-foreground">
-          Choose the contact method that suits you
+          {t("help.contact.subtitle")}
         </p>
       </motion.div>
 
@@ -116,6 +118,7 @@ export default function ContactSection() {
 }
 
 function WorkingHours() {
+  const { t } = useTranslation();
   const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0 },
@@ -135,22 +138,22 @@ function WorkingHours() {
           <div className="mx-auto mb-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <Clock className="h-6 w-6 text-primary" />
           </div>
-          <CardTitle>Working Hours</CardTitle>
-          <CardDescription>Customer support operating hours</CardDescription>
+          <CardTitle>{t("help.contact.workingHoursTitle")}</CardTitle>
+          <CardDescription>{t("help.contact.workingHoursSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
             <div className="flex justify-between items-center py-2 border-b">
-              <span className="font-medium">Monday - Friday:</span>
+              <span className="font-medium">{t("help.contact.monFri")}</span>
               <span className="text-muted-foreground">8:00 - 18:00</span>
             </div>
             <div className="flex justify-between items-center py-2 border-b">
-              <span className="font-medium">Saturday:</span>
+              <span className="font-medium">{t("help.contact.sat")}</span>
               <span className="text-muted-foreground">8:00 - 12:00</span>
             </div>
             <div className="flex justify-between items-center py-2 border-b">
-              <span className="font-medium">Sunday & Holidays:</span>
-              <span className="text-muted-foreground">Closed</span>
+              <span className="font-medium">{t("help.contact.sun")}</span>
+              <span className="text-muted-foreground">{t("help.contact.closed")}</span>
             </div>
             <div className="pt-4 bg-primary/5 rounded-lg p-4 mt-4">
               <p className="text-sm text-center">
@@ -167,6 +170,7 @@ function WorkingHours() {
 }
 
 function QuickContactForm() {
+  const { t } = useTranslation();
   const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0 },
@@ -183,19 +187,18 @@ function QuickContactForm() {
     >
       <Card className="bg-secondary/20 shadow-md">
         <CardHeader>
-          <CardTitle>Send Quick Message</CardTitle>
+          <CardTitle>{t("help.contact.formTitle")}</CardTitle>
           <CardDescription>
-            Fill in the information below and we will contact you as soon as
-            possible
+            {t("help.contact.formSubtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
-              <Input placeholder="Full name" className="bg-background" />
+              <Input placeholder={t("help.contact.fullName")} className="bg-background" />
               <Input
                 type="email"
-                placeholder="Email"
+                placeholder={t("help.contact.email")}
                 className="bg-background"
               />
             </div>

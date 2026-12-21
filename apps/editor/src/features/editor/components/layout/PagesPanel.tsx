@@ -18,8 +18,10 @@ import {
   pageRoutePath,
 } from "@webbuilder/site-runtime/routing";
 import PanelIntro from "@/components/PanelIntro";
+import { useTranslation } from "@/features/i18n";
 
 export default function PagesPanel() {
+  const { t } = useTranslation();
   const { projectId, pageId } = useEditorContext();
   const { data: pages = [], isLoading } = useProjectRoutePages(projectId);
   const permissions = useEditorPermissions(projectId);
@@ -38,15 +40,15 @@ export default function PagesPanel() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search pages"
-            aria-label="Search pages"
+            placeholder={t("editor.pages.searchPlaceholder")}
+            aria-label={t("editor.pages.searchPlaceholder")}
             className="h-7 w-full rounded-md bg-muted/50 pl-7 pr-2 text-xs outline-none placeholder:text-muted-foreground focus:bg-muted focus:ring-1 focus:ring-ring"
           />
         </div>
         {permissions.canCreatePages && (
           <CreatePageDialog
             trigger={
-              <Button variant="outline" size="icon" className="h-7 w-7" aria-label="New page">
+              <Button variant="outline" size="icon" className="h-7 w-7" aria-label={t("editor.pages.newPage")}>
                 <Plus className="h-3.5 w-3.5" />
               </Button>
             }
@@ -61,9 +63,15 @@ export default function PagesPanel() {
           ))}
         </div>
       ) : pages.length === 0 ? (
-        <PanelIntro icon={FileText} title="No pages" description="Create a page to start building." />
+        <PanelIntro
+          icon={FileText}
+          title={t("editor.pages.emptyTitle")}
+          description={t("editor.pages.emptyDescription")}
+        />
       ) : visible.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">No pages match “{query}”.</p>
+        <p className="py-6 text-center text-xs text-muted-foreground">
+          {t("editor.pages.noMatches", { query })}
+        </p>
       ) : (
         <ul className="space-y-0.5">
           {visible.map((page) => {
@@ -92,11 +100,11 @@ export default function PagesPanel() {
                   )}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{page.Name || "Home"}</span>
+                  <span className="truncate">{page.Name || t("editor.breadcrumb.home")}</span>
                   {page.RequireAuth && (
                     <Lock
                       className="h-3 w-3 shrink-0 text-amber-500"
-                      aria-label="Login required"
+                      aria-label={t("editor.pages.loginRequired")}
                     />
                   )}
                   <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground/70">
@@ -116,7 +124,7 @@ export default function PagesPanel() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`Edit ${page.Name || "Home"}`}
+                          aria-label={t("editor.pages.editAria", { name: page.Name || t("editor.breadcrumb.home") })}
                           className="h-6 w-6 text-muted-foreground hover:text-foreground"
                         >
                           <Pencil className="h-3 w-3" />
@@ -132,7 +140,7 @@ export default function PagesPanel() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`Delete ${page.Name || "Home"}`}
+                          aria-label={t("editor.pages.deleteAria", { name: page.Name || t("editor.breadcrumb.home") })}
                           className="h-6 w-6 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-3 w-3" />

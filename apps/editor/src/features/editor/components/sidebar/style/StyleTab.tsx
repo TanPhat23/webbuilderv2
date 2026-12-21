@@ -23,8 +23,10 @@ import { ShadowSection } from "./ShadowSection";
 import { EffectsSection } from "./EffectsSection";
 import { AdvancedSection } from "./AdvancedSection";
 import { RevealSection } from "./RevealSection";
+import { useTranslation } from "@/features/i18n";
 
 export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
+  const { t } = useTranslation();
   const sp = useStyleProps(breakpoint);
   const copied = useStyleClipboard((s) => s.copied);
   const copy = useStyleClipboard((s) => s.copy);
@@ -55,7 +57,7 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
           <DropdownMenuTrigger asChild disabled={sp.disabled}>
             <button
               type="button"
-              aria-label="Style actions"
+              aria-label={t("editor.style.actionsAria")}
               className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <MoreHorizontal className="h-3.5 w-3.5" />
@@ -64,13 +66,13 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
           <DropdownMenuContent align="end" className="text-xs">
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={() => copy(sp.values)}>
-                Copy styles ({bpLabel})
+                {t("editor.style.copy", { bp: bpLabel })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!copied || sp.disabled}
                 onSelect={() => copied && sp.replace(copied)}
               >
-                Paste styles
+                {t("editor.style.paste")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -78,7 +80,7 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
                 onSelect={() => sp.replace({})}
                 className="text-destructive focus:text-destructive"
               >
-                Reset styles at {bpLabel}
+                {t("editor.style.reset", { bp: bpLabel })}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -91,20 +93,22 @@ export default function StyleTab({ breakpoint }: { breakpoint: Breakpoint }) {
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-[11px] font-medium leading-tight text-foreground">
               {binding.isDynamicText
-                ? `Data-bound (${binding.sourceLabel ?? "dynamic"})`
-                : `Shared ${binding.sourceLabel ?? "card"} element`}
+                ? t("editor.style.dataBound", { source: binding.sourceLabel ?? "dynamic" })
+                : t("editor.style.sharedElement", { source: binding.sourceLabel ?? "card" })}
             </p>
             <p className="text-[10px] leading-snug text-muted-foreground">
               {binding.isDynamicText
-                ? "Text comes from your card's data. Double-click editing is locked so code isn't overwritten."
-                : "Changes here apply to every card in this list."}
+                ? t("editor.style.dynamicHint")
+                : t("editor.style.repeatHint")}
             </p>
             <button
               type="button"
               onClick={() => openInspectorTab("settings")}
               className="text-[10px] font-medium text-primary hover:underline"
             >
-              {binding.isDynamicText ? "Edit this item in Settings →" : "Edit this card's data in Settings →"}
+              {binding.isDynamicText
+                ? t("editor.style.editItemInSettings")
+                : t("editor.style.editCardInSettings")}
             </button>
           </div>
         </div>

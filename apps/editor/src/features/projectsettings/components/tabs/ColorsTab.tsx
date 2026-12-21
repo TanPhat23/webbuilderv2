@@ -3,6 +3,7 @@ import { Check, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { useTranslation } from "@/features/i18n";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import {
   COLOR_FIELDS,
@@ -26,7 +27,7 @@ interface ColorGroupDefinition {
 
 const COLOR_GROUPS: readonly ColorGroupDefinition[] = [
   {
-    label: "Brand & Accent",
+    label: "projectSettings.colors.brandAccent",
     keys: [
       "primary",
       "primaryForeground",
@@ -37,7 +38,7 @@ const COLOR_GROUPS: readonly ColorGroupDefinition[] = [
     ],
   },
   {
-    label: "Surfaces",
+    label: "projectSettings.colors.surfaces",
     keys: [
       "background",
       "foreground",
@@ -48,7 +49,7 @@ const COLOR_GROUPS: readonly ColorGroupDefinition[] = [
     ],
   },
   {
-    label: "Borders & Feedback",
+    label: "projectSettings.colors.bordersFeedback",
     keys: ["border", "destructive", "destructiveForeground"],
   },
 ];
@@ -82,13 +83,14 @@ export function ColorsTab({
   onPresetSelect,
 }: ColorsTabProps): ReactElement {
   const isDefault = isPresetActive(selectedColors, DEFAULT_COLORS);
+  const { t } = useTranslation();
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Theme Presets
+            {t("projectSettings.colors.themePresets")}
           </Label>
           {!isDefault && (
             <Button
@@ -100,7 +102,7 @@ export function ColorsTab({
               className="h-6 px-2 text-[11px] text-muted-foreground"
             >
               <RotateCcw className="size-3" data-icon="inline-start" />
-              Reset
+              {t("projectSettings.colors.reset")}
             </Button>
           )}
         </div>
@@ -147,7 +149,7 @@ export function ColorsTab({
         {COLOR_GROUPS.map((group) => (
           <div key={group.label} className="flex flex-col gap-2">
             <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {group.label}
+              {t(group.label)}
             </Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {group.keys.map((key) => {

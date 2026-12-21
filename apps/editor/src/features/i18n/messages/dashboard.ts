@@ -192,6 +192,26 @@ export const dashboardEn = {
   "notifications.list.minutesAgo": "{{count}} minutes ago",
   "notifications.list.hoursAgo": "{{count}} hours ago",
   "notifications.list.daysAgo": "{{count}} days ago",
+
+  // Help (Round 3)
+  "help.search.placeholder": "Search questions, e.g. 'forgot password', 'upgrade plan'...",
+  "help.faq.empty": "Didn't find your answer? Please contact our support team for further assistance.",
+  "help.guides.title": "User Guides",
+  "help.guides.subtitle": "Detailed documentation and guides for effective use",
+  "help.guides.additionalTitle": "Additional Resources",
+  "help.guides.additionalSubtitle": "Other learning and support resources",
+  "help.contact.title": "Contact Support",
+  "help.contact.subtitle": "Choose the contact method that suits you",
+  "help.contact.workingHoursTitle": "Working Hours",
+  "help.contact.workingHoursSubtitle": "Customer support operating hours",
+  "help.contact.monFri": "Monday - Friday:",
+  "help.contact.sat": "Saturday:",
+  "help.contact.sun": "Sunday & Holidays:",
+  "help.contact.closed": "Closed",
+  "help.contact.formTitle": "Send Quick Message",
+  "help.contact.formSubtitle": "Fill in the information below and we will contact you as soon as possible",
+  "help.contact.fullName": "Full name",
+  "help.contact.email": "Email",
 } satisfies MessageDictionary;
 
 export const dashboardVi = {
@@ -386,4 +406,24 @@ export const dashboardVi = {
   "notifications.list.minutesAgo": "{{count}} phút trước",
   "notifications.list.hoursAgo": "{{count}} giờ trước",
   "notifications.list.daysAgo": "{{count}} ngày trước",
+
+  // Help (Round 3)
+  "help.search.placeholder": "Tìm kiếm câu hỏi, ví dụ: 'quên mật khẩu', 'nâng cấp tài khoản'...",
+  "help.faq.empty": "Không tìm thấy câu trả lời? Vui lòng liên hệ đội ngũ hỗ trợ của chúng tôi để được trợ giúp thêm.",
+  "help.guides.title": "Hướng dẫn sử dụng",
+  "help.guides.subtitle": "Tài liệu và hướng dẫn chi tiết giúp bạn sử dụng hiệu quả",
+  "help.guides.additionalTitle": "Tài nguyên bổ sung",
+  "help.guides.additionalSubtitle": "Các nguồn học tập và hỗ trợ khác",
+  "help.contact.title": "Liên hệ hỗ trợ",
+  "help.contact.subtitle": "Chọn phương thức liên hệ phù hợp với bạn",
+  "help.contact.workingHoursTitle": "Giờ làm việc",
+  "help.contact.workingHoursSubtitle": "Khung giờ hoạt động của bộ phận hỗ trợ khách hàng",
+  "help.contact.monFri": "Thứ Hai - Thứ Sáu:",
+  "help.contact.sat": "Thứ Bảy:",
+  "help.contact.sun": "Chủ Nhật & Ngày lễ:",
+  "help.contact.closed": "Đóng cửa",
+  "help.contact.formTitle": "Gửi tin nhắn nhanh",
+  "help.contact.formSubtitle": "Điền thông tin bên dưới và chúng tôi sẽ liên hệ lại sớm nhất có thể",
+  "help.contact.fullName": "Họ và tên",
+  "help.contact.email": "Email",
 } satisfies Readonly<Record<keyof typeof dashboardEn, string>>;

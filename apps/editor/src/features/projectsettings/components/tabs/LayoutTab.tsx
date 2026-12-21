@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useTranslation } from "@/features/i18n";
 import {
   RADIUS_SCALES,
   SHADOW_OPTIONS,
@@ -37,21 +38,22 @@ export function LayoutTab({
   onBorderRadiusChange,
   onShadowStyleChange,
 }: LayoutTabProps): ReactElement {
+  const { t } = useTranslation();
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Layers className="size-4 text-primary" />
-          Spacing, Radius &amp; Elevation
+          {t("projectSettings.layout.title")}
         </CardTitle>
         <CardDescription>
-          Configure rhythm, corner rounding, and shadow depth across your UI.
+          {t("projectSettings.layout.desc")}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <Label>Base Spacing Unit</Label>
+            <Label>{t("projectSettings.layout.baseSpacing")}</Label>
             <Badge variant="secondary" className="font-mono text-xs">
               {spacing}px
             </Badge>
@@ -88,7 +90,7 @@ export function LayoutTab({
 
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <Label>Border Radius</Label>
+            <Label>{t("projectSettings.layout.borderRadius")}</Label>
             <Badge variant="secondary" className="font-mono text-xs">
               {borderRadius}px
             </Badge>
@@ -127,7 +129,7 @@ export function LayoutTab({
         <Separator />
 
         <div className="flex flex-col gap-2.5">
-          <Label>Shadow Depth</Label>
+          <Label>{t("projectSettings.layout.shadowDepth")}</Label>
           <ToggleGroup
             type="single"
             variant="outline"
