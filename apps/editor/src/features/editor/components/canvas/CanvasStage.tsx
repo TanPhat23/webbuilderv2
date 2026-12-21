@@ -180,6 +180,7 @@ export default function CanvasStage(): ReactElement {
     iframeRef,
     canEdit: access.canEdit,
     canCreate: access.canCreate,
+    isCodeMode,
     queryClient,
     projectId,
     pageId,

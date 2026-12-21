@@ -19,6 +19,17 @@ interface CategorizedElements {
   elements: typeof elementHolders;
 }
 
+const CATEGORY_LABEL_KEYS: Readonly<Record<string, string>> = {
+  structure: "editor.elements.cat.structure",
+  overlays: "editor.elements.cat.overlays",
+  interactive: "editor.elements.cat.interactive",
+  ui: "editor.elements.cat.ui",
+  typography: "editor.elements.cat.typography",
+  media: "editor.elements.cat.media",
+  forms: "editor.elements.cat.forms",
+  data: "editor.elements.cat.data",
+};
+
 export function ElementSelector() {
   const { t } = useTranslation();
   const elementMap = useMemo(() => {
@@ -32,13 +43,14 @@ export function ElementSelector() {
       const items = cat.elements
         .map((type) => elementMap.get(type))
         .filter((item): item is (typeof elementHolders)[number] => Boolean(item));
+      const labelKey = CATEGORY_LABEL_KEYS[cat.id];
       return {
         id: cat.id,
-        label: cat.label,
+        label: labelKey ? t(labelKey) : cat.label,
         elements: items,
       };
     }).filter((group) => group.elements.length > 0);
-  }, [elementMap]);
+  }, [elementMap, t]);
 
   return (
     <Command className="flex h-full w-full flex-col border-none bg-transparent shadow-none [&_[data-slot=command-input-wrapper]]:border-none [&_[data-slot=command-input-wrapper]]:bg-muted/40 [&_[data-slot=command-input-wrapper]]:mx-2.5 [&_[data-slot=command-input-wrapper]]:mt-2.5 [&_[data-slot=command-input-wrapper]]:h-8 [&_[data-slot=command-input-wrapper]]:rounded-lg [&_[data-slot=command-input-wrapper]]:transition-colors [&_[data-slot=command-input-wrapper]]:focus-within:bg-muted/60">

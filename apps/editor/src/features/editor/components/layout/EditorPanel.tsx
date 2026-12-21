@@ -1,8 +1,21 @@
 import { Suspense } from "react";
 import { PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
+import { useEditorChromeStore, type RailId } from "@/features/editor/store/editor-chrome-store";
+import { useTranslation } from "@/features/i18n";
 import { railItem } from "./railItems";
+
+const PANEL_LABEL_KEYS: Readonly<Record<RailId, string>> = {
+  insert: "editor.rail.insert",
+  layers: "editor.rail.layers",
+  pages: "editor.rail.pages",
+  components: "editor.rail.components",
+  assets: "editor.rail.assets",
+  cms: "editor.rail.data",
+  logic: "editor.rail.logic",
+  history: "editor.rail.history",
+  ai: "editor.rail.aiAssistant",
+};
 
 function PanelFallback() {
   return (
@@ -13,14 +26,16 @@ function PanelFallback() {
 }
 
 export default function EditorPanel() {
+  const { t } = useTranslation();
   const activePanel = useEditorChromeStore((s) => s.activePanel);
   const closePanel = useEditorChromeStore((s) => s.closePanel);
   const codeFocus = useEditorChromeStore((s) => s.codeFocus);
   const item = railItem(activePanel);
+  const label = t(PANEL_LABEL_KEYS[item.id]);
 
   return (
     <aside
-      aria-label={item.label}
+      aria-label={label}
       style={{ width: item.width ?? 240 }}
       className={
         codeFocus
@@ -32,13 +47,13 @@ export default function EditorPanel() {
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-border pl-3 pr-1.5">
           <span className="flex items-center gap-2 text-xs font-semibold">
             <item.icon className="h-3.5 w-3.5 text-muted-foreground" />
-            {item.label}
+            {label}
           </span>
           <Button
             variant="ghost"
             size="icon"
             className="h-6 w-6 text-muted-foreground"
-            aria-label="Collapse panel"
+            aria-label={t("editor.panel.collapse")}
             onClick={closePanel}
           >
             <PanelLeftClose className="h-3.5 w-3.5" />

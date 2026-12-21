@@ -12,6 +12,7 @@ import {
   VIRTUAL_THEME_PATH,
 } from "@/features/editor/lib/workspace/virtualFs";
 import FileExplorerSidebar from "./FileExplorerSidebar";
+import { useTranslation } from "@/features/i18n";
 
 const THEME_MARKER_OWNER = "webbuilder-theme";
 const SELECTED_LINE_CLASS = "wb-code-selected-line";
@@ -67,6 +68,7 @@ export interface EditorCodePanelProps {
 export default function EditorCodePanel({
   onClose,
 }: EditorCodePanelProps = {}): ReactElement {
+  const { t } = useTranslation();
   const {
     value,
     editorRef,
@@ -75,6 +77,8 @@ export default function EditorCodePanel({
     handleMount,
     cancelGeneration,
     isFetching,
+    generationError,
+    retryGeneration,
     generated,
     canEdit,
     canEditProject,
@@ -244,8 +248,8 @@ export default function EditorCodePanel({
                 disabled={!canEditProject || isUpdatingAutoCreate}
                 title={
                   autoCreateComponents
-                    ? "Auto-create project components from local helper components in TSX (click to inline instead)"
-                    : "Local helper components stay inline as ordinary elements (click to auto-create project components)"
+                    ? t("editor.code.autoCreateOnTitle")
+                    : t("editor.code.autoCreateOffTitle")
                 }
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void toggleAutoCreateComponents()}
@@ -262,7 +266,7 @@ export default function EditorCodePanel({
                       : "inline-block h-1.5 w-1.5 rounded-full bg-zinc-500"
                   }
                 />
-                <span>{autoCreateComponents ? "Auto-create comps: On" : "Auto-create comps: Off"}</span>
+                <span>{autoCreateComponents ? t("editor.code.autoCreateOn") : t("editor.code.autoCreateOff")}</span>
               </button>
             ) : null}
             {isEditingTsx && pendingComponentNames.length > 0 && canEdit ? (
@@ -274,8 +278,8 @@ export default function EditorCodePanel({
                 className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
               >
                 {isCommitting
-                  ? "Saving…"
-                  : `Port ${pendingComponentNames.length} component${pendingComponentNames.length === 1 ? "" : "s"} (⌘S)`}
+                  ? t("editor.code.saving")
+                  : t("editor.code.portComponents", { count: pendingComponentNames.length })}
               </button>
             ) : null}
             {isEditingTsx && isFetching ? (
@@ -284,14 +288,14 @@ export default function EditorCodePanel({
                 onClick={() => cancelGeneration()}
                 className="rounded bg-red-600 px-2.5 py-1 text-xs text-white hover:bg-red-700"
               >
-                Cancel
+                {t("editor.code.cancel")}
               </button>
             ) : null}
             {onClose ? (
               <button
                 type="button"
-                aria-label="Close code panel"
-                title="Close code (⌘J)"
+                aria-label={t("editor.code.closePanel")}
+                title={t("editor.code.closePanelTitle")}
                 onClick={onClose}
                 className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
               >
@@ -303,6 +307,25 @@ export default function EditorCodePanel({
 
         <div className="relative min-h-0 flex-1">
           <style>{`.${SELECTED_LINE_CLASS}{background-color:rgba(56,189,248,0.14);border-left:2px solid rgba(56,189,248,0.85)}`}</style>
+          {isEditingTsx && value.trim() === "" && (isFetching || generationError) ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-zinc-950/90 px-4 text-center text-xs">
+              {generationError ? (
+                <>
+                  <p className="font-medium text-rose-300">{t("editor.code.error")}</p>
+                  <p className="max-w-xs text-[11px] text-zinc-400">{generationError}</p>
+                  <button
+                    type="button"
+                    onClick={retryGeneration}
+                    className="mt-1 rounded bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                  >
+                    {t("editor.code.retry")}
+                  </button>
+                </>
+              ) : (
+                <p className="text-zinc-400">{t("editor.code.loading")}</p>
+              )}
+            </div>
+          ) : null}
           <div className={isEditingTsx ? "h-full w-full" : "hidden"}>
             <Editor
               height="100%"

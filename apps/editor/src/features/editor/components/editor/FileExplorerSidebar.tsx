@@ -30,6 +30,7 @@ import type {
   CreateWorkspaceFileResult,
   DeleteWorkspaceFileResult,
 } from "../../hooks/useWorkspaceFiles";
+import { useTranslation } from "@/features/i18n";
 
 export interface FileExplorerSidebarProps {
   readonly files: readonly VirtualFileEntry[];
@@ -77,6 +78,7 @@ export default function FileExplorerSidebar({
     styles: true,
   });
   const [isCreating, setIsCreating] = useState(false);
+  const { t } = useTranslation();
   const [draftPath, setDraftPath] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -199,12 +201,12 @@ export default function FileExplorerSidebar({
 
   return (
     <aside
-      aria-label="Workspace file explorer"
+      aria-label={t("editor.code.explorerAria")}
       className="flex w-[200px] shrink-0 select-none flex-col border-r border-zinc-800 bg-zinc-950 text-xs text-zinc-300"
     >
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-zinc-800 px-2.5">
         <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-          Explorer
+          {t("editor.code.explorer")}
         </span>
         <div className="flex items-center gap-0.5">
           {canCreatePages ? (
@@ -214,8 +216,8 @@ export default function FileExplorerSidebar({
                 setIsCreating((prev) => !prev);
                 setSubmitError(null);
               }}
-              aria-label="New file"
-              title="New page or component (.tsx)"
+              aria-label={t("editor.code.newFile")}
+              title={t("editor.code.newFileTitle")}
               className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -224,8 +226,8 @@ export default function FileExplorerSidebar({
           <button
             type="button"
             onClick={() => setCollapsed(true)}
-            aria-label="Collapse file explorer"
-            title="Collapse file explorer"
+            aria-label={t("editor.code.collapseExplorer")}
+            title={t("editor.code.collapseExplorer")}
             className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
           >
             <PanelLeftClose className="h-3.5 w-3.5" />
@@ -319,7 +321,7 @@ export default function FileExplorerSidebar({
                           {entry.readOnly ? (
                             <Lock
                               className="ml-auto h-2.5 w-2.5 shrink-0 text-zinc-500"
-                              aria-label="Read-only"
+                              aria-label={t("editor.code.readOnly")}
                             />
                           ) : null}
                         </button>
@@ -327,8 +329,8 @@ export default function FileExplorerSidebar({
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(entry)}
-                            aria-label={`Delete ${entry.path}`}
-                            title={`Delete ${entry.path}`}
+                            aria-label={t("editor.code.deleteFile", { path: entry.path })}
+                            title={t("editor.code.deleteFile", { path: entry.path })}
                             className="absolute right-1.5 rounded p-0.5 text-zinc-500 opacity-0 transition-opacity hover:bg-zinc-700 hover:text-rose-400 focus:opacity-100 group-hover:opacity-100"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -339,7 +341,7 @@ export default function FileExplorerSidebar({
                   })}
                   {group.entries.length === 0 ? (
                     <li className="py-1 pl-7 pr-2 text-[10px] italic text-zinc-600">
-                      Empty
+                      {t("editor.code.empty")}
                     </li>
                   ) : null}
                 </ul>

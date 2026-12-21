@@ -6,10 +6,7 @@ import { useMonaco, type Monaco, type OnMount } from "@monaco-editor/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type * as monacoEditor from "monaco-editor";
 import { toast } from "sonner";
-import {
-  MONACO_COMPILER_OPTIONS,
-  DEFAULT_EDITOR_VALUE,
-} from "@/features/editor/lib/monaco/constants";
+import { MONACO_COMPILER_OPTIONS } from "@/features/editor/lib/monaco/constants";
 import { registerPrettierFormatter } from "@/features/editor/lib/monaco/format";
 import {
   loadMonacoTypes,
@@ -70,7 +67,7 @@ function useDebouncedValue<T>(value: T, delay = 50) {
 const APPLY_DELAY_MS = 500;
 const MARKER_OWNER = "webbuilder-code";
 
-export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
+export function useMonacoEditor(initialValue: string = "") {
   const monaco = useMonaco();
   const elements = useElements();
   const { projectId, editor } = useEditorContext();
@@ -518,6 +515,7 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     data: generated,
     isFetching,
     error,
+    refetch: retryGeneration,
   } = useQuery<
     { code?: string; interactions?: string | null },
     unknown,
@@ -665,6 +663,10 @@ export function useMonacoEditor(initialValue: string = DEFAULT_EDITOR_VALUE) {
     handleValueChange,
     cancelGeneration,
     isFetching,
+    generationError: error instanceof Error && error.name !== "AbortError" ? error.message : error ? String(error) : null,
+    retryGeneration: () => {
+      void retryGeneration();
+    },
     generated,
     canEdit,
     canEditProject: permissions.canEditProject,

@@ -10,7 +10,8 @@ import {
 import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
 import { useElementStore } from "@/features/editor/store/element-store";
 import { useSelectionStore } from "@/features/editor/store/selection-store";
-import { showErrorToast, PERMISSION_ERRORS } from "@/utils/errors/errorToast";
+import { showErrorToast } from "@/utils/errors/errorToast";
+import { useTranslation } from "@/features/i18n";
 import {
   describeDataBinding,
 } from "@/features/editor/components/elements/shared/canvasCodeBindings";
@@ -44,6 +45,7 @@ export interface UseCanvasControllerOptions {
   readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
   readonly canEdit: boolean;
   readonly canCreate: boolean;
+  readonly isCodeMode?: boolean;
   readonly queryClient: QueryClient;
   readonly projectId: string | null;
   readonly pageId?: string | null;
@@ -98,11 +100,13 @@ export function useCanvasController({
   iframeRef,
   canEdit,
   canCreate,
+  isCodeMode = false,
   queryClient,
   projectId,
   pageId: contextPageId = null,
   userId,
 }: UseCanvasControllerOptions): CanvasController {
+  const { t } = useTranslation();
   const getZoom = useCallback(
     (): number => computeEffectiveZoom(useCanvasViewportStore.getState()),
     [],
@@ -215,7 +219,11 @@ export function useCanvasController({
     }
     event.preventDefault();
     if (!canEdit) {
-      showErrorToast(PERMISSION_ERRORS.cannotEdit);
+      showErrorToast(
+        isCodeMode
+          ? t("editor.canvas.cannotEditInCodeMode")
+          : t("editor.canvas.cannotEditReadOnly"),
+      );
       return;
     }
     const element = findElement(id);
@@ -225,13 +233,13 @@ export function useCanvasController({
         useEditorChromeStore.getState().openInspectorTab("settings");
         toast.info(
           binding.isInsideRepeat
-            ? "Opened Settings for card data"
-            : "Opened Settings for dynamic text",
+            ? t("editor.canvas.openedSettingsCard")
+            : t("editor.canvas.openedSettingsDynamic"),
           {
             id: "dynamic-text-edit-hint",
             description: binding.isInsideRepeat
-              ? `Edit item values in ${binding.sourceLabel ?? "CMS/Data"}, or replace with fixed text in Settings.`
-              : "Edit the source data or replace with fixed text in Settings.",
+              ? t("editor.canvas.editItemValuesHint", { source: binding.sourceLabel ?? "CMS/Data" })
+              : t("editor.canvas.editSourceDataHint"),
             duration: 4000,
           },
         );

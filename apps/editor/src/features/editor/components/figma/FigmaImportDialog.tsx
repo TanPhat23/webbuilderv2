@@ -15,10 +15,12 @@ import { figmaErrorMessage } from "../../lib/figma/figmaErrors";
 import { figmaToTemplate } from "../../lib/figma/figmaToTemplate";
 import { importSummary, insertIndexAfter } from "../../lib/figma/importResult";
 import { parseFigmaUrl } from "../../lib/figma/parseFigmaUrl";
+import { useTranslation } from "@/features/i18n";
 
 const TOKEN_HELP_URL = "https://help.figma.com/hc/en-us/articles/8085703771159-Manage-personal-access-tokens";
 
 export function FigmaImportButton() {
+  const { t } = useTranslation();
   const { editor, editingMode } = useEditorContext();
   const [open, setOpen] = useState(false);
   const canAdd =
@@ -26,7 +28,7 @@ export function FigmaImportButton() {
   return (
     <>
       <Button variant="outline" size="sm" className="w-full" disabled={!canAdd} onClick={() => setOpen(true)}>
-        Import from Figma
+        {t("editor.figma.importButton")}
       </Button>
       {open && <FigmaImportDialog onClose={() => setOpen(false)} />}
     </>
@@ -36,6 +38,7 @@ export function FigmaImportButton() {
 const RECONNECT_CODES = new Set(["figma_not_connected", "figma_token_invalid"]);
 
 function FigmaImportDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const { projectId, pageId } = useEditorContext();
   const actions = useSectionActions(pageId);
   const selected = useSelectedElement();
@@ -129,8 +132,8 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
         return;
       }
       const summary = importSummary(warnings, res.warnings ?? [], fonts.filter((f) => !loaded.has(f)));
-      if (summary) toast.warning("Imported from Figma", { description: summary });
-      else toast.success("Imported from Figma");
+      if (summary) toast.warning(t("editor.figma.importedToast"), { description: summary });
+      else toast.success(t("editor.figma.importedToast"));
       onClose();
     });
   };
@@ -139,23 +142,23 @@ function FigmaImportDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import from Figma</DialogTitle>
+          <DialogTitle>{t("editor.figma.title")}</DialogTitle>
           <DialogDescription>
             {status?.available === false
-              ? "Figma import isn't set up on this server."
+              ? t("editor.figma.notAvailable")
               : status?.connected
-              ? "Paste a link to a frame. In Figma: right-click the frame, Copy/Paste as, Copy link to selection."
-              : "Connect your Figma account with a personal access token (read access to files is enough)."}
+              ? t("editor.figma.pasteHint")
+              : t("editor.figma.connectHint")}
           </DialogDescription>
         </DialogHeader>
 
-        {status === null && !error && <p className="text-sm text-muted-foreground">Checking connection…</p>}
+        {status === null && !error && <p className="text-sm text-muted-foreground">{t("editor.figma.checking")}</p>}
 
         {status && status.available && !status.connected && (
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
             <Input type="password" autoComplete="off" placeholder="figd_…" value={token} onChange={(e) => setToken(e.target.value)} disabled={busy} />
             <a className="text-xs text-muted-foreground underline" href={TOKEN_HELP_URL} target="_blank" rel="noreferrer">
-              How to create a token
+              {t("editor.figma.howToToken")}
             </a>
             <DialogFooter>
               <Button type="submit" disabled={busy || !token.trim()}>{busy ? "Connecting…" : "Connect"}</Button>
