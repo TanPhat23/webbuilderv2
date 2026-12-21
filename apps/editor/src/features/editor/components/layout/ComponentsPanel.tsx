@@ -43,6 +43,7 @@ import { useProjectComponents } from "../../hooks/useProjectComponents";
 import { useComponentActions } from "../../hooks/useComponentActions";
 import { componentLibraryService, componentLibraryKey, isComponentSnapshot, type ComponentSnapshot } from "../../services/component-library.service";
 import { clearActiveDragPayload, setComponentDrag } from "../../utils/element/dragPayload";
+import { useTranslation } from "@/features/i18n";
 import { ComponentNameDialog } from "../ComponentNameDialog";
 import { DeletePageDialog, useDeletePage } from "../ProjectPageCommand";
 import { SaveElementDialog } from "../SaveElementDialog";
@@ -53,6 +54,7 @@ type ActiveDialog =
   | { kind: "import" | "delete-snapshot"; snapshot: ComponentSnapshot };
 
 export default function ComponentsPanel() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { projectId, userId, pageId, editor, mode, setMode } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
@@ -119,12 +121,12 @@ export default function ComponentsPanel() {
 
   return (
     <div className="space-y-4 p-2">
-      <section aria-label="Project components">
-        <h2 className="px-1.5 pb-1 text-xs font-semibold">Project components</h2>
+      <section aria-label={t("editor.components.projectTitle")}>
+        <h2 className="px-1.5 pb-1 text-xs font-semibold">{t("editor.components.projectTitle")}</h2>
         {project.isLoading && <p className={empty}>Loading components…</p>}
         {project.isError && <p role="alert" className={empty}>Could not load project components.</p>}
         {!project.isLoading && !project.isError && !project.pages.length && (
-          <p className={empty}>Right-click an element to create a component.</p>
+          <p className={empty}>{t("editor.components.projectEmpty")}</p>
         )}
         <ul>
           {project.pages.map((page) => {
@@ -277,11 +279,11 @@ export default function ComponentsPanel() {
           })}
         </ul>
       </section>
-      <section aria-label="My library">
-        <h2 className="px-1.5 pb-1 text-xs font-semibold">My library</h2>
+      <section aria-label={t("editor.components.libraryTitle")}>
+        <h2 className="px-1.5 pb-1 text-xs font-semibold">{t("editor.components.libraryTitle")}</h2>
         {account.isLoading && <p className={empty}>Loading your library…</p>}
         {account.isError && <p role="alert" className={empty}>Could not load your library.</p>}
-        {account.data?.length === 0 && <p className={empty}>Saved snapshots appear here.</p>}
+        {account.data?.length === 0 && <p className={empty}>{t("editor.components.libraryEmpty")}</p>}
         <ul>
           {account.data?.map((snapshot) => {
             const valid = isComponentSnapshot(snapshot.structure);

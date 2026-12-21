@@ -14,6 +14,7 @@ import InviteMemberDialog from "./InviteMemberDialog";
 import CollaboratorsTable from "./CollaboratorsTable";
 import InvitationsTable from "./InvitationsTable";
 import ConfirmationDialogs from "./ConfirmationDialogs";
+import { useTranslation } from "@/features/i18n";
 
 interface CollaborationSettingsPanelProps {
   projectId: string;
@@ -26,6 +27,7 @@ export function CollaborationSettingsPanel({
   currentUserId,
   isOwner,
 }: CollaborationSettingsPanelProps) {
+  const { t } = useTranslation();
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [deleteCollaboratorId, setDeleteCollaboratorId] = useState<
     string | null
@@ -76,9 +78,9 @@ export function CollaborationSettingsPanel({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Team Members</CardTitle>
+              <CardTitle>{t("editor.collab.teamMembers")}</CardTitle>
               <CardDescription>
-                Manage who has access to this project
+                {t("editor.collab.teamMembersDesc")}
               </CardDescription>
             </div>
             {isOwner && (
@@ -107,9 +109,9 @@ export function CollaborationSettingsPanel({
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle>Pending Invitations</CardTitle>
+            <CardTitle>{t("editor.collab.pendingInvitations")}</CardTitle>
             <CardDescription>
-              Invitations sent but not yet accepted
+              {t("editor.collab.pendingInvitationsDesc")}
             </CardDescription>
           </CardHeader>
           <CardContent>

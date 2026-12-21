@@ -189,10 +189,12 @@ export function AiComposer({
 
   const placeholder =
     scope === "element" && selectedElement
-      ? `Edit "${selectedElement.name || selectedElement.type}" or type /…`
+      ? t("ai.composer.placeholderElement", {
+          name: selectedElement.name || selectedElement.type,
+        })
       : scope === "theme"
-        ? "Ask about colors, fonts, spacing tokens, or CSS…"
-        : "Describe a change, or type / for commands…";
+        ? t("ai.composer.placeholderTheme")
+        : t("ai.composer.placeholderPage");
 
   const canSend = !isSending && value.trim().length > 0;
 
@@ -252,10 +254,10 @@ export function AiComposer({
             title={
               selectedElement
                 ? `Target ${selectedElement.name || selectedElement.type}`
-                : "Select an element on the canvas first"
+                : t("ai.composer.scopeElementTitle")
             }
           >
-            Element
+            {t("ai.composer.scopeElement")}
           </button>
 
           <button

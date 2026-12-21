@@ -169,7 +169,7 @@ export function AppDataWorkspace({
               <Database className="size-3.5 shrink-0 text-primary" />
             )}
             <span className="truncate text-xs font-semibold tracking-tight">
-              {hasShopTables ? "Store & Data" : "App Data"}
+              {hasShopTables ? t("appdata.storeAndData") : t("appdata.appData")}
             </span>
           </div>
         </div>
@@ -177,14 +177,14 @@ export function AppDataWorkspace({
         <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-2.5">
           <div className="flex items-center justify-between px-2 pt-1 pb-1">
             <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Data Lists
+              {t("appdata.dataLists")}
             </span>
             {canEdit && (
               <button
                 type="button"
                 onClick={() => setNewName("")}
-                title="Create new list"
-                aria-label="Create new list"
+                title={t("appdata.createNewList")}
+                aria-label={t("appdata.createNewList")}
                 className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Plus className="size-3.5" />
@@ -192,26 +192,26 @@ export function AppDataWorkspace({
             )}
           </div>
 
-          {s.draft.tables.map((t) => {
-            const prev = s.saved.tables.find((x) => x.id === t.id);
+          {s.draft.tables.map((tbl) => {
+            const prev = s.saved.tables.find((x) => x.id === tbl.id);
             const isNew = !prev;
-            const isEdited = Boolean(prev) && JSON.stringify(prev) !== JSON.stringify(t);
-            const isActive = viewMode === "table" && t.id === table?.id;
+            const isEdited = Boolean(prev) && JSON.stringify(prev) !== JSON.stringify(tbl);
+            const isActive = viewMode === "table" && tbl.id === table?.id;
             return (
               <button
-                key={t.id}
+                key={tbl.id}
                 type="button"
-                onClick={() => selectTable(t.id)}
+                onClick={() => selectTable(tbl.id)}
                 className={cn(
                   "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent/70",
                   isActive ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Table2 className="size-3.5 shrink-0 opacity-70" />
-                <span className="truncate">{t.label || t.name}</span>
+                <span className="truncate">{tbl.label || tbl.name}</span>
                 <span className="ml-auto flex items-center gap-1.5">
-                  {isNew && <span className="size-1.5 rounded-full bg-sky-400" title="Not saved yet" />}
-                  {isEdited && <span className="size-1.5 rounded-full bg-amber-400" title="Unsaved changes" />}
+                  {isNew && <span className="size-1.5 rounded-full bg-sky-400" title={t("appdata.notSavedYet")} />}
+                  {isEdited && <span className="size-1.5 rounded-full bg-amber-400" title={t("appdata.unsavedChanges")} />}
                 </span>
               </button>
             );

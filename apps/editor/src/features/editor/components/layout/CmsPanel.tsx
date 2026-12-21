@@ -11,8 +11,10 @@ import { listContentTypes } from "@/features/cms/api/cms.api";
 import { cmsKeys } from "@/features/cms/query-keys";
 import { buildCollectionSectionElement } from "@/features/cms/lib/cmsCanvasInsert";
 import type { ContentType } from "@/features/cms/interfaces/cms.interface";
+import { useTranslation } from "@/features/i18n";
 
 export default function CmsPanel(): React.ReactElement {
+  const { t } = useTranslation();
   const editorContext = useContext(EditorContext);
   const projectId = editorContext?.projectId ?? undefined;
   const pageId = editorContext?.pageId ?? undefined;
@@ -32,7 +34,7 @@ export default function CmsPanel(): React.ReactElement {
 
   const handleInsertCollection = (collection: ContentType): void => {
     if (!pageId) {
-      toast.error("Open a page first to insert a collection");
+      toast.error(t("editor.cms.openPageFirst"));
       return;
     }
     const section = buildCollectionSectionElement(
@@ -42,7 +44,7 @@ export default function CmsPanel(): React.ReactElement {
     );
     addElement(section);
     setSelectedElement(section);
-    toast.success(`Inserted "${collection.name}" grid onto page`);
+    toast.success(t("editor.cms.insertedToast", { name: collection.name }));
   };
 
   if (isLoading) {
@@ -59,8 +61,8 @@ export default function CmsPanel(): React.ReactElement {
     return (
       <PanelIntro
         icon={Database}
-        title="No collections yet"
-        description="Create a typed collection from a template, manage rows in a spreadsheet, and bind them onto pages."
+        title={t("editor.cms.emptyTitle")}
+        description={t("editor.cms.emptyDescription")}
       >
         <Button
           type="button"
@@ -69,7 +71,7 @@ export default function CmsPanel(): React.ReactElement {
           className="w-full gap-1.5"
         >
           <Plus className="size-3.5" />
-          Open CMS Workspace
+          {t("editor.cms.openWorkspace")}
         </Button>
       </PanelIntro>
     );
@@ -79,7 +81,7 @@ export default function CmsPanel(): React.ReactElement {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border/50 px-3 py-2">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Collections ({collections.length})
+          {t("editor.cms.collectionsCount", { count: collections.length })}
         </span>
         <Button
           type="button"
@@ -88,7 +90,7 @@ export default function CmsPanel(): React.ReactElement {
           onClick={openWorkspace}
           className="h-6 gap-1 px-2 text-[11px] text-primary hover:text-primary"
         >
-          Open CMS
+          {t("editor.cms.openCms")}
           <ArrowUpRight className="size-3" />
         </Button>
       </div>
@@ -120,8 +122,8 @@ export default function CmsPanel(): React.ReactElement {
               type="button"
               variant="ghost"
               size="icon-xs"
-              title={`Insert ${col.name} grid onto page`}
-              aria-label={`Insert ${col.name} grid onto page`}
+              title={t("editor.cms.insertGridAria", { name: col.name })}
+              aria-label={t("editor.cms.insertGridAria", { name: col.name })}
               onClick={() => handleInsertCollection(col)}
               className="size-6 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
             >
@@ -140,7 +142,7 @@ export default function CmsPanel(): React.ReactElement {
           className="h-8 w-full gap-1.5 text-xs"
         >
           <Database className="size-3.5" />
-          Manage in CMS
+          {t("editor.cms.manageInCms")}
         </Button>
       </div>
     </div>

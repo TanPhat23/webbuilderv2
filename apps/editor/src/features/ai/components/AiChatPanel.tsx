@@ -209,7 +209,7 @@ export default function AiChatPanel({
 
   const activeProviderLabel = useMemo((): string => {
     if (!selectedProviderId) {
-      return defaultServerConfigured ? "Copilot" : "Not connected";
+      return defaultServerConfigured ? "Copilot" : t("ai.panel.notConnected");
     }
     if (selectedProviderId.startsWith("api:")) {
       const slug = selectedProviderId.slice("api:".length);

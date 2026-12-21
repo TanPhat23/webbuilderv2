@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Trash2, LogOut, Loader2, Eye, Edit } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { getRoleIcon, getRoleBadgeVariant } from "./utils";
+import { useTranslation } from "@/features/i18n";
 
 // Helper functions for user display
 const getFullName = (user: Collaborator["user"]) => {
@@ -62,6 +63,13 @@ export default function CollaboratorsTable({
   onUpdateRole,
   onRemoveCollaborator,
 }: CollaboratorsTableProps) {
+  const { t } = useTranslation();
+  const roleLabel = (role: CollaboratorRole): string => {
+    if (role === CollaboratorRole.OWNER) return t("editor.collab.roleOwner");
+    if (role === CollaboratorRole.EDITOR) return t("editor.collab.roleEditor");
+    if (role === CollaboratorRole.VIEWER) return t("editor.collab.roleViewer");
+    return role;
+  };
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -73,7 +81,7 @@ export default function CollaboratorsTable({
   if (collaborators.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        No team members yet. Invite someone to collaborate!
+        {t("editor.collab.noTeamMembers")}
       </div>
     );
   }
@@ -82,10 +90,10 @@ export default function CollaboratorsTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>User</TableHead>
-          <TableHead>Role</TableHead>
-          <TableHead>Joined</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
+          <TableHead>{t("editor.collab.colUser")}</TableHead>
+          <TableHead>{t("editor.collab.colRole")}</TableHead>
+          <TableHead>{t("editor.collab.colJoined")}</TableHead>
+          <TableHead className="text-right">{t("editor.collab.colActions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -106,7 +114,7 @@ export default function CollaboratorsTable({
                       {getFullName(collaborator.user)}
                       {isCurrentUser && (
                         <span className="ml-2 text-xs text-muted-foreground">
-                          (You)
+                          {t("editor.collab.you")}
                         </span>
                       )}
                     </div>
@@ -134,12 +142,12 @@ export default function CollaboratorsTable({
                     <SelectContent>
                       <SelectItem value={CollaboratorRole.VIEWER}>
                         <div className="flex items-center gap-2">
-                          <span>Viewer</span>
+                          <span>{t("editor.collab.roleViewer")}</span>
                         </div>
                       </SelectItem>
                       <SelectItem value={CollaboratorRole.EDITOR}>
                         <div className="flex items-center gap-2">
-                          <span>Editor</span>
+                          <span>{t("editor.collab.roleEditor")}</span>
                         </div>
                       </SelectItem>
                     </SelectContent>
@@ -148,7 +156,7 @@ export default function CollaboratorsTable({
                   <Badge variant={getRoleBadgeVariant(collaborator.role)}>
                     <div className="flex items-center gap-1">
                       {getRoleIcon(collaborator.role)}
-                      <span className="capitalize">{collaborator.role}</span>
+                      <span className="capitalize">{roleLabel(collaborator.role)}</span>
                     </div>
                   </Badge>
                 )}
@@ -167,7 +175,7 @@ export default function CollaboratorsTable({
                     onClick={() => onRemoveCollaborator(collaborator.id)}
                   >
                     <LogOut className="h-4 w-4 mr-2" />
-                    Leave
+                    {t("editor.collab.leave")}
                   </Button>
                 ) : canModify ? (
                   <Button

@@ -11,6 +11,7 @@ import { Users, UserPlus } from "lucide-react";
 import { CollaborationSettingsPanel } from "@/features/collaboration";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useProject } from "@/features/projects/hooks/useProjects";
+import { useTranslation } from "@/features/i18n";
 
 interface CollaborationButtonProps {
   readonly projectId: string;
@@ -19,6 +20,7 @@ interface CollaborationButtonProps {
 export default function CollaborationButton({
   projectId,
 }: CollaborationButtonProps): ReactElement | null {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const { userId } = useAuth();
   const { data: project } = useProject(projectId);
@@ -39,14 +41,14 @@ export default function CollaborationButton({
           className="h-8 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
           <Users data-icon="inline-start" />
-          <span className="hidden sm:inline">Share</span>
+          <span className="hidden sm:inline">{t("editor.share.button")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[95vh] min-w-[20vw] max-w-[40vw]! flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="size-5" />
-            Project Collaboration
+            {t("editor.share.dialogTitle")}
           </DialogTitle>
         </DialogHeader>
         <CollaborationSettingsPanel

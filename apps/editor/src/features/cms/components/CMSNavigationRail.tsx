@@ -173,7 +173,7 @@ export function CMSNavigationRail({
               className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/70 px-3 py-4 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted/40 hover:text-foreground"
             >
               <Plus className="size-3.5" />
-              <span>Create first collection</span>
+              <span>{t("cms.rail.createFirst")}</span>
             </button>
           )
         ) : (
@@ -246,7 +246,7 @@ export function CMSNavigationRail({
 
       <div className="flex shrink-0 flex-col gap-1.5 border-t border-border/50 p-3">
         <span className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          App database
+          {t("cms.rail.appDatabase")}
         </span>
         <button
           type="button"
@@ -259,7 +259,7 @@ export function CMSNavigationRail({
           )}
         >
           <Table2 className="size-3.5 shrink-0" />
-          <span>Tables</span>
+          <span>{t("cms.rail.tables")}</span>
         </button>
         <button
           type="button"
@@ -272,10 +272,10 @@ export function CMSNavigationRail({
           )}
         >
           <Users className="size-3.5 shrink-0" />
-          <span>Users &amp; Roles</span>
+          <span>{t("cms.rail.usersRoles")}</span>
         </button>
         <span className="mt-1 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          Integrations
+          {t("cms.rail.integrations")}
         </span>
         <button
           type="button"
@@ -288,7 +288,7 @@ export function CMSNavigationRail({
           )}
         >
           <Webhook className="size-3.5 shrink-0" />
-          <span>Webhooks</span>
+          <span>{t("cms.rail.webhooks")}</span>
         </button>
         <button
           type="button"

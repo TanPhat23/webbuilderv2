@@ -20,6 +20,7 @@ import type { LogicDocument } from "@webbuilder/site-runtime/interactions/logic"
 import type { VariableDef } from "@webbuilder/site-runtime/interactions/runtime/variables";
 import { StepList } from "./StepList";
 import { createOperations } from "../ops-store";
+import { useTranslation } from "@/features/i18n";
 
 const operations = createOperations();
 
@@ -39,6 +40,7 @@ function walkElements(tree: EditorElement[], out: EditorElement[] = []) {
 type Entry<T> = { scope: LogicScope; label: string; name: string; value: T };
 
 export default function LogicPanel() {
+  const { t } = useTranslation();
   const { pageId, projectId } = useActiveLogic();
   const project = useLogicStore((s) => s.project);
   const pages = useLogicStore((s) => s.pages);
@@ -53,15 +55,15 @@ export default function LogicPanel() {
 
   const pageScope: LogicScope | null = pageId ? { page: pageId } : null;
   const docs: { scope: LogicScope; label: string; doc: LogicDocument }[] = [
-    { scope: "project", label: "Project", doc: project },
-    ...(pageId ? [{ scope: { page: pageId } as LogicScope, label: "This page", doc: pages[pageId] ?? { v: 1 as const, variables: {}, flows: {} } }] : []),
+    { scope: "project", label: t("editor.logic.scopeProject"), doc: project },
+    ...(pageId ? [{ scope: { page: pageId } as LogicScope, label: t("editor.logic.scopePage"), doc: pages[pageId] ?? { v: 1 as const, variables: {}, flows: {} } }] : []),
   ];
   const variables: Entry<VariableDef>[] = docs.flatMap((d) => Object.entries(d.doc.variables).map(([name, value]) => ({ scope: d.scope, label: d.label, name, value })));
   const flows: Entry<{ do: Step[] }>[] = docs.flatMap((d) => Object.entries(d.doc.flows).map(([name, value]) => ({ scope: d.scope, label: d.label, name, value })));
   const visibleNames = useMemo(() => ({ variables: variables.map((v) => v.name), flows: flows.map((f) => f.name) }), [variables, flows]);
 
   const report = (r: { ok: boolean; issues?: Issue[] }) => {
-    if (!r.ok) toast.error(r.issues?.[0]?.message ?? "That change isn't valid");
+    if (!r.ok) toast.error(r.issues?.[0]?.message ?? t("editor.logic.invalidChange"));
     return r.ok;
   };
   const change = (scope: LogicScope, fn: (d: LogicDocument) => LogicDocument, opts?: { allowIncomplete?: boolean }) =>
@@ -87,21 +89,21 @@ export default function LogicPanel() {
     }, { allowIncomplete: true });
   };
 
-  if (!projectId) return <p className="p-3 text-[11px] text-muted-foreground">Open a project to edit its logic.</p>;
+  if (!projectId) return <p className="p-3 text-[11px] text-muted-foreground">{t("editor.logic.openProject")}</p>;
 
   return (
     <div className="flex flex-col gap-4 p-3">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] leading-snug text-muted-foreground">Variables hold values; flows are reusable steps. References include loaded interactions and logic.</p>
+        <p className="text-[11px] leading-snug text-muted-foreground">{t("editor.logic.intro")}</p>
         <div className="flex shrink-0">
-          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Undo logic change" disabled={!canUndo} onClick={() => { const r = undo(); if (r) report(r); }}><Undo2 className="h-3 w-3" /></Button>
-          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Redo logic change" disabled={!canRedo} onClick={() => { const r = redo(); if (r) report(r); }}><Redo2 className="h-3 w-3" /></Button>
+          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("editor.logic.undoAria")} disabled={!canUndo} onClick={() => { const r = undo(); if (r) report(r); }}><Undo2 className="h-3 w-3" /></Button>
+          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t("editor.logic.redoAria")} disabled={!canRedo} onClick={() => { const r = redo(); if (r) report(r); }}><Redo2 className="h-3 w-3" /></Button>
         </div>
       </div>
 
-      <section aria-label="Variables" className="flex flex-col gap-2">
-        <h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Variables</h3>
-        {variables.length === 0 && <p className="text-[11px] text-muted-foreground">No variables yet.</p>}
+      <section aria-label={t("editor.logic.variables")} className="flex flex-col gap-2">
+        <h3 className="text-[10px] font-semibold uppercase text-muted-foreground">{t("editor.logic.variables")}</h3>
+        {variables.length === 0 && <p className="text-[11px] text-muted-foreground">{t("editor.logic.noVariables")}</p>}
         {variables.map((v) => (
           <VariableRow
             key={`${v.label}:${v.name}`}
@@ -121,9 +123,9 @@ export default function LogicPanel() {
         />
       </section>
 
-      <section aria-label="Flows" className="flex flex-col gap-2">
-        <h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Flows</h3>
-        {flows.length === 0 && <p className="text-[11px] text-muted-foreground">No flows yet.</p>}
+      <section aria-label={t("editor.logic.flows")} className="flex flex-col gap-2">
+        <h3 className="text-[10px] font-semibold uppercase text-muted-foreground">{t("editor.logic.flows")}</h3>
+        {flows.length === 0 && <p className="text-[11px] text-muted-foreground">{t("editor.logic.noFlows")}</p>}
         {flows.map((f) => (
           <FlowRow
             key={`${f.label}:${f.name}`}
@@ -148,15 +150,20 @@ export default function LogicPanel() {
       <AlertDialog open={pendingRemoval !== null} onOpenChange={(open) => { if (!open) setPendingRemoval(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {pendingRemoval?.kind} {pendingRemoval?.entry.name}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("editor.logic.deleteTitle", {
+                kind: pendingRemoval?.kind ?? "",
+                name: pendingRemoval?.entry.name ?? "",
+              })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {usages.length ? "These loaded locations still reference it:" : "No references were found in the loaded locations."} Interactions on other pages may contain additional references.
+              {usages.length ? t("editor.logic.deleteUsedDesc") : t("editor.logic.deleteUnusedDesc")} {t("editor.logic.deleteOtherPagesNote")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {usages.length > 0 && <UsageList usages={usages} defaultOpen onSelect={(id) => { setPendingRemoval(null); selectUsage(id); }} />}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (pendingRemoval) remove(pendingRemoval.kind, pendingRemoval.entry); }}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.logic.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (pendingRemoval) remove(pendingRemoval.kind, pendingRemoval.entry); }}>{t("editor.logic.delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -170,6 +177,7 @@ function AddForm({ kind, pageScope, taken, onAdd }: {
   taken: string[];
   onAdd(scope: LogicScope, name: string): boolean;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [shared, setShared] = useState(!pageScope);
   const trimmed = name.trim();
@@ -191,12 +199,12 @@ function AddForm({ kind, pageScope, taken, onAdd }: {
           onKeyDown={(e) => e.key === "Enter" && submit()}
         />
         <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" disabled={!trimmed || !!problem} onClick={submit}>
-          <Plus className="h-3 w-3" /> Add
+          <Plus className="h-3 w-3" /> {t("editor.logic.add")}
         </Button>
       </div>
       {pageScope && (
         <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Available on every page
+          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> {t("editor.logic.sharedAllPages")}
         </label>
       )}
       {problem && <p role="alert" className="text-[10px] text-destructive">{problem}</p>}
@@ -212,6 +220,7 @@ function UsageList({ usages, onSelect, defaultOpen = false }: { usages: Usage[];
 }
 
 function VariableRow({ entry, onChange, onRemove, onMove, usages, onSelectUsage }: { entry: Entry<VariableDef>; onChange(def: VariableDef): boolean; onRemove(): void; onMove?: () => void; usages: Usage[]; onSelectUsage(id: string): void }) {
+  const { t } = useTranslation();
   const { name, value: def } = entry;
   const stored = formatDefault(def.type, def.default);
   const [text, setText] = useState(stored);
@@ -227,7 +236,7 @@ function VariableRow({ entry, onChange, onRemove, onMove, usages, onSelectUsage 
       <div className="flex items-center gap-1">
         <code className="min-w-0 flex-1 truncate text-[11px] font-medium">{name}</code>
         <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">{entry.label}</span>
-        {onMove && <Button variant="ghost" size="sm" className="h-6 px-1 text-[10px]" onClick={onMove}>Move to {entry.scope === "project" ? "page" : "project"}</Button>}
+        {onMove && <Button variant="ghost" size="sm" className="h-6 px-1 text-[10px]" onClick={onMove}>{entry.scope === "project" ? t("editor.logic.moveToPage") : t("editor.logic.moveToProject")}</Button>}
         <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Delete variable ${name}`} onClick={onRemove}><Trash2 className="h-3 w-3" /></Button>
       </div>
       <div className="flex items-center gap-1">
@@ -246,10 +255,10 @@ function VariableRow({ entry, onChange, onRemove, onMove, usages, onSelectUsage 
         />
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-[10px] text-muted-foreground">Keep</span>
+        <span className="text-[10px] text-muted-foreground">{t("editor.logic.keep")}</span>
         <Select value={def.lifetime ?? "page"} onValueChange={(l) => onChange({ ...def, lifetime: l as VariableDef["lifetime"] })}>
           <SelectTrigger aria-label={`${name} lifetime`} className="h-7 flex-1 text-[11px]"><SelectValue /></SelectTrigger>
-          <SelectContent>{Object.entries(LIFETIMES).map(([k, label]) => <SelectItem key={k} value={k} className="text-[11px]">{label}</SelectItem>)}</SelectContent>
+          <SelectContent>{Object.entries(LIFETIMES).map(([k, label]) => <SelectItem key={k} value={k} className="text-[11px]">{k === "page" ? t("editor.logic.lifetimePage") : k === "session" ? t("editor.logic.lifetimeSession") : k === "local" ? t("editor.logic.lifetimeLocal") : label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       {!parsed.ok && <p role="alert" className="text-[10px] text-destructive">{parsed.message}</p>}
@@ -269,6 +278,7 @@ function FlowRow({ entry, elements, variables, flows, onSteps, onRemove, onMove,
   usages: Usage[];
   onSelectUsage(id: string): void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const steps = entry.value.do;
   const issues = useMemo(() => {
@@ -287,7 +297,7 @@ function FlowRow({ entry, elements, variables, flows, onSteps, onRemove, onMove,
           <span className="text-muted-foreground">{steps.length} step{steps.length === 1 ? "" : "s"}</span>
         </button>
         <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">{entry.label}</span>
-        {onMove && <Button variant="ghost" size="sm" className="h-6 px-1 text-[10px]" onClick={onMove}>Move to {entry.scope === "project" ? "page" : "project"}</Button>}
+        {onMove && <Button variant="ghost" size="sm" className="h-6 px-1 text-[10px]" onClick={onMove}>{entry.scope === "project" ? t("editor.logic.moveToPage") : t("editor.logic.moveToProject")}</Button>}
         <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Delete flow ${entry.name}`} onClick={onRemove}><Trash2 className="h-3 w-3" /></Button>
       </div>
       {usages.length > 0 && <div className="px-2 pb-1"><UsageList usages={usages} onSelect={onSelectUsage} /></div>}

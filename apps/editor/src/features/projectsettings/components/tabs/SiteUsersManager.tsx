@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { useTranslation } from "@/features/i18n";
 import { toast } from "sonner";
 import {
   createSiteUser,
@@ -216,17 +217,18 @@ export function SiteUsersManager({
     [users],
   );
 
+  const { t } = useTranslation();
   return (
     <UserManagerView
-      title={embedded ? "Users" : "Site accounts"}
-      description="Create admin or visitor accounts, assign roles, reset passwords, and sign users out."
-      providerLabel="Built-in Auth"
+      title={embedded ? t("projectSettings.users.titleEmbedded") : t("projectSettings.users.titleSite")}
+      description={t("projectSettings.users.desc")}
+      providerLabel={t("projectSettings.users.providerBuiltIn")}
       showProviderBadge={!embedded}
       users={normalizedUsers}
       totalCount={total}
       loading={loading}
       error={error}
-      readOnlyNotice="You have read-only access to site users. Ask a project owner or editor to make changes."
+      readOnlyNotice={t("projectSettings.users.readOnly")}
       disabled={disabled}
       busyUserId={busyUserId}
       searchQuery={searchQuery}

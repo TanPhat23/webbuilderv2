@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTranslation } from "@/features/i18n";
 import { toast } from "sonner";
 import {
   Check,
@@ -215,17 +216,17 @@ export function WebhooksTab({
     }
   };
 
+  const { t } = useTranslation();
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-6">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <WebhookIcon className="size-4 text-muted-foreground" />
-            Project Webhooks
+            {t("cms.webhooks.title")}
           </h3>
           <p className="text-xs text-muted-foreground">
-            Send signed HMAC-SHA256 HTTP POST requests when collection items or
-            public forms are created, updated, or deleted.
+            {t("cms.webhooks.desc")}
           </p>
         </div>
 
@@ -262,19 +263,19 @@ export function WebhooksTab({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="wh-name" className="text-xs">
-                Name
+                {t("cms.webhooks.nameLabel")}
               </Label>
               <Input
                 id="wh-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Slack catering alerts"
+                placeholder={t("cms.webhooks.namePlaceholder")}
                 className="h-8 text-xs"
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="wh-url" className="text-xs">
-                Endpoint URL
+                {t("cms.webhooks.urlLabel")}
               </Label>
               <Input
                 id="wh-url"
@@ -286,7 +287,7 @@ export function WebhooksTab({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="wh-col" className="text-xs">
-                Collection Scope
+                {t("cms.webhooks.scopeLabel")}
               </Label>
               <Select value={collectionId} onValueChange={setCollectionId}>
                 <SelectTrigger id="wh-col" className="h-8 text-xs">
@@ -294,7 +295,7 @@ export function WebhooksTab({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="__all__">All collections</SelectItem>
+                    <SelectItem value="__all__">{t("cms.webhooks.allCollections")}</SelectItem>
                     {collections.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
@@ -331,7 +332,7 @@ export function WebhooksTab({
               className="h-8 gap-1.5 text-xs"
             >
               <Plus className="size-3.5" />
-              Add Webhook
+              {t("cms.webhooks.add")}
             </Button>
           </div>
         </form>
@@ -365,11 +366,10 @@ export function WebhooksTab({
                   <WebhookIcon className="size-5" />
                 </EmptyMedia>
                 <EmptyTitle className="text-base">
-                  No webhooks configured
+                  {t("cms.webhooks.emptyTitle")}
                 </EmptyTitle>
                 <EmptyDescription>
-                  Add a webhook above to receive signed HTTP POST notifications
-                  when collection items or public forms change.
+                  {t("cms.webhooks.emptyDesc")}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

@@ -421,14 +421,14 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                       <div className="flex w-full items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
                           <Sparkles className="size-3.5 text-primary" />
-                          {tpl.name}
+                          {t(`cms.tpl.${tpl.id}.name`)}
                         </span>
                         <span className="text-[10px] text-muted-foreground">
                           {t("cms.template.fieldsCount", { count: tpl.fields.length })}
                         </span>
                       </div>
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        {tpl.description}
+                        {t(`cms.tpl.${tpl.id}.desc`)}
                       </p>
                       <span className="mt-auto pt-1 text-[11px] font-medium text-primary">
                         {busy

@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { useTranslation } from "@/features/i18n";
 import type {
   AiCanvasContext,
   AiElementContext,
@@ -112,6 +113,7 @@ export function AiChatThread({
 }: AiChatThreadProps): ReactElement {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -121,12 +123,12 @@ export function AiChatThread({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      toast.success("Copied to clipboard");
+      toast.success(t("ai.thread.copied"));
       window.setTimeout(() => {
         setCopiedId((current) => (current === id ? null : current));
       }, 1800);
     } catch {
-      toast.error("Failed to copy to clipboard");
+      toast.error(t("ai.thread.copyFailed"));
     }
   };
 
@@ -134,7 +136,12 @@ export function AiChatThread({
     const actions = selectedElement ? ELEMENT_STARTER_ACTIONS : PAGE_STARTER_ACTIONS;
     const targetName = selectedElement
       ? selectedElement.name || selectedElement.type
-      : `${canvasContext.sectionCount} ${canvasContext.sectionCount === 1 ? "section" : "sections"}`;
+      : t(
+          canvasContext.sectionCount === 1
+            ? "ai.thread.sectionOne"
+            : "ai.thread.sectionMany",
+          { count: canvasContext.sectionCount },
+        );
 
     return (
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -142,24 +149,24 @@ export function AiChatThread({
           <div className="border-border/70 bg-muted/25 flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] text-muted-foreground">
             <span className="bg-emerald-500 size-1.5 shrink-0 rounded-full" />
             <span className="min-w-0 truncate">
-              {selectedElement ? "Selected: " : "Page: "}
+              {selectedElement ? t("ai.thread.selectedPrefix") : t("ai.thread.pagePrefix")}
               <strong className="text-foreground font-medium">{targetName}</strong>
             </span>
             <span className="text-border">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1 capitalize">
+            <span className="inline-flex shrink-0 items-center gap-1">
               <ViewportIcon viewport={canvasContext.viewport} />
-              {canvasContext.viewport}
+              {t(`ai.thread.viewport.${canvasContext.viewport}`)}
             </span>
           </div>
 
           <div className="space-y-1">
             <h2 className="text-foreground text-[15px] font-semibold tracking-tight">
-              What should we change?
+              {t("ai.thread.heading")}
             </h2>
             <p className="text-muted-foreground text-xs leading-relaxed">
               {selectedElement
-                ? "Edit the selected element, tweak the page, or adjust your theme."
-                : "Select any element to target it, or ask about the whole page."}
+                ? t("ai.thread.subheadingElement")
+                : t("ai.thread.subheadingPage")}
             </p>
           </div>
 
@@ -178,10 +185,10 @@ export function AiChatThread({
                 </span>
                 <div className="min-w-0 flex-1">
                   <span className="text-foreground block truncate text-xs font-medium">
-                    {action.label}
+                    {t(`ai.starter.${action.icon}.label`)}
                   </span>
                   <span className="text-muted-foreground block truncate text-[11px]">
-                    {action.description}
+                    {t(`ai.starter.${action.icon}.description`)}
                   </span>
                 </div>
               </button>
@@ -192,10 +199,10 @@ export function AiChatThread({
             <div className="border-primary/40 bg-primary/5 mt-auto flex items-center justify-between gap-3 rounded-xl border p-3">
               <div className="min-w-0">
                 <div className="text-foreground text-xs font-semibold">
-                  Connect an AI to start
+                  {t("ai.thread.connectTitle")}
                 </div>
                 <div className="text-muted-foreground text-[11px]">
-                  Use an API key, local CLI, or MCP agent.
+                  {t("ai.thread.connectDesc")}
                 </div>
               </div>
               <Button
@@ -204,7 +211,7 @@ export function AiChatThread({
                 className="h-7 shrink-0 px-2.5 text-xs"
                 onClick={onOpenConnectTab}
               >
-                Set up
+                {t("ai.thread.setUp")}
               </Button>
             </div>
           )}

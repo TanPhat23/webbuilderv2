@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Mail, Trash2, Loader2, Clock, CheckCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { getRoleIcon, getRoleBadgeVariant } from "./utils";
+import { useTranslation } from "@/features/i18n";
 
 interface InvitationsTableProps {
   invitations: Invitation[];
@@ -25,6 +26,7 @@ export default function InvitationsTable({
   isLoading,
   onDeleteInvitation,
 }: InvitationsTableProps) {
+  const { t } = useTranslation();
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -36,7 +38,7 @@ export default function InvitationsTable({
   if (invitations.length === 0) {
     return (
       <div className="text-center py-8 text-muted-foreground">
-        No pending invitations
+        {t("editor.collab.noPendingInvitations")}
       </div>
     );
   }
@@ -45,11 +47,11 @@ export default function InvitationsTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Email</TableHead>
-          <TableHead>Role</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Sent</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
+          <TableHead>{t("editor.collab.colEmail")}</TableHead>
+          <TableHead>{t("editor.collab.colRole")}</TableHead>
+          <TableHead>{t("editor.collab.colStatus")}</TableHead>
+          <TableHead>{t("editor.collab.colSent")}</TableHead>
+          <TableHead className="text-right">{t("editor.collab.colActions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -77,17 +79,17 @@ export default function InvitationsTable({
                 {isAccepted ? (
                   <Badge variant="default" className="bg-green-500">
                     <CheckCircle className="mr-1 h-3 w-3" />
-                    Accepted
+                    {t("editor.collab.statusAccepted")}
                   </Badge>
                 ) : isExpired ? (
                   <Badge variant="destructive">
                     <Clock className="mr-1 h-3 w-3" />
-                    Expired
+                    {t("editor.collab.statusExpired")}
                   </Badge>
                 ) : (
                   <Badge variant="secondary">
                     <Clock className="mr-1 h-3 w-3" />
-                    Pending
+                    {t("editor.collab.statusPending")}
                   </Badge>
                 )}
               </TableCell>
