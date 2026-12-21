@@ -8,16 +8,17 @@ import { ChildElements } from "../context/ChildElementLoaderContext";
 import { useCanvasElement } from "./shared/useCanvasElement";
 import {
   applyCanvasBindingText,
-  shouldHideCanvasElement,
   useResolvedCanvasBinding,
+  useShouldHideCanvasElement,
 } from "./shared/canvasCodeBindings";
 
 export default function ButtonComponent({ element: sourceElement, data }: EditorComponentProps) {
   const { rootProps, isEditing, eventsActive } = useCanvasElement(sourceElement);
   const selectedElementId = useSelectedElementId();
   const binding = useResolvedCanvasBinding(sourceElement.id, data);
+  const hidden = useShouldHideCanvasElement(sourceElement, binding, eventsActive, selectedElementId);
   if (sourceElement.type !== "Button") return null;
-  if (shouldHideCanvasElement(sourceElement, binding, eventsActive, selectedElementId)) return null;
+  if (hidden) return null;
 
   const showsCode = eventsActive || !isEditing;
   const element = applyCanvasBindingText(sourceElement, binding, showsCode);

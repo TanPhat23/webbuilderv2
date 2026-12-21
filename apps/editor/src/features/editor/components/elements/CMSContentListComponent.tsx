@@ -11,7 +11,7 @@ import { CmsItemScopeProvider, scopeForItem, useCmsItemScope } from "@webbuilder
 import { contentTypesToSchemas } from "@/features/editor/lib/code/collectionTypes";
 import type { ContentItem } from "@/features/cms/interfaces/cms.interface";
 import { useCanvasElement, CMSEmptyState, useCMSItems } from "./shared";
-import { useResolvedCanvasBinding } from "./shared/canvasCodeBindings";
+import { RepeatScopesProvider, useResolvedCanvasBinding } from "./shared/canvasCodeBindings";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 import { useApiDataSource } from "@webbuilder/site-runtime/preview/useApiItems";
 import { useAppRows } from "@/features/appdata/hooks/useAppRows";
@@ -88,20 +88,23 @@ const CMSContentListComponent = ({ element, data }: EditorComponentProps) => {
           : appTable && appRecords.length > 0
             ? appRecords
             : ONE_SAMPLE;
+    const repeatScopes = samples.map((item, index) =>
+      scopeForItem(scope, item, index, toRecord(item), repeat.params),
+    );
     return (
       <div {...rootProps} style={{ ...rootProps.style, display: "contents" }}>
         {samples.map((item, index) => {
           const record = toRecord(item);
+          const itemScope = repeatScopes[index] ?? scopeForItem(scope, item, index, record, repeat.params);
           const key =
             typeof record.id === "string" || typeof record.id === "number"
               ? record.id
               : index;
           return (
-            <CmsItemScopeProvider
-              key={key}
-              value={scopeForItem(scope, item, index, record, repeat.params)}
-            >
-              <ChildElements elements={cmsElement.elements ?? []} data={record} />
+            <CmsItemScopeProvider key={key} value={itemScope}>
+              <RepeatScopesProvider value={{ scopes: repeatScopes, index }}>
+                <ChildElements elements={cmsElement.elements ?? []} data={record} />
+              </RepeatScopesProvider>
             </CmsItemScopeProvider>
           );
         })}

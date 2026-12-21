@@ -4,7 +4,7 @@ import { resolveClientNextPath } from "../../lib/site-auth";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
 import { buildSiteHref } from "../../lib/site-routing";
 import { previewLinkProps } from "../lib/link-props";
-import { resolveContent } from "../lib/resolveContent";
+import { resolveViewContent } from "../lib/resolveContent";
 import { sanitizeTextContent } from "./TextView";
 import type { ViewProps } from "../view-props";
 
@@ -24,7 +24,7 @@ export default function ButtonView({ element, rootProps, children, data, labelPr
     isLogoutButton || isOAuthButton
       ? undefined
       : previewLinkProps(element, mode === "preview" ? siteNav : null, data);
-  const resolvedText = resolveContent(element, data, false);
+  const resolvedText = resolveViewContent(element, data, children != null);
   // The placeholder keeps an empty button visible and selectable in the editor; the live site shows nothing.
   const label = resolvedText || (children == null && mode !== "preview" ? "Button" : "");
   const html = { __html: sanitizeTextContent(label) };

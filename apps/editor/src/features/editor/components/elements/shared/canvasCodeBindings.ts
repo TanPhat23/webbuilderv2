@@ -1,7 +1,8 @@
+import { createContext, useContext } from "react";
 import { getViewChildren } from "@webbuilder/site-runtime/elements/element-children";
 import { readRepeat } from "@webbuilder/site-runtime/elements/lib/repeat";
 import { isRecord } from "@webbuilder/site-runtime/lib/guards";
-import { useCmsItemScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
+import { useCmsItemScope, type CmsScope } from "@webbuilder/site-runtime/preview/cmsItemScope";
 import {
   resolveElementBindings,
   type RuntimeElementBindings,
@@ -338,13 +339,67 @@ export function containsElementId(element: EditorElement, targetId: string): boo
   return false;
 }
 
+export interface RepeatScopesValue {
+  readonly scopes: readonly CmsScope[];
+  readonly index: number;
+}
+
+const RepeatScopesContext = createContext<RepeatScopesValue | null>(null);
+
+export const RepeatScopesProvider = RepeatScopesContext.Provider;
+
+export interface RepeatVisibilityInfo {
+  readonly index: number;
+  readonly hasVisibleSibling: boolean;
+}
+
 export function shouldHideCanvasElement(
   element: EditorElement,
   binding: RuntimeElementBindings | undefined,
   eventsActive: boolean,
   selectedElementId: string | undefined,
+  repeat?: RepeatVisibilityInfo,
 ): boolean {
   if (binding?.visible !== false) return false;
   if (eventsActive) return true;
-  return !(selectedElementId !== undefined && containsElementId(element, selectedElementId));
+  if (selectedElementId === undefined || !containsElementId(element, selectedElementId)) {
+    return true;
+  }
+  if (repeat !== undefined) {
+    return repeat.hasVisibleSibling ? true : repeat.index !== 0;
+  }
+  return false;
+}
+
+/**
+ * Determines whether a canvas element should be hidden by `codeVisible`.
+ * Inside a repeating list (`.map()`), selecting an element does not force
+ * non-matching sibling copies open when at least one sibling is visible,
+ * and reveals only the first copy when every sibling is hidden.
+ */
+export function useShouldHideCanvasElement(
+  element: EditorElement,
+  binding: RuntimeElementBindings | undefined,
+  eventsActive: boolean,
+  selectedElementId: string | undefined,
+): boolean {
+  const repeatCtx = useContext(RepeatScopesContext);
+  const rawBinding = useElementCodeBindings(element.id);
+
+  if (binding?.visible !== false) return false;
+  if (eventsActive) return true;
+  if (selectedElementId === undefined || !containsElementId(element, selectedElementId)) {
+    return true;
+  }
+  if (!repeatCtx) return false;
+
+  const hasVisibleSibling = repeatCtx.scopes.some(
+    (itemScope, siblingIndex) =>
+      siblingIndex !== repeatCtx.index &&
+      resolveElementBindings(rawBinding, undefined, itemScope)?.visible !== false,
+  );
+  return shouldHideCanvasElement(element, binding, eventsActive, selectedElementId, {
+    index: repeatCtx.index,
+    hasVisibleSibling,
+  });
 }

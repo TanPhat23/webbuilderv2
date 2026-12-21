@@ -1,7 +1,7 @@
 import React from "react";
 import type { LinkElement } from "../../types/elements";
 import { useSiteNavigationOptional } from "../context/SiteNavigationContext";
-import { resolveContent } from "../lib/resolveContent";
+import { resolveViewContent } from "../lib/resolveContent";
 import { previewLinkProps } from "../lib/link-props";
 import { sanitizeTextContent } from "./TextView";
 import type { ViewProps } from "../view-props";
@@ -27,7 +27,7 @@ export default function LinkView({
     data,
   );
   const html = {
-    __html: sanitizeTextContent(resolveContent(element, data, false)),
+    __html: sanitizeTextContent(resolveViewContent(element, data, children != null)),
   };
 
   if (link) {

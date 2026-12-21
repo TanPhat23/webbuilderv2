@@ -11,6 +11,7 @@ import {
   humanizeCodeExpression,
   isInsideRepeatingElement,
   readScopeItemId,
+  shouldHideCanvasElement,
   stripCodeTextSetting,
 } from "@/features/editor/components/elements/shared/canvasCodeBindings";
 
@@ -233,5 +234,50 @@ describe("canvasCodeBindings", () => {
     assert.equal(readScopeItemId({ item: { id: "   " } }), undefined);
     assert.equal(readScopeItemId({ item: null }), undefined);
     assert.equal(readScopeItemId({}), undefined);
+  });
+
+  test("shouldHideCanvasElement keeps hidden repeat siblings hidden when a sibling is visible", () => {
+    const heroCard = {
+      id: "hero-card",
+      pageId: "page-1",
+      type: "Link",
+      content: "",
+    } as unknown as Parameters<typeof shouldHideCanvasElement>[0];
+
+    // Outside a repeat, selecting a hidden conditional reveals it for editing.
+    assert.equal(shouldHideCanvasElement(heroCard, { visible: false }, false, "hero-card"), false);
+    // In preview/events mode, always hidden.
+    assert.equal(shouldHideCanvasElement(heroCard, { visible: false }, true, "hero-card"), true);
+    // Inside a repeat where another item (e.g. featured post) IS visible, non-matching copies stay hidden.
+    assert.equal(
+      shouldHideCanvasElement(heroCard, { visible: false }, false, "hero-card", {
+        index: 2,
+        hasVisibleSibling: true,
+      }),
+      true,
+    );
+    // Inside a repeat where ALL items are hidden, only index 0 reveals for editing.
+    assert.equal(
+      shouldHideCanvasElement(heroCard, { visible: false }, false, "hero-card", {
+        index: 0,
+        hasVisibleSibling: false,
+      }),
+      false,
+    );
+    assert.equal(
+      shouldHideCanvasElement(heroCard, { visible: false }, false, "hero-card", {
+        index: 1,
+        hasVisibleSibling: false,
+      }),
+      true,
+    );
+    // Visible item always stays visible.
+    assert.equal(
+      shouldHideCanvasElement(heroCard, { visible: true }, false, "hero-card", {
+        index: 3,
+        hasVisibleSibling: false,
+      }),
+      false,
+    );
   });
 });

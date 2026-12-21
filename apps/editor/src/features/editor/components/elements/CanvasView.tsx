@@ -18,8 +18,8 @@ import { useCanvasElement } from "./shared/useCanvasElement";
 import {
   applyCanvasBindingText,
   containsElementId,
-  shouldHideCanvasElement,
   useResolvedCanvasBinding,
+  useShouldHideCanvasElement,
 } from "./shared/canvasCodeBindings";
 import {
   useSelectedElementId,
@@ -39,6 +39,7 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
   // While editing, the canvas shows what the code computes (texts, classes, links) for the
   // item or sample around the element, but keeps hidden elements visible so they can be edited.
   const binding = useResolvedCanvasBinding(sourceElement.id, data);
+  const hidden = useShouldHideCanvasElement(sourceElement, binding, eventsActive, selectedElementId);
   const showsCode = eventsActive || !isEditing;
   const vars = useInteractionVariables();
   const condResult =
@@ -47,7 +48,7 @@ export default function CanvasView({ element: sourceElement, data }: EditorCompo
       : null;
   const View = getView(sourceElement.type);
   if (!View) return null;
-  if (shouldHideCanvasElement(sourceElement, binding, eventsActive, selectedElementId)) return null;
+  if (hidden) return null;
   if (condResult && !condResult.visible) return null;
 
   const element = applyCanvasBindingText(sourceElement, binding, showsCode);

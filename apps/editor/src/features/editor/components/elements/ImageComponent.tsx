@@ -21,8 +21,8 @@ import {
 } from "./shared";
 import {
   hasDynamicCodeProp,
-  shouldHideCanvasElement,
   useResolvedCanvasBinding,
+  useShouldHideCanvasElement,
 } from "./shared/canvasCodeBindings";
 
 /** Below this width the empty placeholder collapses to just its icon. */
@@ -55,6 +55,7 @@ const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
   const { rootProps, eventsActive } = useCanvasElement(element);
   const selectedElementId = useSelectedElementId();
   const binding = useResolvedCanvasBinding(element.id, data);
+  const hidden = useShouldHideCanvasElement(element, binding, eventsActive, selectedElementId);
   const boundSrc =
     typeof binding?.props?.src === "string" && binding.props.src.trim().length > 0
       ? binding.props.src
@@ -80,7 +81,7 @@ const ImageComponent: React.FC<EditorComponentProps> = ({ element, data }) => {
   const wrapperProps = { ...boundRootProps, ...dragHandlers };
 
   if (element.type !== "Image") return null;
-  if (shouldHideCanvasElement(element, binding, eventsActive, selectedElementId)) return null;
+  if (hidden) return null;
   if (effectiveSrc) {
     const resolvedElement =
       effectiveSrc === element.src ? element : { ...element, src: effectiveSrc };
