@@ -162,20 +162,24 @@ export async function applyCodeToOpenPage(
     finalElements = bindExtractedComponentInstances(parsed.elements, parsed.pendingInstances, createdMap);
   }
   if (!isEqual(parsed.preamble, host.getPreamble())) host.setPreamble(parsed.preamble);
+  const runtime = compilePageRuntime(parsed.runtimePreamble, finalElements);
+  // Defer persisting compiled bindings until finalElements are committed to the tree so
+  // page.codePreamble can never reference element IDs that were never flushed/saved.
+  const persistRuntime = (): void => {
+    host.persistCodeRuntime?.(
+      pageId,
+      runtime.ok
+        ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
+        : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
+    );
+  };
   if (host.playTreeChange) {
-    host.playTreeChange(before, finalElements, "code updated");
+    host.playTreeChange(before, finalElements, "code updated", persistRuntime);
   } else {
     host.replaceTree(finalElements);
+    persistRuntime();
     host.notifyChanged("code updated");
   }
-  const runtime = compilePageRuntime(parsed.runtimePreamble, finalElements);
-  // Code that cannot run still saves its source, with the last compiled code that worked, as the code view does.
-  host.persistCodeRuntime?.(
-    pageId,
-    runtime.ok
-      ? toPersistedCodePreamble(parsed.preamble, runtime.compiledJs, runtime.program)
-      : buildPersistOnCompileFailure(host.getPersistedCode?.(pageId), parsed.preamble),
-  );
   const responsiveWarnings = collectResponsiveWarnings(finalElements);
   return {
     ok: true,

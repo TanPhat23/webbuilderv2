@@ -73,6 +73,7 @@ export interface AgentHost {
     before: EditorElement[],
     next: EditorElement[],
     summary: string,
+    onComplete?: () => void,
   ): void;
   /** Synchronously flush any in-flight gradual playback before reading or mutating. */
   flushPlayback?(): void;

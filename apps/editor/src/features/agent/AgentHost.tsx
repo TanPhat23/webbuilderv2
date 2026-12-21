@@ -297,6 +297,9 @@ export function AgentHost(): null {
       openPage: async (pageId) => {
         const id = live.current.projectId;
         if (!id) return false;
+        // Commit any in-flight progressive edit before navigating so the target
+        // page's elements and codePreamble finish saving together before teardown.
+        liveEditPlayer.flush();
         const pages = await queryClient.fetchQuery({ queryKey: projectKeys.pages(id), queryFn: () => getProjectPages({ data: { projectId: id } }), staleTime: 0 });
         if (!pages.some((p: { Id: string }) => p.Id === pageId)) return false;
         // Answer first: the collaboration socket is rebuilt for the new page, and
@@ -313,7 +316,7 @@ export function AgentHost(): null {
         useAgentActivity.getState().mark(true);
         ElementStore.getState().replaceTree(next);
       },
-      playTreeChange: (before, next, summary) => {
+      playTreeChange: (before, next, summary, onComplete) => {
         useAgentActivity.getState().mark(true);
         liveEditPlayer.play({
           beforeTree: before,
@@ -321,6 +324,7 @@ export function AgentHost(): null {
           agentName: "MCP Agent",
           summary,
           onComplete: () => {
+            onComplete?.();
             useAgentActivity.getState().mark(false);
             toast("Your CLI changed the page", {
               description: summary,
