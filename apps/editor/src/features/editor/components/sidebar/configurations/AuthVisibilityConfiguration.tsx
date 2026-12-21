@@ -9,6 +9,7 @@ import {
 } from "@webbuilder/site-runtime/auth";
 import { ConfigPanel } from "./_shared";
 import { ConfigSelectInput, ConfigTextInput } from "./_shared/ConfigInputs";
+import { useTranslation } from "@/features/i18n";
 
 const AUTH_VISIBILITY_OPTIONS: ReadonlyArray<{
   readonly value: AuthVisibility;
@@ -28,10 +29,23 @@ function cloneSettingsRecord(settings: unknown): Record<string, unknown> {
 }
 
 export default function AuthVisibilityConfiguration(): React.JSX.Element | null {
+  const { t } = useTranslation();
   const selectedElement = useSelectedElement();
   const updateElement = useUpdateElement();
 
   if (!selectedElement) return null;
+
+  const authOptions = AUTH_VISIBILITY_OPTIONS.map((opt) => ({
+    value: opt.value,
+    label:
+      opt.value === "always"
+        ? t("editor.config.auth.always")
+        : opt.value === "authenticated"
+          ? t("editor.config.auth.authenticated")
+          : opt.value === "roles"
+            ? t("editor.config.auth.roles")
+            : t("editor.config.auth.guest"),
+  }));
 
   const current: AuthVisibility =
     readElementAuthVisibility(selectedElement.settings) ?? "always";
@@ -70,7 +84,7 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
     <ConfigPanel
       value="auth-visibility"
       icon={<Shield className="h-3.5 w-3.5" />}
-      title="Auth Visibility"
+      title={t("editor.config.auth.title")}
       trailing={
         current !== "always" && (
           <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
@@ -85,19 +99,19 @@ export default function AuthVisibilityConfiguration(): React.JSX.Element | null 
     >
       <ConfigSelectInput
         id="element-auth-visibility"
-        label="Show to"
-        hint="Conditionally render this element based on the visitor's Supabase Auth session or roles."
+        label={t("editor.config.auth.showTo")}
+        hint={t("editor.config.auth.showToHint")}
         value={current}
         onValueChange={handleChange}
-        options={[...AUTH_VISIBILITY_OPTIONS]}
+        options={authOptions}
         className="h-7 w-[140px] px-2 text-[11px] rounded-md"
       />
       {(current === "authenticated" || current === "roles") && (
         <ConfigTextInput
           id="element-auth-roles"
           name="authRoles"
-          label="Allowed Roles"
-          hint="Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor."
+          label={t("editor.config.auth.allowedRoles")}
+          hint={t("editor.config.auth.allowedRolesHint")}
           vertical
           value={currentRoles.join(", ")}
           onValueChange={handleRolesChange}

@@ -11,6 +11,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 export function Segmented({
   value,
@@ -80,6 +81,7 @@ export function StyleSelect({
   placeholder?: string;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const v = sp.values[k];
   const inherited = sp.inherited[k];
   return (
@@ -88,8 +90,8 @@ export function StyleSelect({
         <button
           type="button"
           disabled={sp.disabled}
-          aria-label={`Clear ${label} override`}
-          title="Clear breakpoint override"
+          aria-label={t("editor.style.controls.clearOverride", { label })}
+          title={t("editor.style.controls.clearBreakpointOverride")}
           onClick={() => sp.clear([k])}
           className="absolute -left-1 top-1/2 z-1 size-1.5 -translate-y-1/2 rounded-full bg-sky-500"
         />

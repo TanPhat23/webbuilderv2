@@ -27,6 +27,7 @@ import {
   settingUpdater,
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Video,
   Settings2,
@@ -48,6 +49,7 @@ const OBJECT_FIT_OPTIONS = [
 ] as const;
 
 export default function VideoConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -74,7 +76,7 @@ export default function VideoConfiguration() {
     <ConfigPanel
       value="video-settings"
       icon={<Video className="h-3.5 w-3.5" />}
-      title="Video Settings"
+      title={t("cfg.video.title")}
       trailing={
         hasSrc && (
           <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-mono text-emerald-600 dark:text-emerald-400">
@@ -91,13 +93,13 @@ export default function VideoConfiguration() {
         {/* ── Source ── */}
         <AccordionSection
           value="source"
-          title="Source"
+          title={t("cfg.audio.source")}
           icon={<Settings2 />}
           nested
         >
           {/* Video URL */}
           <ConfigField
-            label="Source URL"
+            label={t("cfg.audio.sourceUrl")}
             htmlFor="video-src"
             hint="URL of the video file. Supports MP4, WebM, and OGG formats."
             vertical
@@ -124,7 +126,7 @@ export default function VideoConfiguration() {
                     : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
                 )}
               >
-                {isExternalUrl ? "External source" : "Local source"}
+                {isExternalUrl ? t("cfg.audio.externalSource") : t("cfg.audio.localSource")}
               </span>
             </div>
           )}
@@ -133,7 +135,7 @@ export default function VideoConfiguration() {
 
           {/* Poster */}
           <ConfigField
-            label="Poster"
+            label={t("cfg.video.poster")}
             htmlFor="video-poster"
             hint="Image URL displayed before the video plays. Acts as a thumbnail preview."
             vertical
@@ -153,7 +155,7 @@ export default function VideoConfiguration() {
             <div className="flex items-center gap-1.5 pl-0.5 animate-in fade-in-0 duration-150">
               <ImageIcon className="h-3 w-3 text-muted-foreground/40" />
               <span className="text-[10px] text-muted-foreground/50">
-                Poster image set
+                {t("cfg.video.posterSet")}
               </span>
             </div>
           )}
@@ -166,7 +168,7 @@ export default function VideoConfiguration() {
           updateSetting={updateSetting}
           extraPlaybackFields={
             <ConfigField
-              label="Plays inline"
+              label={t("cfg.video.playsInline")}
               htmlFor="video-playsInline"
               hint="Play the video inline on mobile instead of fullscreen. Important for iOS Safari."
             >
@@ -185,13 +187,13 @@ export default function VideoConfiguration() {
         {/* ── Display ── */}
         <AccordionSection
           value="display"
-          title="Display"
+          title={t("cfg.video.display")}
           icon={<Monitor />}
           nested
         >
           {/* Object Fit */}
           <ConfigField
-            label="Object fit"
+            label={t("cfg.video.objectFit")}
             htmlFor="video-objectFit"
             hint="How the video is resized to fit its container."
           >

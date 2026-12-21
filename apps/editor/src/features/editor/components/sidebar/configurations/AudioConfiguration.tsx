@@ -17,12 +17,14 @@ import {
   settingUpdater,
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Volume2,
   Settings2,
 } from "lucide-react";
 
 export default function AudioConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -48,7 +50,7 @@ export default function AudioConfiguration() {
     <ConfigPanel
       value="audio-settings"
       icon={<Volume2 className="h-3.5 w-3.5" />}
-      title="Audio Settings"
+      title={t("cfg.audio.title")}
       trailing={
         hasSrc && (
           <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-mono text-emerald-600 dark:text-emerald-400">
@@ -65,13 +67,13 @@ export default function AudioConfiguration() {
         {/* ── Source ── */}
         <AccordionSection
           value="source"
-          title="Source"
+          title={t("cfg.audio.source")}
           icon={<Settings2 />}
           nested
         >
           {/* Audio URL */}
           <ConfigField
-            label="Source URL"
+            label={t("cfg.audio.sourceUrl")}
             htmlFor="audio-src"
             hint="URL of the audio file. Supports MP3, WAV, OGG, and AAC formats."
             vertical
@@ -98,7 +100,7 @@ export default function AudioConfiguration() {
                     : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
                 )}
               >
-                {isExternalUrl ? "External source" : "Local source"}
+                {isExternalUrl ? t("cfg.audio.externalSource") : t("cfg.audio.localSource")}
               </span>
             </div>
           )}

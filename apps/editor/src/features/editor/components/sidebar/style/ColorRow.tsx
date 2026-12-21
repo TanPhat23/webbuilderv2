@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { joinColorAlpha, splitColorAlpha } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 /** Swatch (native picker) · hex/raw text · alpha %. Non-hex values pass through unchanged. */
 export function ColorRow({
@@ -13,6 +14,7 @@ export function ColorRow({
   k: string;
   label: string;
 }) {
+  const { t } = useTranslation();
   const value = sp.values[k] as string | undefined;
   const inherited = sp.inherited[k] as string | undefined;
   const { hex, alpha, raw } = splitColorAlpha(value);
@@ -35,8 +37,8 @@ export function ColorRow({
       {overridden && (
         <button
           type="button"
-          aria-label={`Clear ${label} override`}
-          title="Set at this breakpoint. Click to clear."
+          aria-label={t("editor.style.color.clearOverride", { label })}
+          title={t("editor.style.color.setAtBreakpoint")}
           disabled={sp.disabled}
           onClick={() => sp.clear([k])}
           className="absolute -left-1 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-sky-500"
@@ -49,7 +51,7 @@ export function ColorRow({
       >
         <input
           type="color"
-          aria-label={`${label} picker`}
+          aria-label={t("editor.style.color.pickerAria", { label })}
           disabled={sp.disabled}
           value={hex ?? "#000000"}
           onChange={(e) => sp.set(k, joinColorAlpha(e.target.value, alpha))}
@@ -60,7 +62,7 @@ export function ColorRow({
         aria-label={label}
         disabled={sp.disabled}
         value={draft}
-        placeholder={inherited ?? "None"}
+        placeholder={inherited ?? t("editor.style.color.none")}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={(e) => commitText(e.target.value)}
         onKeyDown={(e) =>
@@ -69,8 +71,8 @@ export function ColorRow({
         className="h-full min-w-0 flex-1 bg-transparent font-sans text-xs outline-none placeholder:normal-case placeholder:text-muted-foreground/50"
       />
       <input
-        aria-label={`${label} opacity`}
-        title={hex ? "Opacity %" : "Opacity applies to hex colours only"}
+        aria-label={t("editor.style.color.opacityAria", { label })}
+        title={hex ? t("editor.style.color.opacityPct") : t("editor.style.color.opacityHexOnly")}
         disabled={sp.disabled || !hex}
         defaultValue={alpha}
         key={`${raw}-${alpha}`}

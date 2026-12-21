@@ -284,6 +284,47 @@ export const editorEn = {
 
   "editor.style.advanced.tailwindClasses": "Tailwind classes",
   "editor.style.advanced.importCss": "Import CSS (project-wide)",
+
+  "editor.style.tailwind.ariaLabel": "Tailwind classes",
+  "editor.style.tailwind.overrideHint": "{{count}} {{unit}} · overrides the fields above",
+  "editor.style.tailwind.classSingular": "class",
+  "editor.style.tailwind.classPlural": "classes",
+
+  "editor.style.alignment.ariaLabel": "Child alignment",
+  "editor.style.alignment.cellAria": "Align {{row}}, justify {{col}}",
+
+  "editor.style.color.clearOverride": "Clear {{label}} override",
+  "editor.style.color.setAtBreakpoint": "Set at this breakpoint. Click to clear.",
+  "editor.style.color.pickerAria": "{{label}} picker",
+  "editor.style.color.none": "None",
+  "editor.style.color.opacityAria": "{{label}} opacity",
+  "editor.style.color.opacityPct": "Opacity %",
+  "editor.style.color.opacityHexOnly": "Opacity applies to hex colours only",
+
+  "editor.style.section.add": "Add {{name}}",
+  "editor.style.section.remove": "Remove {{name}}",
+
+  "editor.style.controls.clearOverride": "Clear {{label}} override",
+  "editor.style.controls.clearBreakpointOverride": "Clear breakpoint override",
+
+  "editor.config.heading.title": "Heading Settings",
+  "editor.config.heading.levelSection": "Level",
+  "editor.config.heading.levelLabel": "Heading level",
+  "editor.config.heading.levelHint": "Sets the semantic heading tag (h1–h6). Use h1 for page titles and progressively smaller levels for sub-sections. Proper heading hierarchy improves accessibility and SEO.",
+  "editor.config.heading.h1Hint": "Use only one h1 per page for best SEO",
+  "editor.config.heading.rendersAs": "Renders as <{{tag}}> in the document",
+
+  "editor.config.image.title": "Image",
+
+  "editor.config.auth.title": "Auth Visibility",
+  "editor.config.auth.showTo": "Show to",
+  "editor.config.auth.showToHint": "Conditionally render this element based on the visitor's Supabase Auth session or roles.",
+  "editor.config.auth.always": "Always visible",
+  "editor.config.auth.authenticated": "Signed-in only",
+  "editor.config.auth.roles": "Specific roles",
+  "editor.config.auth.guest": "Guests only",
+  "editor.config.auth.allowedRoles": "Allowed Roles",
+  "editor.config.auth.allowedRolesHint": "Comma-separated roles from Supabase app_metadata. Leave blank for any signed-in visitor.",
 } satisfies MessageDictionary;
 
 export const editorVi = {
@@ -570,4 +611,45 @@ export const editorVi = {
 
   "editor.style.advanced.tailwindClasses": "Lớp Tailwind",
   "editor.style.advanced.importCss": "Nhập CSS (toàn dự án)",
+
+  "editor.style.tailwind.ariaLabel": "Lớp Tailwind",
+  "editor.style.tailwind.overrideHint": "{{count}} {{unit}} · ghi đè các trường phía trên",
+  "editor.style.tailwind.classSingular": "lớp",
+  "editor.style.tailwind.classPlural": "lớp",
+
+  "editor.style.alignment.ariaLabel": "Căn chỉnh phần tử con",
+  "editor.style.alignment.cellAria": "Căn dọc {{row}}, căn ngang {{col}}",
+
+  "editor.style.color.clearOverride": "Xóa ghi đè {{label}}",
+  "editor.style.color.setAtBreakpoint": "Đã đặt ở điểm ngắt này. Nhấn để xóa.",
+  "editor.style.color.pickerAria": "Bộ chọn {{label}}",
+  "editor.style.color.none": "Không",
+  "editor.style.color.opacityAria": "Độ mờ {{label}}",
+  "editor.style.color.opacityPct": "Độ mờ %",
+  "editor.style.color.opacityHexOnly": "Độ mờ chỉ áp dụng cho màu hex",
+
+  "editor.style.section.add": "Thêm {{name}}",
+  "editor.style.section.remove": "Xóa {{name}}",
+
+  "editor.style.controls.clearOverride": "Xóa ghi đè {{label}}",
+  "editor.style.controls.clearBreakpointOverride": "Xóa ghi đè điểm ngắt",
+
+  "editor.config.heading.title": "Cài đặt tiêu đề",
+  "editor.config.heading.levelSection": "Cấp độ",
+  "editor.config.heading.levelLabel": "Cấp độ tiêu đề",
+  "editor.config.heading.levelHint": "Đặt thẻ tiêu đề ngữ nghĩa (h1–h6). Dùng h1 cho tiêu đề trang và các cấp nhỏ dần cho mục con để cải thiện SEO và khả năng truy cập.",
+  "editor.config.heading.h1Hint": "Chỉ nên dùng một thẻ h1 mỗi trang để tối ưu SEO",
+  "editor.config.heading.rendersAs": "Hiển thị dưới dạng <{{tag}}> trong tài liệu",
+
+  "editor.config.image.title": "Hình ảnh",
+
+  "editor.config.auth.title": "Hiển thị theo quyền đăng nhập",
+  "editor.config.auth.showTo": "Hiển thị cho",
+  "editor.config.auth.showToHint": "Hiển thị phần tử này theo phiên đăng nhập hoặc vai trò của khách truy cập.",
+  "editor.config.auth.always": "Luôn hiển thị",
+  "editor.config.auth.authenticated": "Chỉ người đã đăng nhập",
+  "editor.config.auth.roles": "Vai trò cụ thể",
+  "editor.config.auth.guest": "Chỉ khách",
+  "editor.config.auth.allowedRoles": "Vai trò được phép",
+  "editor.config.auth.allowedRolesHint": "Danh sách vai trò cách nhau bằng dấu phẩy. Để trống cho mọi người dùng đã đăng nhập.",
 } satisfies Readonly<Record<keyof typeof editorEn, string>>;

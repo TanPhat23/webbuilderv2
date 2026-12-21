@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { useSelectedElement, useUpdateElement } from "@/features/editor";
+import { useTranslation } from "@/features/i18n";
 
 export default function TailwindClassesEditor({
   disabled,
 }: {
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const element = useSelectedElement();
   const [value, setValue] = useState(element?.tailwindStyles ?? "");
@@ -42,7 +44,7 @@ export default function TailwindClassesEditor({
   return (
     <div className="flex flex-col gap-1">
       <Textarea
-        aria-label="Tailwind classes"
+        aria-label={t("editor.style.tailwind.ariaLabel")}
         value={value}
         disabled={disabled}
         onChange={handleChange}
@@ -58,7 +60,13 @@ export default function TailwindClassesEditor({
         className="min-h-[64px] resize-y rounded-[5px] border-transparent bg-muted/50 font-mono text-[11px]! leading-relaxed shadow-none"
       />
       <p className="text-[10px] text-muted-foreground">
-        {count} {count === 1 ? "class" : "classes"} · overrides the fields above
+        {t("editor.style.tailwind.overrideHint", {
+          count,
+          unit:
+            count === 1
+              ? t("editor.style.tailwind.classSingular")
+              : t("editor.style.tailwind.classPlural"),
+        })}
       </p>
     </div>
   );

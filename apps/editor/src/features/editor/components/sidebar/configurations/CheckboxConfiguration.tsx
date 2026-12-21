@@ -7,12 +7,14 @@ import {
 import { looseSettingUpdater } from "./_shared";
 import { ChoiceConfigurationShell } from "./_shared/ChoiceConfigurationSection";
 import { ConfigSwitch } from "./_shared/ConfigInputs";
+import { useTranslation } from "@/features/i18n";
 import {
   CheckSquare,
   MinusSquare,
 } from "lucide-react";
 
 export default function CheckboxConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -33,7 +35,7 @@ export default function CheckboxConfiguration() {
     <ChoiceConfigurationShell
       idPrefix="checkbox"
       accordionValue="checkbox-settings"
-      title="Checkbox Settings"
+      title={t("sidebar.checkbox.title")}
       icon={<CheckSquare className="h-3.5 w-3.5" />}
       stateIcon={<CheckSquare />}
       settings={settings}
@@ -44,13 +46,13 @@ export default function CheckboxConfiguration() {
       valuePlaceholder="on"
       labelHint="Visible label text displayed next to the checkbox. Clicking the label also toggles the checkbox."
       labelPlaceholder="Accept terms"
-      defaultCheckedLabel="Default checked"
+      defaultCheckedLabel={t("sidebar.checkbox.defaultChecked")}
       defaultCheckedHint="Whether the checkbox is initially checked when the page loads."
       requiredHint="The checkbox must be checked for the form to be submitted. Commonly used for terms & conditions."
       disabledHint="Prevents all interaction and dims the checkbox. The value is NOT submitted with the form."
       extraStateFields={
         <ConfigSwitch
-          label="Indeterminate"
+          label={t("sidebar.checkbox.indeterminate")}
           id="checkbox-indeterminate"
           hint="Show the checkbox in an indeterminate (mixed) state. Typically used for 'select all' checkboxes where only some children are checked."
           checked={!!settings.indeterminate}
@@ -62,18 +64,18 @@ export default function CheckboxConfiguration() {
           {settings.defaultChecked && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
               <CheckSquare className="h-2.5 w-2.5" />
-              checked
+              {t("sidebar.checkbox.stateChecked")}
             </span>
           )}
           {settings.indeterminate && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-600 dark:text-amber-400">
               <MinusSquare className="h-2.5 w-2.5" />
-              indeterminate
+              {t("sidebar.checkbox.stateIndeterminate")}
             </span>
           )}
           {!settings.defaultChecked && !settings.indeterminate && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
-              unchecked
+              {t("sidebar.checkbox.stateUnchecked")}
             </span>
           )}
         </div>

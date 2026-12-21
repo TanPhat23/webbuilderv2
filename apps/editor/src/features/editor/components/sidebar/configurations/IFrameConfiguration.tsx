@@ -27,6 +27,7 @@ import {
   settingUpdater,
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Globe,
   Settings2,
@@ -97,6 +98,7 @@ const REFERRER_POLICY_OPTIONS = [
 ] as const;
 
 export default function IFrameConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -149,7 +151,7 @@ export default function IFrameConfiguration() {
     <ConfigPanel
       value="iframe-settings"
       icon={<Globe className="h-3.5 w-3.5" />}
-      title="IFrame Settings"
+      title={t("cfg.iframe.title")}
       trailing={
         hasSrc && <CheckCircle2 className="h-3 w-3 text-emerald-500/60" />
       }
@@ -162,13 +164,13 @@ export default function IFrameConfiguration() {
         {/* ── Source ── */}
         <AccordionSection
           value="source"
-          title="Source"
+          title={t("cfg.iframe.source")}
           icon={<Settings2 />}
           nested
         >
           {/* Source URL */}
           <ConfigField
-            label="Source URL"
+            label={t("cfg.iframe.sourceUrl")}
             htmlFor="iframe-src"
             hint="The URL of the page to embed. Must be a valid URL that allows embedding (not blocked by X-Frame-Options or CSP)."
             vertical

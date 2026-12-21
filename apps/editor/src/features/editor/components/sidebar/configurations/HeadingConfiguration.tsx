@@ -14,6 +14,7 @@ import {
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { Heading, Type } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 interface HeadingLevelOption {
   value: 1 | 2 | 3 | 4 | 5 | 6;
@@ -69,6 +70,7 @@ const HEADING_LEVEL_OPTIONS: HeadingLevelOption[] = [
 ];
 
 export default function HeadingConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -94,7 +96,7 @@ export default function HeadingConfiguration() {
     <ConfigPanel
       value="heading-settings"
       icon={<Heading className="h-3.5 w-3.5" />}
-      title="Heading Settings"
+      title={t("editor.config.heading.title")}
       trailing={
         <span className="inline-flex items-center rounded-full bg-muted/60 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground uppercase">
           {currentOption.tag}
@@ -103,12 +105,12 @@ export default function HeadingConfiguration() {
     >
       <div className="flex flex-col gap-3">
         <ConfigSection
-          title="Level"
+          title={t("editor.config.heading.levelSection")}
           icon={<Type className="h-3 w-3" />}
         >
           <ConfigField
-            label="Heading level"
-            hint="Sets the semantic heading tag (h1–h6). Use h1 for page titles and progressively smaller levels for sub-sections. Proper heading hierarchy improves accessibility and SEO."
+            label={t("editor.config.heading.levelLabel")}
+            hint={t("editor.config.heading.levelHint")}
             vertical
           >
             <div className="grid grid-cols-6 gap-1 w-full">
@@ -157,8 +159,8 @@ export default function HeadingConfiguration() {
             <Heading className="h-3 w-3 text-muted-foreground/40" />
             <span className="text-[10px] text-muted-foreground/50 leading-tight">
               {currentLevel === 1
-                ? "Use only one h1 per page for best SEO"
-                : `Renders as <${currentOption.tag}> in the document`}
+                ? t("editor.config.heading.h1Hint")
+                : t("editor.config.heading.rendersAs", { tag: currentOption.tag })}
             </span>
           </div>
         </ConfigSection>

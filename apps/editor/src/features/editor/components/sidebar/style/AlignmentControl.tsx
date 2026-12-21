@@ -1,17 +1,19 @@
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 const POSITIONS = ["flex-start", "center", "flex-end"] as const;
 const NAMES = ["start", "center", "end"];
 
 export function AlignmentControl({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const justify =
     sp.values.justifyContent ?? sp.inherited.justifyContent ?? "flex-start";
   const align = sp.values.alignItems ?? sp.inherited.alignItems ?? "stretch";
   return (
     <div
       role="group"
-      aria-label="Child alignment"
+      aria-label={t("editor.style.alignment.ariaLabel")}
       className="grid size-[68px] shrink-0 grid-cols-3 rounded-[5px] border border-border/60 bg-muted/30 p-1"
     >
       {POSITIONS.flatMap((a, row) =>
@@ -20,7 +22,10 @@ export function AlignmentControl({ sp }: { sp: StyleProps }) {
             key={`${a}:${j}`}
             type="button"
             disabled={sp.disabled}
-            aria-label={`Align ${NAMES[row]}, justify ${NAMES[col]}`}
+            aria-label={t("editor.style.alignment.cellAria", {
+              row: NAMES[row],
+              col: NAMES[col],
+            })}
             aria-pressed={justify === j && align === a}
             onClick={() => sp.setMany({ justifyContent: j, alignItems: a })}
             className={cn(

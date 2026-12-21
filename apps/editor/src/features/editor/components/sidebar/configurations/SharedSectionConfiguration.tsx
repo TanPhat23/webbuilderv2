@@ -4,31 +4,35 @@ import {
 } from "@/components/ui/select";
 import { useSharedSectionControls } from "@/features/editor/hooks/useSharedSectionControls";
 import { ConfigField, ConfigPanel } from "./_shared";
+import { useTranslation } from "@/features/i18n";
 
 export default function SharedSectionConfiguration() {
+  const { t } = useTranslation();
   const {
     isRootSection, canEdit, value, available, linkedId, isLoading, isError, setSharedSection,
   } = useSharedSectionControls();
   if (!isRootSection) {
-    return <p className="text-xs text-muted-foreground">Only top-level sections can be shared.</p>;
+    return <p className="text-xs text-muted-foreground">{t("cfg.sharedSection.onlyRoot")}</p>;
   }
 
   return (
-    <ConfigPanel value="shared-section" title="Shared section" icon={<Component className="size-3.5" />}>
-      <ConfigField label="Use section as" htmlFor="section-sharing" vertical>
+    <ConfigPanel value="shared-section" title={t("cfg.sharedSection.title")} icon={<Component className="size-3.5" />}>
+      <ConfigField label={t("cfg.sharedSection.useAs")} htmlFor="section-sharing" vertical>
         <Select value={value} onValueChange={setSharedSection} disabled={!canEdit}>
           <SelectTrigger id="section-sharing" className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectItem value="local">This page only</SelectItem>
-              <SelectItem value="header">Share as header</SelectItem>
-              <SelectItem value="footer">Share as footer</SelectItem>
+              <SelectItem value="local">{t("cfg.sharedSection.local")}</SelectItem>
+              <SelectItem value="header">{t("cfg.sharedSection.header")}</SelectItem>
+              <SelectItem value="footer">{t("cfg.sharedSection.footer")}</SelectItem>
             </SelectGroup>
             {(linkedId || available.length > 0) && (
               <SelectGroup>
-                <SelectLabel>Link to a shared section</SelectLabel>
+                <SelectLabel>{t("cfg.sharedSection.linkGroup")}</SelectLabel>
                 {linkedId && !available.some(({ id }) => id === linkedId) && (
-                  <SelectItem value={value} disabled>{isLoading ? "Loading source…" : "Source unavailable"}</SelectItem>
+                  <SelectItem value={value} disabled>
+                    {isLoading ? t("cfg.sharedSection.loading") : t("cfg.sharedSection.unavailable")}
+                  </SelectItem>
                 )}
                 {available.map((source) => (
                   <SelectItem key={source.id} value={source.value}>{source.label}</SelectItem>
@@ -39,12 +43,12 @@ export default function SharedSectionConfiguration() {
         </Select>
       </ConfigField>
       {isError ? (
-        <p className="mt-2 text-xs text-destructive" role="status">Shared sections could not be loaded.</p>
+        <p className="mt-2 text-xs text-destructive" role="status">{t("cfg.sharedSection.error")}</p>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
           {linkedId
-            ? "Edit the source to update this section. Choose This page only to restore the local content."
-            : "Share a section so other pages can use it, or link this section to an existing source."}
+            ? t("cfg.sharedSection.linkedHint")
+            : t("cfg.sharedSection.defaultHint")}
         </p>
       )}
     </ConfigPanel>

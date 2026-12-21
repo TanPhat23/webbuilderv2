@@ -1,5 +1,6 @@
 import React from "react";
 import { Minus, Plus } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 /** A Style-tab section: title row, optional +/− toggle, and the body when on. */
 export function Section({
@@ -15,6 +16,7 @@ export function Section({
   disabled?: boolean;
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const on = optional ? optional.on : true;
   return (
     <section className="border-b border-border/45 px-3 py-3 last:border-b-0">
@@ -34,13 +36,13 @@ export function Section({
             type="button"
             aria-label={
               on
-                ? `Remove ${title.toLowerCase()}`
-                : `Add ${title.toLowerCase()}`
+                ? t("editor.style.section.remove", { name: title.toLowerCase() })
+                : t("editor.style.section.add", { name: title.toLowerCase() })
             }
             title={
               on
-                ? `Remove ${title.toLowerCase()}`
-                : `Add ${title.toLowerCase()}`
+                ? t("editor.style.section.remove", { name: title.toLowerCase() })
+                : t("editor.style.section.add", { name: title.toLowerCase() })
             }
             onClick={on ? optional.onRemove : optional.onAdd}
             className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"

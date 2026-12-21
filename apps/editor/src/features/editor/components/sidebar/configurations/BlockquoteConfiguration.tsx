@@ -14,6 +14,7 @@ import {
   SectionDivider,
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Quote,
   ExternalLink,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 
 export default function BlockquoteConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -48,22 +50,22 @@ export default function BlockquoteConfiguration() {
     <ConfigPanel
       value="blockquote-settings"
       icon={<Quote className="h-3.5 w-3.5" />}
-      title="Blockquote Settings"
+      title={t("cfg.blockquote.title")}
       trailing={
         hasCite && (
           <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-mono text-emerald-600 dark:text-emerald-400">
-            cited
+            {t("cfg.blockquote.cited")}
           </span>
         )
       }
     >
       <div className="flex flex-col gap-3">
         <ConfigSection
-          title="Citation"
+          title={t("cfg.blockquote.citation")}
           icon={<BookOpen className="h-3 w-3" />}
         >
           <ConfigField
-            label="Source URL"
+            label={t("cfg.blockquote.sourceUrl")}
             htmlFor="blockquote-cite"
             hint="The URL of the source document or message that the quote is taken from. This is used by search engines and assistive technologies to attribute the quote. It does not render visually — use content text for visible attribution."
             vertical

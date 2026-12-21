@@ -6,12 +6,14 @@ import {
 } from "@/features/editor";
 import { ChoiceConfigurationShell } from "./_shared/ChoiceConfigurationSection";
 import { looseSettingUpdater } from "./_shared";
+import { useTranslation } from "@/features/i18n";
 import {
   Circle,
   CircleDot,
 } from "lucide-react";
 
 export default function RadioConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -32,7 +34,7 @@ export default function RadioConfiguration() {
     <ChoiceConfigurationShell
       idPrefix="radio"
       accordionValue="radio-settings"
-      title="Radio Settings"
+      title={t("sidebar.radio.title")}
       icon={<Circle className="h-3.5 w-3.5" />}
       stateIcon={<CircleDot />}
       settings={settings}
@@ -43,7 +45,7 @@ export default function RadioConfiguration() {
       valuePlaceholder="option-1"
       labelHint="Visible label text displayed next to the radio button. Clicking the label also selects the radio."
       labelPlaceholder="Option label"
-      defaultCheckedLabel="Default selected"
+      defaultCheckedLabel={t("sidebar.radio.defaultSelected")}
       defaultCheckedHint="Whether this radio button is initially selected when the page loads. Only one radio in a group should be default-selected."
       requiredHint="At least one radio button in the group must be selected for the form to be submitted."
       disabledHint="Prevents all interaction and dims the radio button. The value is NOT submitted with the form."
@@ -62,12 +64,12 @@ export default function RadioConfiguration() {
           {settings.defaultChecked ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
               <CircleDot className="h-2.5 w-2.5" />
-              selected
+              {t("sidebar.radio.stateSelected")}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
               <Circle className="h-2.5 w-2.5" />
-              unselected
+              {t("sidebar.radio.stateUnselected")}
             </span>
           )}
         </div>

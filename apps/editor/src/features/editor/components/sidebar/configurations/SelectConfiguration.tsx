@@ -23,8 +23,10 @@ import {
 } from "../../../lib/selectOptions";
 import { ConfigEmpty, ConfigPanel, SectionDivider } from "./_shared";
 import { SelectOptionRow, SelectStateToggles } from "./SelectOptionRow";
+import { useTranslation } from "@/features/i18n";
 
 export const SelectConfigurationAccordion = () => {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -58,7 +60,7 @@ export const SelectConfigurationAccordion = () => {
     <ConfigPanel
       value="select-settings"
       icon={<ListFilter className="h-3.5 w-3.5" />}
-      title="Select Options"
+      title={t("sidebar.select.title")}
       trailing={
         options.length > 0 && (
           <Badge
@@ -80,10 +82,12 @@ export const SelectConfigurationAccordion = () => {
 
         <div className="flex items-center justify-between px-0.5">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 select-none">
-            Options
+            {t("sidebar.select.options")}
           </span>
           <span className="text-[10px] text-muted-foreground/50 font-mono tabular-nums">
-            {options.length} {options.length === 1 ? "item" : "items"}
+            {t(options.length === 1 ? "sidebar.select.itemOne" : "sidebar.select.itemMany", {
+              count: options.length,
+            })}
           </span>
         </div>
 
@@ -96,18 +100,18 @@ export const SelectConfigurationAccordion = () => {
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-[11px]">
-                Default selected option
+                {t("sidebar.select.defaultOption")}
               </TooltipContent>
             </Tooltip>
           </div>
           <span className="text-[10px] font-medium text-muted-foreground/50 uppercase tracking-wider">
-            Label
+            {t("sidebar.select.label")}
           </span>
           <span className="text-[10px] font-medium text-muted-foreground/50 uppercase tracking-wider">
-            Value
+            {t("sidebar.select.value")}
           </span>
           <span className="text-[10px] font-medium text-muted-foreground/50 uppercase tracking-wider text-center">
-            Actions
+            {t("sidebar.select.actions")}
           </span>
         </div>
 

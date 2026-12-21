@@ -23,6 +23,7 @@ import {
   SectionDivider,
 } from "./_shared";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Code,
   Settings2,
@@ -68,6 +69,7 @@ const LANGUAGE_OPTIONS: LanguageOption[] = [
 ];
 
 export default function CodeConfiguration() {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -98,7 +100,7 @@ export default function CodeConfiguration() {
     <ConfigPanel
       value="code-settings"
       icon={<Code className="h-3.5 w-3.5" />}
-      title="Code Settings"
+      title={t("cfg.code.title")}
       trailing={
         currentLanguage && (
           <span className="inline-flex items-center rounded-full bg-muted/60 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground">
@@ -109,11 +111,11 @@ export default function CodeConfiguration() {
     >
       <div className="flex flex-col gap-3">
         <ConfigSection
-          title="Language"
+          title={t("cfg.code.language")}
           icon={<FileCode2 className="h-3 w-3" />}
         >
           <ConfigField
-            label="Language"
+            label={t("cfg.code.language")}
             htmlFor="code-language"
             hint="The programming language of the code block. Used for syntax highlighting and semantic markup. Sets a class like 'language-javascript' on the element."
           >
@@ -125,7 +127,7 @@ export default function CodeConfiguration() {
                 id="code-language"
                 className="h-7 w-[130px] px-2 text-[11px] rounded-md"
               >
-                <SelectValue placeholder="Select..." />
+                <SelectValue placeholder={t("cfg.code.languagePlaceholder")} />
               </SelectTrigger>
               <SelectContent className="max-h-[240px]">
                 {LANGUAGE_OPTIONS.map((opt) => (
@@ -143,7 +145,7 @@ export default function CodeConfiguration() {
             <span className="text-[10px] text-muted-foreground/50 leading-tight">
               {currentLanguage
                 ? `Syntax: ${currentLanguageOption.label} — class="language-${currentLanguage}"`
-                : "No language set — rendered as generic code"}
+                : t("cfg.code.noLanguage")}
             </span>
           </div>
         </ConfigSection>
@@ -151,11 +153,11 @@ export default function CodeConfiguration() {
         <SectionDivider />
 
         <ConfigSection
-          title="Display"
+          title={t("cfg.code.display")}
           icon={<Settings2 className="h-3 w-3" />}
         >
           <ConfigField
-            label="Preformatted"
+            label={t("cfg.code.preformatted")}
             htmlFor="code-preformatted"
             hint="Wrap the code element inside a <pre> tag. This preserves whitespace, line breaks, and indentation exactly as written. Enable this for multi-line code blocks; disable for inline code snippets."
           >

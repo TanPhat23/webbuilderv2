@@ -11,8 +11,10 @@ import {
   ImagePreviewSection,
 } from "./ImageSettingsSections";
 import { ImageSourceTabs } from "./ImageSourceTabs";
+import { useTranslation } from "@/features/i18n";
 
 export const ImageConfiguration = () => {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const selectedElement = useSelectedElement();
 
@@ -38,7 +40,7 @@ export const ImageConfiguration = () => {
     <ConfigPanel
       value="image-settings"
       icon={<ImageIcon className="h-3.5 w-3.5" />}
-      title="Image"
+      title={t("editor.config.image.title")}
       trailing={
         hasImage && <CheckCircle2 className="h-3 w-3 text-emerald-500/60" />
       }
