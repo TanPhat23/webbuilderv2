@@ -15,14 +15,16 @@ import {
   SHADOW_PRESETS,
 } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 export function ShadowSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const current = sp.values.boxShadow as string | undefined;
   const preset =
     SHADOW_PRESETS.find((p) => p.value === current)?.id ?? "custom";
   return (
     <Section
-      title="Shadow"
+      title={t("editor.style.section.shadow")}
       disabled={sp.disabled}
       optional={{
         on: isSectionOn(sp.values, "shadow"),
@@ -39,7 +41,7 @@ export function ShadowSection({ sp }: { sp: StyleProps }) {
         }}
       >
         <SelectTrigger
-          aria-label="Shadow preset"
+          aria-label={t("editor.style.shadow.preset")}
           className="h-[26px]! rounded-[5px] border-transparent bg-muted/50 px-2! text-[11px]! shadow-none"
         >
           <SelectValue />
@@ -52,7 +54,7 @@ export function ShadowSection({ sp }: { sp: StyleProps }) {
               </SelectItem>
             ))}
             <SelectItem value="custom" disabled className="text-xs">
-              Custom
+              {t("editor.style.shadow.custom")}
             </SelectItem>
           </SelectGroup>
         </SelectContent>

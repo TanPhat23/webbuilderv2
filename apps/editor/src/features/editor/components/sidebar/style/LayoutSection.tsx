@@ -19,6 +19,7 @@ import {
   type SizeAxis,
   type SizeMode,
 } from "@/features/editor/utils/element/sizing";
+import { useTranslation } from "@/features/i18n";
 
 const SIZE_MODES: { value: SizeMode; label: string }[] = [
   { value: "fixed", label: "Fixed" },
@@ -97,6 +98,7 @@ const OBJECT_FIT = ["fill", "contain", "cover", "none", "scale-down"].map(
 );
 
 export function LayoutSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const [more, setMore] = useState(false);
   const display = String(sp.values.display ?? sp.inherited.display ?? "");
   const isFlex = display === "flex" || display === "inline-flex";
@@ -105,12 +107,12 @@ export function LayoutSection({ sp }: { sp: StyleProps }) {
 
   return (
     <Section
-      title="Layout"
+      title={t("editor.style.section.layout")}
       actions={
         <MoreToggle
           open={more}
           onToggle={() => setMore((m) => !m)}
-          label="More size options"
+          label={t("editor.style.layout.moreSizeOptions")}
         />
       }
     >

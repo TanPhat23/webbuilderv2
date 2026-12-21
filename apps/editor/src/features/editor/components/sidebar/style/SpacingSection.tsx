@@ -10,6 +10,7 @@ import {
   type Sides,
 } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 type Prop = "padding" | "margin";
 const SIDES: { side: keyof Sides; short: string }[] = [
@@ -97,15 +98,16 @@ function Group({
 }
 
 export function SpacingSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const [perSide, setPerSide] = useState(false);
   return (
     <Section
-      title="Spacing"
+      title={t("editor.style.section.spacing")}
       actions={
         <button
           type="button"
           aria-pressed={perSide}
-          title={perSide ? "Edit by axis" : "Edit each side"}
+          title={perSide ? t("editor.style.spacing.editByAxis") : t("editor.style.spacing.editEachSide")}
           onClick={() => setPerSide((v) => !v)}
           className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         >
@@ -118,11 +120,11 @@ export function SpacingSection({ sp }: { sp: StyleProps }) {
       }
     >
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] text-muted-foreground">Padding</span>
+        <span className="text-[11px] text-muted-foreground">{t("editor.style.spacing.padding")}</span>
         <Group sp={sp} prop="padding" perSide={perSide} />
       </div>
       <div className="mt-1 flex flex-col gap-1.5">
-        <span className="text-[11px] text-muted-foreground">Margin</span>
+        <span className="text-[11px] text-muted-foreground">{t("editor.style.spacing.margin")}</span>
         <Group sp={sp} prop="margin" perSide={perSide} />
       </div>
     </Section>

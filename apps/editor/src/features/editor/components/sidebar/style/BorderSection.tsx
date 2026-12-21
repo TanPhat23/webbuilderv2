@@ -5,6 +5,7 @@ import { ColorRow } from "./ColorRow";
 import { MoreToggle, StyleSelect } from "./controls";
 import { isSectionOn, SECTION_KEYS, sectionDefaults } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 const STYLES = ["solid", "dashed", "dotted", "double", "none"].map((v) => ({
   value: v,
@@ -12,10 +13,11 @@ const STYLES = ["solid", "dashed", "dotted", "double", "none"].map((v) => ({
 }));
 
 export function BorderSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const [corners, setCorners] = useState(false);
   return (
     <Section
-      title="Border"
+      title={t("editor.style.section.border")}
       disabled={sp.disabled}
       optional={{
         on: isSectionOn(sp.values, "border"),
@@ -26,7 +28,7 @@ export function BorderSection({ sp }: { sp: StyleProps }) {
         <MoreToggle
           open={corners}
           onToggle={() => setCorners((c) => !c)}
-          label="Radius per corner"
+          label={t("editor.style.border.radiusPerCorner")}
         />
       }
     >
@@ -39,7 +41,7 @@ export function BorderSection({ sp }: { sp: StyleProps }) {
           options={STYLES}
         />
       </div>
-      <ColorRow sp={sp} k="borderColor" label="Border colour" />
+      <ColorRow sp={sp} k="borderColor" label={t("editor.style.border.color")} />
       {corners ? (
         <div className="grid grid-cols-2 gap-2">
           <StyleField
@@ -68,7 +70,7 @@ export function BorderSection({ sp }: { sp: StyleProps }) {
           />
         </div>
       ) : (
-        <StyleField sp={sp} k="borderRadius" prefix="R" label="Corner radius" />
+        <StyleField sp={sp} k="borderRadius" prefix="R" label={t("editor.style.border.cornerRadius")} />
       )}
     </Section>
   );

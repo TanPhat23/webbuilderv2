@@ -230,6 +230,60 @@ export const editorEn = {
   "editor.shop.createdToast": "Created {{pages}} for your store",
   "editor.shop.readyToast": "Your shop pages are ready",
   "editor.shop.createError": "Could not create shop pages",
+
+  "editor.style.section.layout": "Layout",
+  "editor.style.section.spacing": "Spacing",
+  "editor.style.section.position": "Position",
+  "editor.style.section.typography": "Typography",
+  "editor.style.section.fill": "Fill",
+  "editor.style.section.border": "Border",
+  "editor.style.section.shadow": "Shadow",
+  "editor.style.section.effects": "Effects",
+  "editor.style.section.reveal": "Scroll reveal",
+  "editor.style.section.advanced": "Advanced",
+
+  "editor.style.layout.fixed": "Fixed",
+  "editor.style.layout.fill": "Fill",
+  "editor.style.layout.hug": "Hug",
+  "editor.style.layout.none": "None",
+  "editor.style.layout.moreSizeOptions": "More size options",
+
+  "editor.style.spacing.padding": "Padding",
+  "editor.style.spacing.margin": "Margin",
+  "editor.style.spacing.editByAxis": "Edit by axis",
+  "editor.style.spacing.editEachSide": "Edit each side",
+
+  "editor.style.position.type": "Position type",
+  "editor.style.position.static": "Static",
+  "editor.style.position.relative": "Relative",
+  "editor.style.position.absolute": "Absolute",
+  "editor.style.position.fixed": "Fixed",
+  "editor.style.position.sticky": "Sticky",
+
+  "editor.style.fill.addImage": "Add background image",
+  "editor.style.fill.removeImage": "Remove background image",
+  "editor.style.fill.bgColor": "Background colour",
+  "editor.style.fill.bgImage": "Background image",
+  "editor.style.fill.bgPlaceholder": "Image URL or gradient",
+
+  "editor.style.border.color": "Border colour",
+  "editor.style.border.radiusPerCorner": "Radius per corner",
+  "editor.style.border.cornerRadius": "Corner radius",
+
+  "editor.style.shadow.preset": "Shadow preset",
+  "editor.style.shadow.custom": "Custom",
+
+  "editor.style.effects.opacity": "Opacity",
+
+  "editor.style.reveal.none": "None",
+  "editor.style.reveal.noDelay": "No delay",
+  "editor.style.reveal.hint": "Plays on the published page when this element scrolls into view.",
+
+  "editor.style.typography.textColor": "Text colour",
+  "editor.style.typography.moreOptions": "More text options",
+
+  "editor.style.advanced.tailwindClasses": "Tailwind classes",
+  "editor.style.advanced.importCss": "Import CSS (project-wide)",
 } satisfies MessageDictionary;
 
 export const editorVi = {
@@ -462,4 +516,58 @@ export const editorVi = {
   "editor.shop.createdToast": "Đã tạo {{pages}} cho cửa hàng của bạn",
   "editor.shop.readyToast": "Các trang cửa hàng đã sẵn sàng",
   "editor.shop.createError": "Không thể tạo trang cửa hàng",
+
+  "editor.style.section.layout": "Bố cục",
+  "editor.style.section.spacing": "Khoảng cách",
+  "editor.style.section.position": "Vị trí",
+  "editor.style.section.typography": "Chữ viết",
+  "editor.style.section.fill": "Nền",
+  "editor.style.section.border": "Viền",
+  "editor.style.section.shadow": "Đổ bóng",
+  "editor.style.section.effects": "Hiệu ứng",
+  "editor.style.section.reveal": "Hiện khi cuộn",
+  "editor.style.section.advanced": "Nâng cao",
+
+  "editor.style.layout.fixed": "Cố định",
+  "editor.style.layout.fill": "Lấp đầy",
+  "editor.style.layout.hug": "Ôm nội dung",
+  "editor.style.layout.none": "Ẩn",
+  "editor.style.layout.moreSizeOptions": "Thêm tùy chọn kích thước",
+
+  "editor.style.spacing.padding": "Đệm trong (Padding)",
+  "editor.style.spacing.margin": "Lề ngoài (Margin)",
+  "editor.style.spacing.editByAxis": "Sửa theo trục",
+  "editor.style.spacing.editEachSide": "Sửa từng cạnh",
+
+  "editor.style.position.type": "Loại vị trí",
+  "editor.style.position.static": "Tĩnh (Static)",
+  "editor.style.position.relative": "Tương đối (Relative)",
+  "editor.style.position.absolute": "Tuyệt đối (Absolute)",
+  "editor.style.position.fixed": "Cố định (Fixed)",
+  "editor.style.position.sticky": "Dính (Sticky)",
+
+  "editor.style.fill.addImage": "Thêm ảnh nền",
+  "editor.style.fill.removeImage": "Xóa ảnh nền",
+  "editor.style.fill.bgColor": "Màu nền",
+  "editor.style.fill.bgImage": "Ảnh nền",
+  "editor.style.fill.bgPlaceholder": "URL ảnh hoặc gradient",
+
+  "editor.style.border.color": "Màu viền",
+  "editor.style.border.radiusPerCorner": "Bo góc từng góc",
+  "editor.style.border.cornerRadius": "Bo góc",
+
+  "editor.style.shadow.preset": "Mẫu đổ bóng",
+  "editor.style.shadow.custom": "Tùy chỉnh",
+
+  "editor.style.effects.opacity": "Độ mờ (Opacity)",
+
+  "editor.style.reveal.none": "Không",
+  "editor.style.reveal.noDelay": "Không trễ",
+  "editor.style.reveal.hint": "Chạy trên trang đã xuất bản khi phần tử này cuộn vào màn hình.",
+
+  "editor.style.typography.textColor": "Màu chữ",
+  "editor.style.typography.moreOptions": "Thêm tùy chọn chữ",
+
+  "editor.style.advanced.tailwindClasses": "Lớp Tailwind",
+  "editor.style.advanced.importCss": "Nhập CSS (toàn dự án)",
 } satisfies Readonly<Record<keyof typeof editorEn, string>>;

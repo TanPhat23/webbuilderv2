@@ -2,27 +2,29 @@ import { Section } from "./SectionHeader";
 import { StyleField } from "./PropInput";
 import { StyleSelect } from "./controls";
 import type { StyleProps } from "./useStyleProps";
-
-const POSITIONS = ["static", "relative", "absolute", "fixed", "sticky"].map(
-  (v) => ({
-    value: v,
-    label: v[0].toUpperCase() + v.slice(1),
-  }),
-);
+import { useTranslation } from "@/features/i18n";
 
 export function PositionSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const position = String(
     sp.values.position ?? sp.inherited.position ?? "static",
   );
+  const positions = [
+    { value: "static", label: t("editor.style.position.static") },
+    { value: "relative", label: t("editor.style.position.relative") },
+    { value: "absolute", label: t("editor.style.position.absolute") },
+    { value: "fixed", label: t("editor.style.position.fixed") },
+    { value: "sticky", label: t("editor.style.position.sticky") },
+  ];
   return (
-    <Section title="Position">
+    <Section title={t("editor.style.section.position")}>
       <div className="grid grid-cols-2 gap-1.5">
         <StyleSelect
           sp={sp}
           k="position"
-          label="Position type"
-          options={POSITIONS}
-          placeholder="Static"
+          label={t("editor.style.position.type")}
+          options={positions}
+          placeholder={t("editor.style.position.static")}
         />
         <StyleField
           sp={sp}

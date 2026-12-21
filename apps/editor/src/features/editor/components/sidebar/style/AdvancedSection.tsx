@@ -2,6 +2,7 @@ import React, { Suspense, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import TailwindClassesEditor from "./TailwindClassesEditor";
+import { useTranslation } from "@/features/i18n";
 
 const CssTextareaImporter = React.lazy(
   () => import("../../editor/CssTextareaImporter"),
@@ -9,6 +10,7 @@ const CssTextareaImporter = React.lazy(
 
 /** Collapsed by default: raw Tailwind classes and the project CSS importer. */
 export function AdvancedSection({ disabled }: { disabled?: boolean }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <section className="px-3 py-2.5">
@@ -24,19 +26,19 @@ export function AdvancedSection({ disabled }: { disabled?: boolean }) {
             open && "rotate-90",
           )}
         />
-        Advanced
+        {t("editor.style.section.advanced")}
       </button>
       {open && (
         <div className="mt-2 flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-medium text-muted-foreground">
-              Tailwind classes
+              {t("editor.style.advanced.tailwindClasses")}
             </span>
             <TailwindClassesEditor disabled={disabled} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] font-medium text-muted-foreground">
-              Import CSS (project-wide)
+              {t("editor.style.advanced.importCss")}
             </span>
             <Suspense fallback={null}>
               <CssTextareaImporter />

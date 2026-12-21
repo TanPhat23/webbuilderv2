@@ -8,6 +8,7 @@ import { StyleField } from "./PropInput";
 import { ColorRow } from "./ColorRow";
 import { MoreToggle, Segmented, StyleSelect } from "./controls";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 const WEIGHTS = [
   ["100", "Thin"],
@@ -23,6 +24,7 @@ const WEIGHTS = [
 const toSelectOptions = (xs: string[]) => xs.map((v) => ({ value: v, label: v }));
 
 export function TypographySection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const [more, setMore] = useState(false);
   const { data: fonts = [] } = useQuery({
     queryKey: ["fonts"],
@@ -31,12 +33,12 @@ export function TypographySection({ sp }: { sp: StyleProps }) {
 
   return (
     <Section
-      title="Typography"
+      title={t("editor.style.section.typography")}
       actions={
         <MoreToggle
           open={more}
           onToggle={() => setMore((m) => !m)}
-          label="More text options"
+          label={t("editor.style.typography.moreOptions")}
         />
       }
     >
@@ -98,7 +100,7 @@ export function TypographySection({ sp }: { sp: StyleProps }) {
         onChange={(v) => sp.set("textAlign", v)}
         disabled={sp.disabled}
       />
-      <ColorRow sp={sp} k="color" label="Text colour" />
+      <ColorRow sp={sp} k="color" label={t("editor.style.typography.textColor")} />
       {more && (
         <div className="grid grid-cols-2 gap-1.5">
           <StyleSelect

@@ -1,6 +1,7 @@
 import { useSelectedElement, useUpdateElement } from "@/features/editor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { REVEAL_EFFECTS, REVEAL_LABELS, readReveal, type RevealEffect } from "@webbuilder/site-runtime/preview/reveal";
+import { useTranslation } from "@/features/i18n";
 
 const NONE = "none";
 const DELAYS = [0, 100, 200, 300, 500, 800];
@@ -11,6 +12,7 @@ const DELAYS = [0, 100, 200, 300, 500, 800];
  * element so it stays easy to edit.
  */
 export function RevealSection({ disabled }: { disabled?: boolean }) {
+  const { t } = useTranslation();
   const element = useSelectedElement();
   const updateElement = useUpdateElement();
   if (!element) return null;
@@ -25,7 +27,7 @@ export function RevealSection({ disabled }: { disabled?: boolean }) {
 
   return (
     <section className="flex flex-col gap-2 px-3 py-2.5">
-      <span className="text-[11px] font-semibold text-muted-foreground">Scroll reveal</span>
+      <span className="text-[11px] font-semibold text-muted-foreground">{t("editor.style.section.reveal")}</span>
       <div className="grid grid-cols-[1fr_88px] gap-2">
         <Select
           disabled={disabled}
@@ -36,7 +38,7 @@ export function RevealSection({ disabled }: { disabled?: boolean }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>None</SelectItem>
+            <SelectItem value={NONE}>{t("editor.style.reveal.none")}</SelectItem>
             {REVEAL_EFFECTS.map((e) => (
               <SelectItem key={e} value={e}>
                 {REVEAL_LABELS[e]}
@@ -55,13 +57,13 @@ export function RevealSection({ disabled }: { disabled?: boolean }) {
           <SelectContent>
             {DELAYS.map((d) => (
               <SelectItem key={d} value={String(d)}>
-                {d === 0 ? "No delay" : `${d} ms`}
+                {d === 0 ? t("editor.style.reveal.noDelay") : `${d} ms`}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
-      <p className="text-[10px] text-muted-foreground">Plays on the published page when this element scrolls into view.</p>
+      <p className="text-[10px] text-muted-foreground">{t("editor.style.reveal.hint")}</p>
     </section>
   );
 }

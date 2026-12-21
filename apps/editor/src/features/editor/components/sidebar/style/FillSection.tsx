@@ -11,10 +11,12 @@ import {
   toBackgroundImage,
 } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 const toSelectOptions = (xs: string[]) => xs.map((v) => ({ value: v, label: v }));
 
 export function FillSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const container = useRef<HTMLDivElement>(null);
   const focusImage = useRef(false);
   const imageOn = isSectionOn(sp.values, "fillImage");
@@ -30,13 +32,13 @@ export function FillSection({ sp }: { sp: StyleProps }) {
   }, [imageOn]);
   return (
     <Section
-      title="Fill"
+      title={t("editor.style.section.fill")}
       actions={
         !imageOn && !sp.disabled ? (
           <button
             type="button"
-            title="Add background image"
-            aria-label="Add background image"
+            title={t("editor.style.fill.addImage")}
+            aria-label={t("editor.style.fill.addImage")}
             onClick={() => {
               focusImage.current = true;
               sp.setMany(sectionDefaults("fillImage"));
@@ -48,15 +50,15 @@ export function FillSection({ sp }: { sp: StyleProps }) {
         ) : undefined
       }
     >
-      <ColorRow sp={sp} k="backgroundColor" label="Background colour" />
+      <ColorRow sp={sp} k="backgroundColor" label={t("editor.style.fill.bgColor")} />
       {imageOn && (
         <>
           <div ref={container} className="flex items-center gap-1">
             <StylePropertyInput
               value={sp.values.backgroundImage}
-              placeholder="Image URL or gradient"
+              placeholder={t("editor.style.fill.bgPlaceholder")}
               prefix={<ImageIcon />}
-              label="Background image"
+              label={t("editor.style.fill.bgImage")}
               free
               onCommit={(v) => sp.set("backgroundImage", toBackgroundImage(v))}
               disabled={sp.disabled}
@@ -65,8 +67,8 @@ export function FillSection({ sp }: { sp: StyleProps }) {
             {!sp.disabled && (
               <button
                 type="button"
-                aria-label="Remove background image"
-                title="Remove background image"
+                aria-label={t("editor.style.fill.removeImage")}
+                title={t("editor.style.fill.removeImage")}
                 onClick={() => sp.clear(SECTION_KEYS.fillImage)}
                 className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
               >

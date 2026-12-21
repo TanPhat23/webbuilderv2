@@ -4,15 +4,17 @@ import { StyleField } from "./PropInput";
 import { StyleSelect } from "./controls";
 import { isSectionOn, SECTION_KEYS, sectionDefaults } from "./styleModel";
 import type { StyleProps } from "./useStyleProps";
+import { useTranslation } from "@/features/i18n";
 
 const toSelectOptions = (xs: string[]) => xs.map((v) => ({ value: v, label: v }));
 
 export function EffectsSection({ sp }: { sp: StyleProps }) {
+  const { t } = useTranslation();
   const opacity = Number(sp.values.opacity ?? sp.inherited.opacity ?? 1);
   const pct = Math.round((Number.isFinite(opacity) ? opacity : 1) * 100);
   return (
     <Section
-      title="Effects"
+      title={t("editor.style.section.effects")}
       disabled={sp.disabled}
       optional={{
         on: isSectionOn(sp.values, "effects"),
@@ -22,10 +24,10 @@ export function EffectsSection({ sp }: { sp: StyleProps }) {
     >
       <div className="flex h-[26px] items-center gap-2">
         <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
-          Opacity
+          {t("editor.style.effects.opacity")}
         </span>
         <Slider
-          aria-label="Opacity"
+          aria-label={t("editor.style.effects.opacity")}
           min={0}
           max={100}
           step={1}
