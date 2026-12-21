@@ -346,7 +346,6 @@ export const editorEn = {
   "editor.figma.howToToken": "How to create a token",
   "editor.figma.importedToast": "Imported from Figma",
 
-  "editor.canvas.cannotEditInCodeMode": "Cannot edit visually in Code mode — switch back to Design",
   "editor.canvas.cannotEditReadOnly": "Cannot edit elements — editor is in read-only mode",
   "editor.canvas.openedSettingsCard": "Opened Settings for card data",
   "editor.canvas.openedSettingsDynamic": "Opened Settings for dynamic text",
@@ -373,6 +372,11 @@ export const editorEn = {
   "editor.code.loading": "Generating page code…",
   "editor.code.error": "Could not generate page code.",
   "editor.code.retry": "Retry",
+  "editor.code.syntaxErrorTitle": "Syntax error — canvas sync paused",
+  "editor.code.syntaxErrorDesc": "Canvas edits stay enabled and won't overwrite your code.",
+  "editor.code.outOfSyncTitle": "Canvas updated — your code is protected",
+  "editor.code.outOfSyncDesc": "Fix the syntax error, or sync to load the latest canvas changes.",
+  "editor.code.syncCode": "Sync code",
 
   "editor.layout.showInspector": "Show inspector",
 
@@ -743,7 +747,6 @@ export const editorVi = {
   "editor.figma.howToToken": "Cách tạo token",
   "editor.figma.importedToast": "Đã nhập từ Figma",
 
-  "editor.canvas.cannotEditInCodeMode": "Không thể chỉnh sửa trực quan ở chế độ Mã — hãy chuyển lại Thiết kế",
   "editor.canvas.cannotEditReadOnly": "Không thể chỉnh sửa phần tử — trình soạn thảo đang ở chế độ chỉ đọc",
   "editor.canvas.openedSettingsCard": "Đã mở Cài đặt cho dữ liệu thẻ",
   "editor.canvas.openedSettingsDynamic": "Đã mở Cài đặt cho văn bản động",
@@ -770,6 +773,11 @@ export const editorVi = {
   "editor.code.loading": "Đang tạo mã trang…",
   "editor.code.error": "Không thể tạo mã trang.",
   "editor.code.retry": "Thử lại",
+  "editor.code.syntaxErrorTitle": "Lỗi cú pháp — đã tạm dừng đồng bộ mã",
+  "editor.code.syntaxErrorDesc": "Chỉnh sửa trên canvas vẫn hoạt động và không ghi đè mã của bạn.",
+  "editor.code.outOfSyncTitle": "Canvas đã cập nhật — mã của bạn được giữ nguyên",
+  "editor.code.outOfSyncDesc": "Sửa lỗi cú pháp, hoặc đồng bộ để tải thay đổi mới nhất từ canvas.",
+  "editor.code.syncCode": "Đồng bộ mã",
 
   "editor.layout.showInspector": "Hiện trình kiểm tra",
 

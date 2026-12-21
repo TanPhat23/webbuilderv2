@@ -128,16 +128,15 @@ function FrameOverlay({
 export default function CanvasStage(): ReactElement {
   const queryClient = useQueryClient();
   const collab = useCollaborationOptional();
-  const { editor, editingMode, projectId, pageId, userId, renderAgentPlaybackHud } =
+  const { editor, projectId, pageId, userId, renderAgentPlaybackHud } =
     useEditorContext();
   const { data: project } = useCurrentProject();
   const { previewData } = useDynamicPagePreview();
   const isMaster = useElementStore((s) => s.isComponentPage);
 
-  const isCodeMode = editingMode === "code";
-  const isReadOnly = editor.isReadOnly || isCodeMode;
-  const isLocked = editor.isLocked || isCodeMode;
-  const showAddSection = !isCodeMode;
+  const isReadOnly = editor.isReadOnly;
+  const isLocked = editor.isLocked;
+  const showAddSection = true;
   const access = useCanvasAccess({ isReadOnly, isLocked });
 
   const page = useResolvedPage();
@@ -180,7 +179,6 @@ export default function CanvasStage(): ReactElement {
     iframeRef,
     canEdit: access.canEdit,
     canCreate: access.canCreate,
-    isCodeMode,
     queryClient,
     projectId,
     pageId,

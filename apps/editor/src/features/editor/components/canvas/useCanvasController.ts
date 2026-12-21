@@ -45,7 +45,6 @@ export interface UseCanvasControllerOptions {
   readonly iframeRef: React.RefObject<HTMLIFrameElement | null>;
   readonly canEdit: boolean;
   readonly canCreate: boolean;
-  readonly isCodeMode?: boolean;
   readonly queryClient: QueryClient;
   readonly projectId: string | null;
   readonly pageId?: string | null;
@@ -100,7 +99,6 @@ export function useCanvasController({
   iframeRef,
   canEdit,
   canCreate,
-  isCodeMode = false,
   queryClient,
   projectId,
   pageId: contextPageId = null,
@@ -219,11 +217,7 @@ export function useCanvasController({
     }
     event.preventDefault();
     if (!canEdit) {
-      showErrorToast(
-        isCodeMode
-          ? t("editor.canvas.cannotEditInCodeMode")
-          : t("editor.canvas.cannotEditReadOnly"),
-      );
+      showErrorToast(t("editor.canvas.cannotEditReadOnly"));
       return;
     }
     const element = findElement(id);

@@ -21,10 +21,10 @@ const TOKEN_HELP_URL = "https://help.figma.com/hc/en-us/articles/8085703771159-M
 
 export function FigmaImportButton() {
   const { t } = useTranslation();
-  const { editor, editingMode } = useEditorContext();
+  const { editor } = useEditorContext();
   const [open, setOpen] = useState(false);
   const canAdd =
-    editingMode !== "code" && !editor.isReadOnly && !editor.isLocked && editor.permissions.canCreateElements;
+    !editor.isReadOnly && !editor.isLocked && editor.permissions.canCreateElements;
   return (
     <>
       <Button variant="outline" size="sm" className="w-full" disabled={!canAdd} onClick={() => setOpen(true)}>

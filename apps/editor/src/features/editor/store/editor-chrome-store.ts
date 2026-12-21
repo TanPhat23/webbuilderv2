@@ -144,11 +144,11 @@ export const useEditorChromeStore = create<EditorChromeState>()(
         })),
       openSettingsTab: (tab) => set({ settingsOpen: true, settingsTab: tab }),
       setCodeFocus: (active) =>
-        set({
+        set((s) => ({
           codeFocus: active,
           codePanelOpen: false,
-          codeInspectorOpen: false,
-        }),
+          codeInspectorOpen: active ? s.inspectorOpen : false,
+        })),
       setCodeOverlayWidth: (codeOverlayWidth) => set({ codeOverlayWidth }),
     }),
     {

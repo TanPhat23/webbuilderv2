@@ -41,8 +41,8 @@ export default function EditorTopBar({
   const isCodeOpen = surface === "code";
   const showCodeToggle = surface === "design" || surface === "code";
   const showCanvasControls = surface === "design" || surface === "code";
-  const showEventToggle = surface === "design";
-  const showCommentControls = surface === "design" || surface === "wireframe";
+  const showEventToggle = surface === "design" || surface === "code";
+  const showCommentControls = surface === "design" || surface === "code" || surface === "wireframe";
 
   const currentPage = useCurrentPage();
   const { previewPath } = useDynamicPagePreview();

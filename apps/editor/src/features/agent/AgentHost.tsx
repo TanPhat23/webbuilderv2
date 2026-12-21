@@ -50,7 +50,7 @@ type Json = Record<string, unknown>;
  * change project styling without the bridge disappearing under it.
  */
 export function AgentHost(): null {
-  const { editor, editingMode, projectId } = useEditorContext();
+  const { editor, projectId } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
   const { userId, getToken } = useAuth();
   const collab = useCollaborationOptional();
@@ -62,10 +62,10 @@ export function AgentHost(): null {
   componentAction.current = createComponent;
   const saveFailing = useRef(false);
 
-  const canEdit = !editor.isReadOnly && !editor.isLocked && editingMode !== "code" && !!permissions?.canEditElements;
+  const canEdit = !editor.isReadOnly && !editor.isLocked && !!permissions?.canEditElements;
   const ready = !editor.isLoading && (collab ? collab.isSynced : true);
-  const live = useRef({ permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages });
-  live.current = { permissionsLoading: !!permissions?.isLoading, codeMode: editingMode === "code", locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages };
+  const live = useRef({ permissionsLoading: !!permissions?.isLoading, locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages });
+  live.current = { permissionsLoading: !!permissions?.isLoading, locked: !!editor.isLocked, canEdit, ready, logic, projectId, userId, getToken, canEditProject: !!permissions?.canEditProject, canCreatePages: !!permissions?.canCreatePages, canDeletePages: !!permissions?.canDeletePages };
 
   useEffect(() => {
     const broadcaster = collab?.sendAgentPresence ?? null;
@@ -187,7 +187,6 @@ export function AgentHost(): null {
       whyNotEditable: () => {
         const l = live.current;
         if (l.permissionsLoading) return { code: "editor_not_ready", message: "The editor is still checking the user's permissions. Try again in a moment." };
-        if (l.codeMode) return { code: "editor_locked", message: "The editor is in code mode, which is read-only for edits from the CLI. Ask the user to switch back to visual mode, then try again." };
         if (l.locked) return { code: "editor_locked", message: "This page is locked in the editor. Ask the user to unlock it, then try again." };
         return { code: "forbidden", message: "The user has read-only access to this project." };
       },

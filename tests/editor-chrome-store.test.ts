@@ -109,7 +109,7 @@ test('openSettingsTab opens settings on the requested tab and resets to general 
   assert.equal(useEditorChromeStore.getState().settingsTab, 'general');
 });
 
-test('codeFocus auto-hides peek panels without mutating persisted layout prefs', () => {
+test('codeFocus keeps inspector open when previously open without mutating persisted layout prefs', () => {
   useEditorChromeStore.setState({
     ...DEFAULT_CHROME,
     activePanel: 'insert',
@@ -125,7 +125,7 @@ test('codeFocus auto-hides peek panels without mutating persisted layout prefs',
   useEditorChromeStore.getState().setCodeFocus(true);
   assert.equal(useEditorChromeStore.getState().codeFocus, true);
   assert.equal(useEditorChromeStore.getState().codePanelOpen, false);
-  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, false);
+  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, true);
   assert.equal(useEditorChromeStore.getState().panelOpen, true);
   assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
 
@@ -139,7 +139,7 @@ test('codeFocus auto-hides peek panels without mutating persisted layout prefs',
   assert.equal(useEditorChromeStore.getState().codePanelOpen, false);
 
   useEditorChromeStore.getState().toggleInspector();
-  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, true);
+  assert.equal(useEditorChromeStore.getState().codeInspectorOpen, false);
   assert.equal(useEditorChromeStore.getState().inspectorOpen, true);
   assert.equal(useEditorChromeStore.getState().inspectorTab, 'settings');
 

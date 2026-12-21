@@ -21,13 +21,13 @@ import { useEditorPermissions } from "./useEditorPermissions";
 import { projectComponentElementsKey, projectElementsKey, rememberPendingMaster } from "./useProjectComponents";
 
 export function useComponentActions() {
-  const { projectId, pageId, editor, editingMode } = useEditorContext();
+  const { projectId, pageId, editor } = useEditorContext();
   const permissions = useEditorPermissions(projectId);
   const { userId, getToken } = useAuth();
   const collaboration = useCollaborationOptional();
   const queryClient = useQueryClient();
   const canEdit = !editor.isReadOnly && !editor.isLocked && !editor.isLoading &&
-    editingMode !== "code" && !!collaboration?.isSynced && permissions.canEditElements;
+    !!collaboration?.isSynced && permissions.canEditElements;
   const stageElement = collaboration?.createElement;
   const deleteElement = collaboration?.deleteElement;
   const canCreate = canEdit && permissions.canCreatePages && permissions.canCreateElements;

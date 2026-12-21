@@ -88,6 +88,18 @@ export function useMonacoEditor(initialValue: string = "") {
     pendingComponentNamesRef.current = names;
     setPendingComponentNames(names);
   }, []);
+  const [hasParseError, setHasParseError] = useState<boolean>(false);
+  const hasParseErrorRef = useRef<boolean>(false);
+  const updateParseError = useCallback((next: boolean): void => {
+    hasParseErrorRef.current = next;
+    setHasParseError(next);
+  }, []);
+  const [hasPendingCanvasUpdate, setHasPendingCanvasUpdate] = useState<boolean>(false);
+  const pendingCodeRef = useRef<string | null>(null);
+  const setPendingCode = useCallback((next: string | null): void => {
+    pendingCodeRef.current = next;
+    setHasPendingCanvasUpdate(next !== null);
+  }, []);
   const [isCommitting, setIsCommitting] = useState(false);
   const isCommittingRef = useRef(false);
   const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(
@@ -188,14 +200,20 @@ export function useMonacoEditor(initialValue: string = "") {
   // Whether the preamble is the browser's copy because the server's was not loaded yet, and whether it has been edited since.
   const preambleSyncRef = useRef<PreambleSync>({ fromStorage: false, edited: false });
   useEffect(() => {
+    if (applyTimerRef.current) {
+      clearTimeout(applyTimerRef.current);
+      applyTimerRef.current = null;
+    }
     forceApplyTargetRef.current = null;
     updatePendingComponentNames([]);
+    updateParseError(false);
+    setPendingCode(null);
     const persisted = projectId
       ? readPageCodePreamble(queryClient.getQueryData<Page[]>(projectKeys.pages(projectId)), pageId)
       : undefined;
     preambleSyncRef.current = { fromStorage: !persisted, edited: false };
     setPreamble(readInitialPreamble(pageId));
-  }, [pageId, projectId, queryClient, readInitialPreamble, updatePendingComponentNames]);
+  }, [pageId, projectId, queryClient, readInitialPreamble, updatePendingComponentNames, updateParseError, setPendingCode]);
   // The pages can load after the editor opens: switch to the server's copy unless the user has edited since.
   useEffect(() => {
     if (!projectId) return;
@@ -223,7 +241,6 @@ export function useMonacoEditor(initialValue: string = "") {
   const isEditorFocusedRef = useRef(false);
   const forceApplyTargetRef = useRef<EditorElement[] | null>(null);
   const lastAppliedCodeRef = useRef<string | null>(null);
-  const pendingCodeRef = useRef<string | null>(null);
 
   // The "cannot run live" warning stays until a compile succeeds, even when other diagnostics are cleared.
   const runtimeWarningRef = useRef<CodeDiagnostic | null>(null);
@@ -331,10 +348,12 @@ export function useMonacoEditor(initialValue: string = "") {
       componentName: pageMetaRef.current?.componentName,
     });
     if (!result.ok) {
+      updateParseError(true);
       setDiagnosticMarker(result.diagnostic);
       return;
     }
 
+    updateParseError(false);
     if (result.extractedComponents.length === 0) {
       clearDiagnostics();
       updatePendingComponentNames([]);
@@ -425,6 +444,7 @@ export function useMonacoEditor(initialValue: string = "") {
     queryClient,
     replaceTree,
     setDiagnosticMarker,
+    updateParseError,
     updatePendingComponentNames,
     userId,
   ]);
@@ -447,19 +467,27 @@ export function useMonacoEditor(initialValue: string = "") {
     editor.onDidFocusEditorWidget(() => (isEditorFocusedRef.current = true));
     editor.onDidBlurEditorWidget(() => {
       isEditorFocusedRef.current = false;
-      if (pendingComponentNamesRef.current.length > 0 || isCommittingRef.current) {
+      if (
+        hasParseErrorRef.current ||
+        pendingComponentNamesRef.current.length > 0 ||
+        isCommittingRef.current
+      ) {
         return;
       }
       const pending = pendingCodeRef.current;
       if (pending && editorRef.current) {
         try {
+          if (applyTimerRef.current) {
+            clearTimeout(applyTimerRef.current);
+            applyTimerRef.current = null;
+          }
           lastAppliedCodeRef.current = pending;
           editorRef.current.setValue(pending);
           setValue(pending);
         } catch (err) {
           console.error("Failed to apply pending generated code on blur", err);
         }
-        pendingCodeRef.current = null;
+        setPendingCode(null);
       }
     });
 
@@ -572,9 +600,12 @@ export function useMonacoEditor(initialValue: string = "") {
       forceApplyTargetRef.current !== null &&
       !isFetching &&
       diffTrees(debouncedElements, forceApplyTargetRef.current).length === 0;
-    if ((pendingComponentNamesRef.current.length > 0 && !shouldForce) || isCommittingRef.current) {
+    if (
+      ((hasParseErrorRef.current || pendingComponentNamesRef.current.length > 0) && !shouldForce) ||
+      isCommittingRef.current
+    ) {
       if (editorRef.current) {
-        pendingCodeRef.current = code;
+        setPendingCode(code);
       }
       return;
     }
@@ -583,12 +614,17 @@ export function useMonacoEditor(initialValue: string = "") {
         if (shouldForce) {
           forceApplyTargetRef.current = null;
         }
+        if (applyTimerRef.current) {
+          clearTimeout(applyTimerRef.current);
+          applyTimerRef.current = null;
+        }
         // Set first: the editor reports this write as a change, which must not
         // be mistaken for typing.
         lastAppliedCodeRef.current = code;
         setValue(code);
         editorRef.current.setValue(code);
-        pendingCodeRef.current = null;
+        setPendingCode(null);
+        updateParseError(false);
         updatePendingComponentNames([]);
         clearDiagnostics();
       } catch (err) {
@@ -596,11 +632,33 @@ export function useMonacoEditor(initialValue: string = "") {
       }
     } else if (editorRef.current) {
       // Being typed in: hold the regenerated code until the editor loses focus.
-      pendingCodeRef.current = code;
+      setPendingCode(code);
     } else {
       setValue(code);
     }
-  }, [generated, isFetching, debouncedElements, clearDiagnostics, updatePendingComponentNames]);
+  }, [generated, isFetching, debouncedElements, clearDiagnostics, updatePendingComponentNames, updateParseError, setPendingCode]);
+
+  const syncPendingCode = useCallback((): void => {
+    const next = pendingCodeRef.current ?? generatedCodeRef.current;
+    if (next === undefined) return;
+    if (applyTimerRef.current) {
+      clearTimeout(applyTimerRef.current);
+      applyTimerRef.current = null;
+    }
+    updateParseError(false);
+    updatePendingComponentNames([]);
+    clearDiagnostics();
+    setPendingCode(null);
+    lastAppliedCodeRef.current = next;
+    setValue(next);
+    if (editorRef.current) {
+      try {
+        editorRef.current.setValue(next);
+      } catch (err) {
+        console.error("Failed to sync pending generated code", err);
+      }
+    }
+  }, [clearDiagnostics, setPendingCode, updateParseError, updatePendingComponentNames]);
 
   /** Reads the edited code back into the design, or marks what it couldn't read. */
   const applyCode = useCallback(async (code: string): Promise<void> => {
@@ -617,16 +675,18 @@ export function useMonacoEditor(initialValue: string = "") {
       componentName: pageMetaRef.current?.componentName,
     });
     if (!result.ok) {
+      updateParseError(true);
       setDiagnosticMarker(result.diagnostic);
       return;
     }
+    updateParseError(false);
     clearDiagnostics();
     updatePendingComponentNames(result.pendingComponentNames);
     // Code around the JSX (imports, hooks) is kept for the page so regenerating keeps it.
     void persistPageCode(activePageId, result.preamble, result.elements, result.runtimePreamble);
     if (diffTrees(elementsRef.current, result.elements).length === 0) return;
     replaceTree(result.elements);
-  }, [clearDiagnostics, persistPageCode, replaceTree, setDiagnosticMarker, updatePendingComponentNames]);
+  }, [clearDiagnostics, persistPageCode, replaceTree, setDiagnosticMarker, updateParseError, updatePendingComponentNames]);
 
   useEffect(() => {
     if (!editorRef.current) return;
@@ -674,6 +734,9 @@ export function useMonacoEditor(initialValue: string = "") {
     isUpdatingAutoCreate,
     toggleAutoCreateComponents,
     pendingComponentNames,
+    hasParseError,
+    hasPendingCanvasUpdate,
+    syncPendingCode,
     commitComponents,
     isCommitting,
   };

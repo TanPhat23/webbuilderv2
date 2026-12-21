@@ -86,6 +86,9 @@ export default function EditorCodePanel({
     isUpdatingAutoCreate,
     toggleAutoCreateComponents,
     pendingComponentNames,
+    hasParseError,
+    hasPendingCanvasUpdate,
+    syncPendingCode,
     commitComponents,
     isCommitting,
   } = useMonacoEditor();
@@ -304,6 +307,31 @@ export default function EditorCodePanel({
             ) : null}
           </div>
         </div>
+
+        {isEditingTsx && hasParseError ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/40 bg-amber-950/60 px-3 py-1.5 text-xs">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-amber-200">
+                {hasPendingCanvasUpdate
+                  ? t("editor.code.outOfSyncTitle")
+                  : t("editor.code.syntaxErrorTitle")}
+              </p>
+              <p className="truncate text-[11px] text-amber-200/75">
+                {hasPendingCanvasUpdate
+                  ? t("editor.code.outOfSyncDesc")
+                  : t("editor.code.syntaxErrorDesc")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={syncPendingCode}
+              className="shrink-0 rounded bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-400"
+            >
+              {t("editor.code.syncCode")}
+            </button>
+          </div>
+        ) : null}
 
         <div className="relative min-h-0 flex-1">
           <style>{`.${SELECTED_LINE_CLASS}{background-color:rgba(56,189,248,0.14);border-left:2px solid rgba(56,189,248,0.85)}`}</style>
