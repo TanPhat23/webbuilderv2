@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -6,40 +7,47 @@ import {
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { BREAKPOINTS, type Breakpoint } from "./styleModel";
 
+export interface BreakpointButtonsProps {
+  readonly value: Breakpoint;
+  readonly onChange: (breakpoint: Breakpoint) => void;
+}
+
 export function BreakpointButtons({
   value,
   onChange,
-}: {
-  value: Breakpoint;
-  onChange: (b: Breakpoint) => void;
-}) {
+}: BreakpointButtonsProps): ReactElement {
   return (
     <div
       role="radiogroup"
       aria-label="Breakpoint"
-      className="flex items-center gap-0"
+      className="grid w-full grid-cols-5 gap-0.5 rounded-md border border-border/60 bg-muted/60 p-0.5 dark:bg-background/60"
     >
-      {BREAKPOINTS.map((b) => (
-        <Tooltip key={b.id}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={value === b.id}
-              onClick={() => onChange(b.id)}
-              className={cn(
-                "h-6 rounded px-1 text-[10px] font-medium text-muted-foreground hover:text-foreground",
-                value === b.id && "bg-muted text-foreground",
-              )}
-            >
-              {b.label}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            {b.label}: {b.minWidth}
-          </TooltipContent>
-        </Tooltip>
-      ))}
+      {BREAKPOINTS.map((b) => {
+        const active = value === b.id;
+        return (
+          <Tooltip key={b.id}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => onChange(b.id)}
+                className={cn(
+                  "h-6 min-w-0 rounded-[4px] px-1 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  active
+                    ? "bg-background text-foreground shadow-xs dark:bg-muted dark:shadow-none"
+                    : "text-muted-foreground hover:bg-background/50 hover:text-foreground dark:hover:bg-muted/50",
+                )}
+              >
+                {b.label}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">
+              {b.label}: {b.minWidth}
+            </TooltipContent>
+          </Tooltip>
+        );
+      })}
     </div>
   );
 }

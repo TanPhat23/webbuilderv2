@@ -88,24 +88,40 @@ export default function Inspector(): ReactElement {
           }}
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-2 pr-1.5">
-            <TabsList variant="line" className="h-7! shrink-0 gap-0">
-              <TabsTrigger value="style" className="px-1.5 text-[11px]">
+          <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border pl-2 pr-1.5">
+            <TabsList
+              variant="line"
+              className="h-10! min-w-0 gap-0.5 rounded-none p-0"
+            >
+              <TabsTrigger
+                value="style"
+                className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
+              >
                 Style
               </TabsTrigger>
-              <TabsTrigger value="settings" className="px-1.5 text-[11px]">
+              <TabsTrigger
+                value="settings"
+                className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
+              >
                 Settings
               </TabsTrigger>
-              <TabsTrigger value="interact" className="px-1.5 text-[11px]">
+              <TabsTrigger
+                value="interact"
+                className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
+              >
                 Interact
               </TabsTrigger>
             </TabsList>
-            <span className="flex-1" />
-            {tab === "style" && (
-              <BreakpointButtons value={breakpoint} onChange={setBreakpoint} />
-            )}
-            <CollapseButton />
+            <div className="shrink-0">
+              <CollapseButton />
+            </div>
           </div>
+
+          {tab === "style" && (
+            <div className="shrink-0 border-b border-border/60 px-2 py-1.5">
+              <BreakpointButtons value={breakpoint} onChange={setBreakpoint} />
+            </div>
+          )}
 
           <TabsContent
             value="style"
