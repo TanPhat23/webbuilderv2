@@ -4,6 +4,7 @@ import { Database, Plus, Table2, Terminal, Users, Webhook } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "@/features/i18n";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useCMSContext } from "../provider/CMSProvider";
 import { DeleteConfirm } from "./DeleteConfirm";
@@ -44,6 +45,7 @@ export function CMSNavigationRail({
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const { t } = useTranslation();
 
   const handleCreateSubmit = (e: React.FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -63,10 +65,10 @@ export function CMSNavigationRail({
           setName("");
           setDescription("");
           onAddingChange(false);
-          toast.success(`Collection "${created.name}" created`);
+          toast.success(t("cms.rail.createdToast", { name: created.name }));
         },
         onError: () => {
-          toast.error("Failed to create collection");
+          toast.error(t("cms.rail.createError"));
         },
       },
     );
@@ -86,10 +88,10 @@ export function CMSNavigationRail({
         </div>
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-            Data
+            {t("cms.rail.data")}
           </span>
           <span className="truncate text-[11px] text-muted-foreground">
-            Collections &amp; API
+            {t("cms.rail.subtitle")}
           </span>
         </div>
       </div>
@@ -97,14 +99,14 @@ export function CMSNavigationRail({
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
         <div className="flex items-center justify-between px-1">
           <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Collections
+            {t("cms.rail.collections")}
           </span>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            title="New collection"
-            aria-label="New collection"
+            title={t("cms.rail.newCollection")}
+            aria-label={t("cms.rail.newCollection")}
             onClick={() => {
               onSelectCollections();
               onAddingChange(true);
@@ -123,14 +125,14 @@ export function CMSNavigationRail({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Collection name"
+              placeholder={t("cms.rail.namePlaceholder")}
               className="h-8 text-xs"
               autoFocus
             />
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description (optional)"
+              placeholder={t("cms.rail.descPlaceholder")}
               className="h-8 text-xs"
             />
             <div className="flex items-center justify-end gap-1.5 pt-0.5">
@@ -141,14 +143,14 @@ export function CMSNavigationRail({
                 onClick={handleCancelAdd}
                 disabled={createTypeMutation.isPending}
               >
-                Cancel
+                {t("cms.rail.cancel")}
               </Button>
               <Button
                 type="submit"
                 size="xs"
                 disabled={!name.trim() || createTypeMutation.isPending}
               >
-                {createTypeMutation.isPending ? "Creating…" : "Create"}
+                {createTypeMutation.isPending ? t("cms.rail.creating") : t("cms.rail.create")}
               </Button>
             </div>
           </form>

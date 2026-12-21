@@ -21,19 +21,21 @@ import {
 } from "@/features/editor/hooks/useSnapshot";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
 import PanelIntro from "@/components/PanelIntro";
+import { useTranslation, type TranslationFunction } from "@/features/i18n";
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, t: TranslationFunction): string {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.round(diff / 60_000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
+  if (min < 1) return t("editor.snapshots.justNow");
+  if (min < 60) return t("editor.snapshots.minAgo", { count: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return t("editor.snapshots.hoursAgo", { count: h });
   return new Date(iso).toLocaleDateString();
 }
 
 /** Saved versions of the project, listed inline in the History panel. */
 export default function VersionHistoryPanel() {
+  const { t } = useTranslation();
   const { data: project } = useCurrentProject();
   const { elements, setElements } = useElementsWithLoad();
   const permissions = useEditorPermissions(project?.id);
@@ -53,7 +55,7 @@ export default function VersionHistoryPanel() {
         id: `snapshot-${now.getTime()}`,
         elements,
         type: "version" as const,
-        name: `Version ${now.toLocaleString()}`,
+        name: t("editor.snapshots.versionName", { date: now.toLocaleString() }),
         timestamp: now.getTime(),
         createdAt: now.toISOString(),
       },
@@ -82,10 +84,10 @@ export default function VersionHistoryPanel() {
           className="h-8 w-full gap-2 text-xs"
           onClick={handleSave}
           disabled={!canSave || save.isPending}
-          title={elements.length === 0 ? "Add elements before saving a version" : undefined}
+          title={elements.length === 0 ? t("editor.snapshots.addElementsHint") : undefined}
         >
           <Save className="h-3.5 w-3.5" />
-          {save.isPending ? "Saving…" : "Save current version"}
+          {save.isPending ? t("editor.snapshots.saving") : t("editor.snapshots.saveCurrent")}
         </Button>
       )}
 
@@ -98,8 +100,8 @@ export default function VersionHistoryPanel() {
       ) : sorted.length === 0 ? (
         <PanelIntro
           icon={History}
-          title="No saved versions"
-          description="Save a version to create a restore point you can return to."
+          title={t("editor.snapshots.emptyTitle")}
+          description={t("editor.snapshots.emptyDescription")}
         />
       ) : (
         <ol className="relative space-y-0.5 before:absolute before:bottom-3 before:left-[11px] before:top-3 before:w-px before:bg-border">
@@ -118,15 +120,15 @@ export default function VersionHistoryPanel() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium">{snapshot.name}</p>
                 <p className="text-[10px] text-muted-foreground">
-                  {relativeTime(snapshot.createdAt)}
+                  {relativeTime(snapshot.createdAt, t)}
                 </p>
               </div>
               {permissions.canRestoreSnapshots && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Restore ${snapshot.name}`}
-                  title="Restore"
+                  aria-label={t("editor.snapshots.restoreAria", { name: snapshot.name })}
+                  title={t("editor.snapshots.restore")}
                   className="h-6 w-6 shrink-0 text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                   disabled={restoreSnapshot.isPending}
                   onClick={() => setRestoreId(snapshot.id)}
@@ -142,15 +144,14 @@ export default function VersionHistoryPanel() {
       <AlertDialog open={restoreId !== null} onOpenChange={(o) => !o && setRestoreId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore this version?</AlertDialogTitle>
+            <AlertDialogTitle>{t("editor.snapshots.restoreDialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              The page will be replaced with the saved version. Save the current
-              version first if you want to keep it.
+              {t("editor.snapshots.restoreDialogDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRestore}>Restore</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.snapshots.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRestore}>{t("editor.snapshots.restore")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -13,14 +13,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { UpdateMetadataDialog } from "./UpdateMetadataDialog";
 import { PersonalInfoCardProps } from "../interfaces/profile.interface";
+import { useTranslation } from "@/features/i18n";
 
 export default function PersonalInfoCard({ profile }: PersonalInfoCardProps) {
+  const { t } = useTranslation();
   const [isMetadataDialogOpen, setIsMetadataDialogOpen] = useState(false);
   const infoItems = [
-    { icon: Mail, label: "Email", value: profile.email },
-    { icon: AtSign, label: "Username", value: profile.username || "Not set" },
-    { icon: MapPin, label: "Location", value: profile.address },
-    { icon: Calendar, label: "Joined", value: profile.joinDate },
+    { icon: Mail, label: t("profile.personalInfo.email"), value: profile.email },
+    {
+      icon: AtSign,
+      label: t("profile.personalInfo.username"),
+      value: profile.username || t("profile.personalInfo.notSet"),
+    },
+    { icon: MapPin, label: t("profile.personalInfo.location"), value: profile.address },
+    { icon: Calendar, label: t("profile.personalInfo.joined"), value: profile.joinDate },
   ];
 
   return (
@@ -33,10 +39,10 @@ export default function PersonalInfoCard({ profile }: PersonalInfoCardProps) {
         <CardHeader className="px-4 sm:px-6 pb-3">
           <CardTitle className="text-base sm:text-lg lg:text-xl flex items-center gap-2">
             <User className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-            Personal Information
+            {t("profile.personalInfo.title")}
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">
-            Your basic account details
+            {t("profile.personalInfo.subtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent className="px-4 sm:px-6 space-y-3 sm:space-y-4">
@@ -65,7 +71,7 @@ export default function PersonalInfoCard({ profile }: PersonalInfoCardProps) {
             onClick={() => setIsMetadataDialogOpen(true)}
           >
             <Edit className="h-4 w-4" />
-            Update Bio & Location
+            {t("profile.personalInfo.updateButton")}
           </Button>
         </CardFooter>
       </Card>

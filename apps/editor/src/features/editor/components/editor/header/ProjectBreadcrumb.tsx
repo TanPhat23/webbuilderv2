@@ -12,6 +12,7 @@ import {
   useCurrentPage,
   useCurrentProject,
 } from "@/features/projects/hooks/useProjects";
+import { useTranslation } from "@/features/i18n";
 
 interface ProjectBreadcrumbProps {
   /** Opens page navigation. */
@@ -21,12 +22,15 @@ interface ProjectBreadcrumbProps {
 export default function ProjectBreadcrumb({
   onNavigate,
 }: ProjectBreadcrumbProps): ReactElement | null {
+  const { t } = useTranslation();
   const { data: project } = useCurrentProject();
   const currentPage = useCurrentPage();
 
   if (!project) return null;
 
-  const pageName = currentPage ? currentPage.Name || "Home" : "Select page";
+  const pageName = currentPage
+    ? currentPage.Name || t("editor.breadcrumb.home")
+    : t("editor.breadcrumb.selectPage");
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -38,12 +42,12 @@ export default function ProjectBreadcrumb({
             size="icon"
             className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
           >
-            <Link to="/dashboard" aria-label="Back to projects">
+            <Link to="/dashboard" aria-label={t("editor.breadcrumb.backToProjects")}>
               <ArrowLeft className="size-4" />
             </Link>
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Back to projects</TooltipContent>
+        <TooltipContent side="bottom">{t("editor.breadcrumb.backToProjects")}</TooltipContent>
       </Tooltip>
 
       <Separator orientation="vertical" className="mx-0.5 h-4" />
@@ -62,7 +66,7 @@ export default function ProjectBreadcrumb({
           <button
             type="button"
             onClick={onNavigate}
-            aria-label={`Current page: ${pageName}. Switch page`}
+            aria-label={t("editor.breadcrumb.currentPageAria", { pageName })}
             className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-transparent px-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border/70 hover:bg-muted/60 hover:text-foreground"
           >
             <FileText className="size-3.5 shrink-0 opacity-70" />
@@ -71,7 +75,8 @@ export default function ProjectBreadcrumb({
           </button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          Switch page <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘K</kbd>
+          {t("editor.breadcrumb.switchPage")}{" "}
+          <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘K</kbd>
         </TooltipContent>
       </Tooltip>
     </div>

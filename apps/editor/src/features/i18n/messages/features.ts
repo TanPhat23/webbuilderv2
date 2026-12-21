@@ -10,6 +10,16 @@ export const featuresEn = {
   "ai.panel.tabChat": "Chat",
   "ai.panel.tabConnect": "Connect",
   "ai.panel.manageConnection": "Manage AI connection",
+  "ai.composer.scopePage": "Page",
+  "ai.composer.scopeTheme": "Theme",
+  "ai.composer.clearElement": "Clear selected element",
+  "ai.composer.clearSelectionTitle": "Clear canvas selection",
+  "ai.composer.promptAria": "Prompt message",
+  "ai.composer.attachFile": "Attach image or file",
+  "ai.composer.toggleSlash": "Toggle slash commands",
+  "ai.composer.slashTitle": "Slash commands (/)",
+  "ai.composer.stop": "Stop generation",
+  "ai.composer.send": "Send message",
 
   // CMS Workspace
   "cms.mcp.title": "MCP & AI Agents",
@@ -28,6 +38,17 @@ export const featuresEn = {
   "cms.empty.description":
     "Templates create typed fields, access rules, and sample rows ready to bind onto any page in one click.",
   "cms.template.fieldsCount": "{{count}} fields",
+  "cms.rail.data": "Data",
+  "cms.rail.subtitle": "Collections & API",
+  "cms.rail.collections": "Collections",
+  "cms.rail.newCollection": "New collection",
+  "cms.rail.namePlaceholder": "Collection name",
+  "cms.rail.descPlaceholder": "Description (optional)",
+  "cms.rail.cancel": "Cancel",
+  "cms.rail.create": "Create",
+  "cms.rail.creating": "Creating…",
+  "cms.rail.createdToast": "Collection \"{{name}}\" created",
+  "cms.rail.createError": "Failed to create collection",
 
   // App Data Workspace
   "appdata.loading": "Loading your data…",
@@ -75,6 +96,32 @@ export const featuresEn = {
   "projectSettings.nav.layoutDesc": "Spacing scale, border radius & elevation",
   "projectSettings.nav.css": "Custom CSS",
   "projectSettings.nav.cssDesc": "Global stylesheet overrides",
+  "projectSettings.header.unsaved": "Unsaved changes",
+  "projectSettings.header.reset": "Reset",
+  "projectSettings.header.saving": "Saving...",
+  "projectSettings.header.save": "Save Changes",
+  "projectSettings.header.close": "Close project settings",
+  "projectSettings.readOnly":
+    "You have view-only access to this project. Ask an owner or editor to make changes.",
+  "projectSettings.general.identityTitle": "Project Identity",
+  "projectSettings.general.identityDesc":
+    "Update the name and description shown in your workspace.",
+  "projectSettings.general.nameLabel": "Project Name",
+  "projectSettings.general.namePlaceholder": "My Website Project",
+  "projectSettings.general.required": "Required",
+  "projectSettings.general.descLabel": "Description",
+  "projectSettings.general.descPlaceholder": "Describe what this site is for...",
+  "projectSettings.general.publishingTitle": "Publishing & Domain",
+  "projectSettings.general.publishingDesc":
+    "Control public site visibility and your project subdomain.",
+  "projectSettings.general.published": "Published",
+  "projectSettings.general.draft": "Draft",
+  "projectSettings.general.ownerOnly":
+    "Only the project owner can change publishing status or subdomain settings.",
+  "projectSettings.general.publishSite": "Publish Site",
+  "projectSettings.general.publishSiteDesc":
+    "Make your published pages accessible on the web.",
+  "projectSettings.general.subdomain": "Subdomain",
 } satisfies MessageDictionary;
 
 export const featuresVi = {
@@ -87,6 +134,16 @@ export const featuresVi = {
   "ai.panel.tabChat": "Trò chuyện",
   "ai.panel.tabConnect": "Kết nối",
   "ai.panel.manageConnection": "Quản lý kết nối AI",
+  "ai.composer.scopePage": "Trang",
+  "ai.composer.scopeTheme": "Giao diện",
+  "ai.composer.clearElement": "Bỏ chọn phần tử",
+  "ai.composer.clearSelectionTitle": "Xóa lựa chọn trên canvas",
+  "ai.composer.promptAria": "Nội dung yêu cầu",
+  "ai.composer.attachFile": "Đính kèm ảnh hoặc tệp",
+  "ai.composer.toggleSlash": "Bật/tắt lệnh nhanh",
+  "ai.composer.slashTitle": "Lệnh nhanh (/)",
+  "ai.composer.stop": "Dừng tạo",
+  "ai.composer.send": "Gửi tin nhắn",
 
   // CMS Workspace
   "cms.mcp.title": "MCP & Tác nhân AI",
@@ -105,6 +162,17 @@ export const featuresVi = {
   "cms.empty.description":
     "Các mẫu tạo sẵn trường dữ liệu, quy tắc truy cập và dòng mẫu sẵn sàng liên kết vào bất kỳ trang nào chỉ với một cú nhấp.",
   "cms.template.fieldsCount": "{{count}} trường",
+  "cms.rail.data": "Dữ liệu",
+  "cms.rail.subtitle": "Bộ sưu tập & API",
+  "cms.rail.collections": "Bộ sưu tập",
+  "cms.rail.newCollection": "Bộ sưu tập mới",
+  "cms.rail.namePlaceholder": "Tên bộ sưu tập",
+  "cms.rail.descPlaceholder": "Mô tả (tùy chọn)",
+  "cms.rail.cancel": "Hủy",
+  "cms.rail.create": "Tạo",
+  "cms.rail.creating": "Đang tạo…",
+  "cms.rail.createdToast": "Đã tạo bộ sưu tập \"{{name}}\"",
+  "cms.rail.createError": "Không thể tạo bộ sưu tập",
 
   // App Data Workspace
   "appdata.loading": "Đang tải dữ liệu của bạn…",
@@ -152,4 +220,30 @@ export const featuresVi = {
   "projectSettings.nav.layoutDesc": "Tỷ lệ khoảng cách, bo góc & đổ bóng",
   "projectSettings.nav.css": "CSS tùy chỉnh",
   "projectSettings.nav.cssDesc": "Ghi đè bảng định kiểu toàn cục",
+  "projectSettings.header.unsaved": "Chưa lưu thay đổi",
+  "projectSettings.header.reset": "Đặt lại",
+  "projectSettings.header.saving": "Đang lưu...",
+  "projectSettings.header.save": "Lưu thay đổi",
+  "projectSettings.header.close": "Đóng cài đặt dự án",
+  "projectSettings.readOnly":
+    "Bạn chỉ có quyền xem dự án này. Hãy nhờ chủ sở hữu hoặc người chỉnh sửa thực hiện thay đổi.",
+  "projectSettings.general.identityTitle": "Thông tin dự án",
+  "projectSettings.general.identityDesc":
+    "Cập nhật tên và mô tả hiển thị trong không gian làm việc của bạn.",
+  "projectSettings.general.nameLabel": "Tên dự án",
+  "projectSettings.general.namePlaceholder": "Dự án website của tôi",
+  "projectSettings.general.required": "Bắt buộc",
+  "projectSettings.general.descLabel": "Mô tả",
+  "projectSettings.general.descPlaceholder": "Mô tả mục đích của trang web này...",
+  "projectSettings.general.publishingTitle": "Xuất bản & Tên miền",
+  "projectSettings.general.publishingDesc":
+    "Kiểm soát khả năng hiển thị công khai và tên miền phụ của dự án.",
+  "projectSettings.general.published": "Đã xuất bản",
+  "projectSettings.general.draft": "Bản nháp",
+  "projectSettings.general.ownerOnly":
+    "Chỉ chủ sở hữu dự án mới có thể thay đổi trạng thái xuất bản hoặc cài đặt tên miền phụ.",
+  "projectSettings.general.publishSite": "Xuất bản trang web",
+  "projectSettings.general.publishSiteDesc":
+    "Cho phép truy cập các trang đã xuất bản trên web.",
+  "projectSettings.general.subdomain": "Tên miền phụ",
 } satisfies Readonly<Record<keyof typeof featuresEn, string>>;

@@ -5,6 +5,7 @@ import {
   useCurrentPage,
   useCurrentProject,
 } from "@/features/projects/hooks/useProjects";
+import { useTranslation } from "@/features/i18n";
 
 const MAX_STYLE_ROWS = 8;
 
@@ -21,12 +22,13 @@ function Row({ label, value }: { label: string; value: string }) {
 
 /** Inspector content when nothing is selected: the current page. */
 export default function PageProperties() {
+  const { t } = useTranslation();
   const page = useCurrentPage();
   const { data: project } = useCurrentProject();
   const setSettingsOpen = useEditorChromeStore((s) => s.setSettingsOpen);
 
   if (!page) {
-    return <p className="text-xs text-muted-foreground">No page loaded.</p>;
+    return <p className="text-xs text-muted-foreground">{t("editor.pageProps.noPage")}</p>;
   }
 
   const styleRows = Object.entries(page.Styles ?? {})
@@ -36,15 +38,15 @@ export default function PageProperties() {
   return (
     <div className="flex flex-col gap-5">
       <section>
-        <Row label="Name" value={page.Name || "Home"} />
-        <Row label="Type" value={page.Type || "page"} />
-        {project && <Row label="Project" value={project.name} />}
+        <Row label={t("editor.pageProps.name")} value={page.Name || t("editor.breadcrumb.home")} />
+        <Row label={t("editor.pageProps.type")} value={page.Type || "page"} />
+        {project && <Row label={t("editor.pageProps.project")} value={project.name} />}
       </section>
 
       {styleRows.length > 0 && (
         <section>
           <h3 className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Page styles
+            {t("editor.pageProps.pageStyles")}
           </h3>
           {styleRows.map(([key, value]) => (
             <Row key={key} label={key} value={String(value)} />
@@ -54,7 +56,7 @@ export default function PageProperties() {
 
       <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
         <MousePointerClick className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Select an element on the canvas to style it.
+        {t("editor.pageProps.selectHint")}
       </div>
 
       {project && (
@@ -66,7 +68,7 @@ export default function PageProperties() {
           className="gap-2 text-xs"
         >
           <Settings className="h-3.5 w-3.5" />
-          Project settings
+          {t("editor.pageProps.projectSettings")}
         </Button>
       )}
     </div>

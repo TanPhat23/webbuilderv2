@@ -19,6 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCreateProfileUpdateNotification } from "@/features/notifications";
+import { useTranslation } from "@/features/i18n";
 
 interface EditProfileDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ export function EditProfileDialog({
   onOpenChange,
 }: EditProfileDialogProps) {
   const { user, isLoaded, reload } = useUser();
+  const { t } = useTranslation();
   const createProfileNotification = useCreateProfileUpdateNotification();
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -51,7 +53,7 @@ export function EditProfileDialog({
 
   const usernameError =
     formData.username && !/^[a-zA-Z0-9_]{3,20}$/.test(formData.username)
-      ? "Username must be 3-20 characters, letters, numbers, and underscores only"
+      ? t("profile.editDialog.usernameError")
       : null;
 
   useEffect(() => {
@@ -178,9 +180,9 @@ export function EditProfileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Profile</DialogTitle>
+          <DialogTitle>{t("profile.editDialog.title")}</DialogTitle>
           <DialogDescription>
-            Update your profile information and avatar
+            {t("profile.editDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -207,7 +209,9 @@ export function EditProfileDialog({
                 disabled={isUpdating}
               >
                 <Upload className="h-4 w-4 mr-2" />
-                {imagePreview ? "Change Photo" : "Upload Photo"}
+                {imagePreview
+                  ? t("profile.editDialog.changePhoto")
+                  : t("profile.editDialog.uploadPhoto")}
               </Button>
               {imagePreview && (
                 <Button
@@ -232,45 +236,51 @@ export function EditProfileDialog({
             />
 
             <p className="text-xs text-muted-foreground text-center">
-              Recommended: Square image, at least 400x400px (max 10MB)
+              {t("profile.editDialog.photoHint")}
             </p>
           </div>
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="firstName">First Name</Label>
+              <Label htmlFor="firstName">
+                {t("profile.editDialog.firstName")}
+              </Label>
               <Input
                 id="firstName"
                 value={formData.firstName}
                 onChange={(e) =>
                   setFormData({ ...formData, firstName: e.target.value })
                 }
-                placeholder="Enter your first name"
+                placeholder={t("profile.editDialog.firstNamePlaceholder")}
                 disabled={isUpdating}
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="lastName">Last Name</Label>
+              <Label htmlFor="lastName">
+                {t("profile.editDialog.lastName")}
+              </Label>
               <Input
                 id="lastName"
                 value={formData.lastName}
                 onChange={(e) =>
                   setFormData({ ...formData, lastName: e.target.value })
                 }
-                placeholder="Enter your last name"
+                placeholder={t("profile.editDialog.lastNamePlaceholder")}
                 disabled={isUpdating}
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="username">
+                {t("profile.editDialog.username")}
+              </Label>
               <Input
                 id="username"
                 value={formData.username}
                 onChange={(e) =>
                   setFormData({ ...formData, username: e.target.value })
                 }
-                placeholder="Enter your username"
+                placeholder={t("profile.editDialog.usernamePlaceholder")}
                 disabled={isUpdating}
                 className={usernameError ? "border-red-500" : ""}
               />
@@ -280,7 +290,7 @@ export function EditProfileDialog({
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("profile.editDialog.email")}</Label>
               <Input
                 id="email"
                 value={user.email || ""}
@@ -288,8 +298,7 @@ export function EditProfileDialog({
                 className="bg-muted"
               />
               <p className="text-xs text-muted-foreground">
-                Email cannot be changed here. Please update it in your account
-                settings.
+                {t("profile.editDialog.emailHint")}
               </p>
             </div>
           </div>
@@ -301,7 +310,7 @@ export function EditProfileDialog({
             onClick={handleCancel}
             disabled={isUpdating}
           >
-            Cancel
+            {t("profile.editDialog.cancel")}
           </Button>
           <Button
             onClick={handleUpdateProfile}
@@ -316,10 +325,12 @@ export function EditProfileDialog({
             {isUpdating ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {isUploadingImage ? "Uploading..." : "Saving..."}
+                {isUploadingImage
+                  ? t("profile.editDialog.uploading")
+                  : t("profile.editDialog.saving")}
               </>
             ) : (
-              "Save Changes"
+              t("profile.editDialog.save")
             )}
           </Button>
         </DialogFooter>

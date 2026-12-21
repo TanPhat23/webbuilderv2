@@ -11,6 +11,7 @@ import {
 import elementHolders from "@/features/editor/constants/elements";
 import { ELEMENT_CATEGORIES } from "@/features/editor/constants/elementCategories";
 import ComponentHolder from "./ComponentHolder";
+import { useTranslation } from "@/features/i18n";
 
 interface CategorizedElements {
   id: string;
@@ -19,6 +20,7 @@ interface CategorizedElements {
 }
 
 export function ElementSelector() {
+  const { t } = useTranslation();
   const elementMap = useMemo(() => {
     return new Map<string, (typeof elementHolders)[number]>(
       elementHolders.map((el) => [el.type, el]),
@@ -41,12 +43,12 @@ export function ElementSelector() {
   return (
     <Command className="flex h-full w-full flex-col border-none bg-transparent shadow-none [&_[data-slot=command-input-wrapper]]:border-none [&_[data-slot=command-input-wrapper]]:bg-muted/40 [&_[data-slot=command-input-wrapper]]:mx-2.5 [&_[data-slot=command-input-wrapper]]:mt-2.5 [&_[data-slot=command-input-wrapper]]:h-8 [&_[data-slot=command-input-wrapper]]:rounded-lg [&_[data-slot=command-input-wrapper]]:transition-colors [&_[data-slot=command-input-wrapper]]:focus-within:bg-muted/60">
       <div className="shrink-0 pb-2">
-        <CommandInput placeholder="Search elements…" className="h-8 text-xs" />
+        <CommandInput placeholder={t("editor.elements.searchPlaceholder")} className="h-8 text-xs" />
       </div>
 
       <CommandList className="min-h-0 flex-1 px-2.5 pb-4 scrollbar-none max-h-none overflow-y-auto">
         <CommandEmpty className="py-12 text-center text-xs text-muted-foreground">
-          No matches found.
+          {t("editor.elements.noMatches")}
         </CommandEmpty>
 
         {categorizedGroups.map((group, groupIdx) => (

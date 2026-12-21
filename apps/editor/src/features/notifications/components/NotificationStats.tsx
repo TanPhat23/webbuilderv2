@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { useNotifications } from "../hooks/useNotifications";
 import type { NotificationFilters } from "../interfaces/notification.interface";
+import { useTranslation } from "@/features/i18n";
 
 interface NotificationStatsProps {
   filter?: string;
@@ -17,6 +18,7 @@ interface NotificationStatsProps {
 }
 
 export function NotificationStats({ filter, search }: NotificationStatsProps) {
+  const { t } = useTranslation();
   const filters: NotificationFilters = { filter, search };
   const { data, isLoading } = useNotifications(filters);
 
@@ -28,7 +30,7 @@ export function NotificationStats({ filter, search }: NotificationStatsProps) {
 
   const statsConfig = [
     {
-      label: "Total Notifications",
+      label: t("notifications.stats.total"),
       value: stats.total.toString(),
       icon: Bell,
       iconBg: "bg-blue-500/10",
@@ -37,7 +39,7 @@ export function NotificationStats({ filter, search }: NotificationStatsProps) {
       changeType: "positive",
     },
     {
-      label: "Unread",
+      label: t("notifications.stats.unread"),
       value: stats.unread.toString(),
       icon: Clock,
       iconBg: "bg-orange-500/10",
@@ -46,7 +48,7 @@ export function NotificationStats({ filter, search }: NotificationStatsProps) {
       changeType: "neutral",
     },
     {
-      label: "Read Today",
+      label: t("notifications.stats.readToday"),
       value: stats.readToday.toString(),
       icon: CheckCheck,
       iconBg: "bg-green-500/10",
@@ -75,17 +77,19 @@ export function NotificationStats({ filter, search }: NotificationStatsProps) {
               transition={{ duration: 0.5, delay: 0.2 }}
             >
               <CardTitle className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold">
-                Notification Overview
+                {t("notifications.stats.title")}
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm md:text-base">
-                Your notification summary for this week
+                {t("notifications.stats.subtitle")}
               </CardDescription>
             </motion.div>
           </CardHeader>
           <CardContent className="px-4 sm:px-6 lg:px-8 flex-1">
             {isLoading ? (
               <div className="flex items-center justify-center h-32">
-                <p className="text-muted-foreground">Loading stats...</p>
+                <p className="text-muted-foreground">
+                  {t("notifications.stats.loading")}
+                </p>
               </div>
             ) : (
               <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-3 h-full">

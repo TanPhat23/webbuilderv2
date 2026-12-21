@@ -489,7 +489,7 @@ export function ProjectSettings({
             {isDirty && (
               <>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
-                  Unsaved changes
+                  {t("projectSettings.header.unsaved")}
                 </span>
                 <Button
                   type="button"
@@ -499,7 +499,7 @@ export function ProjectSettings({
                   onClick={handleReset}
                 >
                   <RotateCcw className="size-3.5" data-icon="inline-start" />
-                  Reset
+                  {t("projectSettings.header.reset")}
                 </Button>
               </>
             )}
@@ -515,7 +515,9 @@ export function ProjectSettings({
               ) : (
                 <Save className="size-3.5" data-icon="inline-start" />
               )}
-              {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
+              {updateProjectMutation.isPending
+                ? t("projectSettings.header.saving")
+                : t("projectSettings.header.save")}
             </Button>
 
             {onClose && (
@@ -524,7 +526,7 @@ export function ProjectSettings({
                 variant="ghost"
                 size="icon"
                 className="size-8 text-muted-foreground hover:text-foreground"
-                aria-label="Close project settings"
+                aria-label={t("projectSettings.header.close")}
                 onClick={onClose}
               >
                 <X className="size-4" />
@@ -593,7 +595,7 @@ export function ProjectSettings({
             <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">
               <Lock className="size-3.5 shrink-0" />
               <span>
-                You have view-only access to this project. Ask an owner or editor to make changes.
+                {t("projectSettings.readOnly")}
               </span>
             </div>
           )}

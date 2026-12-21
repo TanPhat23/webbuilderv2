@@ -5,12 +5,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ProfileHeroProps } from "../interfaces/profile.interface";
+import { useTranslation } from "@/features/i18n";
 
 export default function ProfileHero({
   profile,
   stats,
   onEditClick,
 }: ProfileHeroProps) {
+  const { t } = useTranslation();
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -59,7 +61,7 @@ export default function ProfileHero({
               onClick={onEditClick}
             >
               <Edit2 className="h-4 w-4" />
-              <span className="sm:inline">Edit Profile</span>
+              <span className="sm:inline">{t("profile.editProfile")}</span>
             </Button>
           </div>
         </CardContent>

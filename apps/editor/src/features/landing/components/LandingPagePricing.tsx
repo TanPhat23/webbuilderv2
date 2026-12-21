@@ -15,6 +15,7 @@ import { Check, Sparkles, ArrowRight } from "lucide-react";
 import NumberFlow from "@number-flow/react";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
+import { useTranslation } from "@/features/i18n";
 import { pricingPlans } from "@/features/subscription/constants/pricing";
 
 // Plans come from the same constants the checkout uses, so the page cannot drift from the product.
@@ -25,6 +26,7 @@ const yearlySaving =
     : 0;
 
 export default function LandingPagePricing() {
+  const { t } = useTranslation();
   const [frequency, setFrequency] = React.useState<"monthly" | "yearly">(
     "monthly",
   );
@@ -45,7 +47,8 @@ export default function LandingPagePricing() {
             transition={{ duration: 0.5 }}
             className="font-display text-4xl leading-[1.05] sm:text-6xl"
           >
-            Start free. <em className="text-[var(--landing-signal)]">Upgrade when you ship.</em>
+            {t("landing.pricing.headingPrefix")}{" "}
+            <em className="text-[var(--landing-signal)]">{t("landing.pricing.headingAccent")}</em>
           </motion.h2>
         </div>
 
@@ -64,18 +67,18 @@ export default function LandingPagePricing() {
                 value="monthly"
                 className="data-[state=active]:bg-background rounded-full transition-all duration-300 data-[state=active]:shadow-sm"
               >
-                Monthly
+                {t("landing.pricing.monthly")}
               </TabsTrigger>
               <TabsTrigger
                 value="yearly"
                 className="data-[state=active]:bg-background rounded-full transition-all duration-300 data-[state=active]:shadow-sm"
               >
-                Yearly
+                {t("landing.pricing.yearly")}
                 <Badge
                   variant="secondary"
                   className="bg-primary/10 text-primary hover:bg-primary/15 ml-2"
                 >
-                  Save {yearlySaving}%
+                  {t("landing.pricing.save", { percent: yearlySaving })}
                 </Badge>
               </TabsTrigger>
             </TabsList>
@@ -106,7 +109,7 @@ export default function LandingPagePricing() {
                   <div className="absolute -top-3 right-0 left-0 mx-auto w-fit">
                     <Badge className="bg-primary text-primary-foreground rounded-full px-4 py-1 shadow-sm">
                       <Sparkles className="mr-1 h-3.5 w-3.5" />
-                      Popular
+                      {t("landing.pricing.popular")}
                     </Badge>
                   </div>
                 )}
@@ -155,7 +158,9 @@ export default function LandingPagePricing() {
                             }
                           />
                           <span className="text-muted-foreground ml-1 text-sm">
-                            /month, billed {frequency}
+                            {frequency === "monthly"
+                              ? t("landing.pricing.perMonthMonthly")
+                              : t("landing.pricing.perMonthYearly")}
                           </span>
                         </div>
                       ) : (

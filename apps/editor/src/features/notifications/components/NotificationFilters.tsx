@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useNotifications } from "../hooks/useNotifications";
 import type { NotificationFilters as INotificationFilters } from "../interfaces/notification.interface";
+import { useTranslation } from "@/features/i18n";
 
 interface NotificationFiltersProps {
   filter: string;
@@ -27,6 +28,7 @@ export function NotificationFilters({
   search,
   setSearch,
 }: NotificationFiltersProps) {
+  const { t } = useTranslation();
   const filters: INotificationFilters = { filter, search };
   const { data } = useNotifications(filters);
 
@@ -40,12 +42,12 @@ export function NotificationFilters({
   };
 
   const filterOptions = [
-    { id: "all", label: "All", count: filterCounts.all },
-    { id: "unread", label: "Unread", count: filterCounts.unread },
-    { id: "message", label: "Messages", count: filterCounts.messages },
-    { id: "user", label: "Followers", count: filterCounts.followers },
-    { id: "alert", label: "Alerts", count: filterCounts.alerts },
-    { id: "settings", label: "Updates", count: filterCounts.updates },
+    { id: "all", label: t("notifications.filters.all"), count: filterCounts.all },
+    { id: "unread", label: t("notifications.filters.unread"), count: filterCounts.unread },
+    { id: "message", label: t("notifications.filters.messages"), count: filterCounts.messages },
+    { id: "user", label: t("notifications.filters.followers"), count: filterCounts.followers },
+    { id: "alert", label: t("notifications.filters.alerts"), count: filterCounts.alerts },
+    { id: "settings", label: t("notifications.filters.updates"), count: filterCounts.updates },
   ];
 
   const activeFilter =
@@ -72,10 +74,10 @@ export function NotificationFilters({
             >
               <CardTitle className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold flex items-center gap-2">
                 <Filter className="h-5 w-5 sm:h-6 sm:w-6" />
-                Filter Notifications
+                {t("notifications.filters.title")}
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm md:text-base">
-                Search and filter your notifications
+                {t("notifications.filters.subtitle")}
               </CardDescription>
             </motion.div>
           </CardHeader>
@@ -89,7 +91,7 @@ export function NotificationFilters({
             >
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search notifications..."
+                placeholder={t("notifications.filters.searchPlaceholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-10 bg-background/50 border-muted hover:border-primary/30 focus:border-primary transition-colors"
@@ -146,11 +148,10 @@ export function NotificationFilters({
               transition={{ duration: 0.4, delay: 0.9 }}
               className="text-xs sm:text-sm text-muted-foreground pt-2 border-t"
             >
-              Showing{" "}
-              <span className="font-semibold text-foreground">
-                {activeFilter.count}
-              </span>{" "}
-              {activeFilter.label.toLowerCase()} notifications
+              {t("notifications.filters.showing", {
+                count: activeFilter.count,
+                label: activeFilter.label.toLowerCase(),
+              })}
             </motion.div>
           </CardContent>
 

@@ -21,6 +21,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 
 export interface ViewportControlsProps {
   currentView?: Viewport;
@@ -29,9 +30,9 @@ export interface ViewportControlsProps {
 }
 
 const VIEWPORT_OPTIONS = [
-  { view: "mobile" as const, icon: Smartphone, label: "Mobile" },
-  { view: "tablet" as const, icon: Tablet, label: "Tablet" },
-  { view: "desktop" as const, icon: Monitor, label: "Desktop" },
+  { view: "mobile" as const, icon: Smartphone, labelKey: "editor.viewport.mobile" },
+  { view: "tablet" as const, icon: Tablet, labelKey: "editor.viewport.tablet" },
+  { view: "desktop" as const, icon: Monitor, labelKey: "editor.viewport.desktop" },
 ] as const;
 
 const BREAKPOINT_LABELS: Readonly<Record<Breakpoint, string>> = {
@@ -47,6 +48,7 @@ export default function ViewportControls({
   setCurrentView,
   className,
 }: ViewportControlsProps): ReactElement {
+  const { t } = useTranslation();
   const frameWidthPx = useCanvasViewportStore((s) => s.frameWidthPx);
   const preset = useCanvasViewportStore((s) => s.preset);
   const activeBreakpoint = useCanvasViewportStore((s) => s.activeBreakpoint);
@@ -75,8 +77,9 @@ export default function ViewportControls({
       )}
     >
       <div className="flex h-full items-center gap-0.5">
-        {VIEWPORT_OPTIONS.map(({ view, icon: Icon, label }) => {
+        {VIEWPORT_OPTIONS.map(({ view, icon: Icon, labelKey }) => {
           const active = activeView === view;
+          const label = t(labelKey);
           return (
             <Tooltip key={view}>
               <TooltipTrigger asChild>
@@ -107,7 +110,7 @@ export default function ViewportControls({
       <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
 
       <span
-        aria-label={`Active viewport width: ${frameWidthPx}px`}
+        aria-label={t("editor.viewport.widthAria", { width: frameWidthPx })}
         className="hidden items-center gap-1 px-1.5 font-mono text-[11px] text-muted-foreground tabular-nums select-none sm:inline-flex"
       >
         <span>{frameWidthPx}px</span>
@@ -124,7 +127,7 @@ export default function ViewportControls({
             <button
               type="button"
               onClick={() => resetZoomToFit()}
-              aria-label="Reset zoom to fit"
+              aria-label={t("editor.viewport.resetZoom")}
               className={cn(
                 "inline-flex h-full items-center rounded-l-md pl-2 pr-1 font-mono text-[11px] tabular-nums transition-colors select-none",
                 zoomMode === "fit"
@@ -136,7 +139,9 @@ export default function ViewportControls({
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            {zoomMode === "fit" ? "Auto-fit zoom (click to reset)" : "Reset zoom to fit"}{" "}
+            {zoomMode === "fit"
+              ? t("editor.viewport.autoFitZoom")
+              : t("editor.viewport.resetZoom")}{" "}
             <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘0</kbd>
           </TooltipContent>
         </Tooltip>
@@ -145,7 +150,7 @@ export default function ViewportControls({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Zoom options"
+              aria-label={t("editor.viewport.zoomOptions")}
               className="inline-flex h-full items-center rounded-r-md px-1 text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronDown className="size-3" />
@@ -153,7 +158,7 @@ export default function ViewportControls({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuItem onSelect={() => resetZoomToFit()}>
-              Fit to screen
+              {t("editor.viewport.fitToScreen")}
               <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
                 ⌘0
               </span>
@@ -181,14 +186,14 @@ export default function ViewportControls({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => stepZoom("in")}>
               <ZoomIn className="mr-2 size-3.5" />
-              Zoom in
+              {t("editor.viewport.zoomIn")}
               <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
                 ⌘+
               </span>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => stepZoom("out")}>
               <ZoomOut className="mr-2 size-3.5" />
-              Zoom out
+              {t("editor.viewport.zoomOut")}
               <span className="ml-auto font-mono text-[10px] tracking-widest text-muted-foreground">
                 ⌘-
               </span>

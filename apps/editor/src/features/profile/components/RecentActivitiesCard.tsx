@@ -12,8 +12,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMemo } from "react";
 import { ActivityItem, RecentActivitiesCardProps } from "../interfaces/profile.interface";
+import { useTranslation } from "@/features/i18n";
 
 export default function RecentActivitiesCard({ projects = [] }: RecentActivitiesCardProps) {
+  const { t } = useTranslation();
   const recentActivities: ActivityItem[] = useMemo(() => {
     const activities: ActivityItem[] = [];
     
@@ -29,22 +31,22 @@ export default function RecentActivitiesCard({ projects = [] }: RecentActivities
       
       let timeStr = "";
       if (days > 0) {
-        timeStr = `${days} day${days > 1 ? 's' : ''} ago`;
+        timeStr = t("profile.activities.daysAgo", { count: days });
       } else if (hours > 0) {
-        timeStr = `${hours} hour${hours > 1 ? 's' : ''} ago`;
+        timeStr = t("profile.activities.hoursAgo", { count: hours });
       } else {
-        timeStr = "Just now";
+        timeStr = t("profile.activities.justNow");
       }
       
       activities.push({
-        action: `Updated project "${project.name}"`,
+        action: t("profile.activities.updatedProject", { name: project.name }),
         time: timeStr,
         icon: Edit2
       });
     });
     
     return activities.slice(0, 4);
-  }, [projects]);
+  }, [projects, t]);
 
   return (
     <motion.div
@@ -56,18 +58,22 @@ export default function RecentActivitiesCard({ projects = [] }: RecentActivities
         <CardHeader className="px-4 sm:px-6 pb-3">
           <CardTitle className="text-base sm:text-lg lg:text-xl flex items-center gap-2">
             <Activity className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-            Recent Activities
+            {t("profile.activities.title")}
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">
-            Your latest actions and updates
+            {t("profile.activities.subtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent className="px-4 sm:px-6 space-y-3 sm:space-y-4">
           {recentActivities.length === 0 ? (
             <div className="text-center py-8">
               <Activity className="h-12 w-12 mx-auto mb-2 text-muted-foreground opacity-50" />
-              <p className="text-sm text-muted-foreground">No recent activities</p>
-              <p className="text-xs text-muted-foreground mt-1">Start creating projects to see activities here</p>
+              <p className="text-sm text-muted-foreground">
+                {t("profile.activities.empty")}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {t("profile.activities.emptyHint")}
+              </p>
             </div>
           ) : (
             recentActivities.map((activity, index) => (
@@ -98,7 +104,7 @@ export default function RecentActivitiesCard({ projects = [] }: RecentActivities
             variant="ghost"
             className="w-full text-xs sm:text-sm h-9 sm:h-10"
           >
-            View All Activities
+            {t("profile.activities.viewAll")}
           </Button>
         </CardFooter>
       </Card>

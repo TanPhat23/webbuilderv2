@@ -2,6 +2,7 @@ import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { PlusIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 import {
   Accordion,
   AccordionContent,
@@ -11,29 +12,25 @@ import {
 const items = [
   {
     id: "1",
-    title: "Who is WebBuilder for?",
-    content:
-      "Freelancers, agencies and product teams where designers and developers work on the same site: designers build visually and developers take the code.",
+    titleKey: "landing.faq.q1.title",
+    contentKey: "landing.faq.q1.content",
   },
   {
     id: "2",
-    title: "What do I get when I export?",
-    content:
-      "A React component for each page, styled with Tailwind classes. Buttons and cards import from shadcn/ui paths, so the project you drop it into needs those set up. Code export is on the Pro plan.",
+    titleKey: "landing.faq.q2.title",
+    contentKey: "landing.faq.q2.content",
   },
   {
     id: "3",
-    title: "Do I need to know how to code?",
-    content:
-      "Not to build pages in the editor. Taking an export into a real project takes some React.",
+    titleKey: "landing.faq.q3.title",
+    contentKey: "landing.faq.q3.content",
   },
   {
     id: "4",
-    title: "How do I publish my website?",
-    content:
-      "Publish from the editor, or export the code and host it wherever you deploy React. Custom domains are on the Pro plan.",
+    titleKey: "landing.faq.q4.title",
+    contentKey: "landing.faq.q4.content",
   },
-];
+] as const;
 
 const fadeInAnimationVariants = {
   initial: {
@@ -51,6 +48,7 @@ const fadeInAnimationVariants = {
 };
 
 export default function LandingPageFAQ() {
+  const { t } = useTranslation();
   return (
     <section className="py-12 md:py-16">
       <div className="container mx-auto max-w-6xl px-4 md:px-6">
@@ -61,7 +59,8 @@ export default function LandingPageFAQ() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            Questions, <em className="text-[var(--landing-signal)]">answered.</em>
+            {t("landing.faq.headingPrefix")}{" "}
+            <em className="text-[var(--landing-signal)]">{t("landing.faq.headingAccent")}</em>
           </motion.h2>
         </div>
 
@@ -102,7 +101,7 @@ export default function LandingPageFAQ() {
                         "data-[state=open]:text-primary",
                       )}
                     >
-                      {item.title}
+                      {t(item.titleKey)}
                       <PlusIcon
                         size={18}
                         className={cn(
@@ -121,7 +120,7 @@ export default function LandingPageFAQ() {
                     )}
                   >
                     <div className="border-border/30 border-t pt-3">
-                      {item.content}
+                      {t(item.contentKey)}
                     </div>
                   </AccordionContent>
                 </AccordionItem>

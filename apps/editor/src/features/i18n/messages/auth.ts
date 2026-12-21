@@ -208,6 +208,45 @@ export const authEn = {
   "landing.footer.pricing": "Pricing",
   "landing.footer.help": "Help",
   "landing.footer.signIn": "Sign in",
+
+  // Landing FAQ
+  "landing.faq.headingPrefix": "Questions,",
+  "landing.faq.headingAccent": "answered.",
+  "landing.faq.q1.title": "Who is WebBuilder for?",
+  "landing.faq.q1.content":
+    "Freelancers, agencies and product teams where designers and developers work on the same site: designers build visually and developers take the code.",
+  "landing.faq.q2.title": "What do I get when I export?",
+  "landing.faq.q2.content":
+    "A React component for each page, styled with Tailwind classes. Buttons and cards import from shadcn/ui paths, so the project you drop it into needs those set up. Code export is on the Pro plan.",
+  "landing.faq.q3.title": "Do I need to know how to code?",
+  "landing.faq.q3.content":
+    "Not to build pages in the editor. Taking an export into a real project takes some React.",
+  "landing.faq.q4.title": "How do I publish my website?",
+  "landing.faq.q4.content":
+    "Publish from the editor, or export the code and host it wherever you deploy React. Custom domains are on the Pro plan.",
+
+  // Landing Export
+  "landing.export.headingPrefix": "Not a screenshot. Not a black box.",
+  "landing.export.headingAccent": "Code.",
+  "landing.export.point1.title": "A component per page",
+  "landing.export.point1.body": "Each page exports as one React component.",
+  "landing.export.point2.title": "Tailwind classes",
+  "landing.export.point2.body": "Styling is plain className strings.",
+  "landing.export.point3.title": "shadcn/ui parts",
+  "landing.export.point3.body": "Buttons and cards import from @/components/ui.",
+  "landing.export.badge": "Exported",
+  "landing.export.codeAria": "Example of an exported React component",
+  "landing.export.caption": "Example output, trimmed.",
+
+  // Landing Pricing
+  "landing.pricing.headingPrefix": "Start free.",
+  "landing.pricing.headingAccent": "Upgrade when you ship.",
+  "landing.pricing.monthly": "Monthly",
+  "landing.pricing.yearly": "Yearly",
+  "landing.pricing.save": "Save {{percent}}%",
+  "landing.pricing.popular": "Popular",
+  "landing.pricing.perMonthMonthly": "/month, billed monthly",
+  "landing.pricing.perMonthYearly": "/month, billed yearly",
 } satisfies MessageDictionary;
 
 export const authVi = {
@@ -420,4 +459,43 @@ export const authVi = {
   "landing.footer.pricing": "Bảng giá",
   "landing.footer.help": "Trợ giúp",
   "landing.footer.signIn": "Đăng nhập",
+
+  // Landing FAQ
+  "landing.faq.headingPrefix": "Câu hỏi,",
+  "landing.faq.headingAccent": "đã giải đáp.",
+  "landing.faq.q1.title": "WebBuilder dành cho ai?",
+  "landing.faq.q1.content":
+    "Freelancer, agency và đội ngũ sản phẩm nơi designer và developer cùng làm trên một trang web: designer thiết kế trực quan và developer nhận mã nguồn.",
+  "landing.faq.q2.title": "Tôi nhận được gì khi xuất mã?",
+  "landing.faq.q2.content":
+    "Một component React cho mỗi trang, dùng lớp Tailwind. Nút bấm và thẻ import từ đường dẫn shadcn/ui, nên dự án của bạn cần cấu hình sẵn. Tính năng xuất mã nằm trong gói Pro.",
+  "landing.faq.q3.title": "Tôi có cần biết lập trình không?",
+  "landing.faq.q3.content":
+    "Không cần để tạo trang trong trình soạn thảo. Đưa bản xuất vào dự án thực tế sẽ cần một chút kiến thức React.",
+  "landing.faq.q4.title": "Làm sao để xuất bản trang web?",
+  "landing.faq.q4.content":
+    "Xuất bản trực tiếp từ trình soạn thảo, hoặc xuất mã và triển khai ở bất cứ đâu hỗ trợ React. Tên miền riêng nằm trong gói Pro.",
+
+  // Landing Export
+  "landing.export.headingPrefix": "Không phải ảnh chụp. Không phải hộp đen.",
+  "landing.export.headingAccent": "Là mã nguồn.",
+  "landing.export.point1.title": "Mỗi trang một component",
+  "landing.export.point1.body": "Mỗi trang được xuất thành một React component.",
+  "landing.export.point2.title": "Lớp Tailwind",
+  "landing.export.point2.body": "Định kiểu bằng chuỗi className thuần túy.",
+  "landing.export.point3.title": "Thành phần shadcn/ui",
+  "landing.export.point3.body": "Nút bấm và thẻ import từ @/components/ui.",
+  "landing.export.badge": "Đã xuất",
+  "landing.export.codeAria": "Ví dụ một React component được xuất",
+  "landing.export.caption": "Kết quả ví dụ, đã rút gọn.",
+
+  // Landing Pricing
+  "landing.pricing.headingPrefix": "Bắt đầu miễn phí.",
+  "landing.pricing.headingAccent": "Nâng cấp khi ra mắt.",
+  "landing.pricing.monthly": "Hàng tháng",
+  "landing.pricing.yearly": "Hàng năm",
+  "landing.pricing.save": "Tiết kiệm {{percent}}%",
+  "landing.pricing.popular": "Phổ biến",
+  "landing.pricing.perMonthMonthly": "/tháng, thanh toán hàng tháng",
+  "landing.pricing.perMonthYearly": "/tháng, thanh toán hàng năm",
 } satisfies Readonly<Record<keyof typeof authEn, string>>;

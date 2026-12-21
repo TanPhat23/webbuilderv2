@@ -18,6 +18,7 @@ import type {
   NotificationFilters,
   NotificationType,
 } from "../interfaces/notification.interface";
+import { useTranslation, type TranslationFunction } from "@/features/i18n";
 
 interface NotificationListProps {
   filter: string;
@@ -45,18 +46,27 @@ const iconColorMap: Record<NotificationType, string> = {
   settings: "text-purple-500",
 };
 
-function getTimeAgo(dateString: string): string {
+function getTimeAgo(dateString: string, t: TranslationFunction): string {
   const date = new Date(dateString);
   const now = new Date();
   const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-  if (seconds < 60) return `${seconds} seconds ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
-  return `${Math.floor(seconds / 86400)} days ago`;
+  if (seconds < 60) return t("notifications.list.secondsAgo", { count: seconds });
+  if (seconds < 3600)
+    return t("notifications.list.minutesAgo", {
+      count: Math.floor(seconds / 60),
+    });
+  if (seconds < 86400)
+    return t("notifications.list.hoursAgo", {
+      count: Math.floor(seconds / 3600),
+    });
+  return t("notifications.list.daysAgo", {
+    count: Math.floor(seconds / 86400),
+  });
 }
 
 export function NotificationList({ filter, search }: NotificationListProps) {
+  const { t } = useTranslation();
   const filters: NotificationFilters = { filter, search };
   const { data, isLoading } = useNotifications(filters);
   const updateNotification = useUpdateNotification();
@@ -78,17 +88,21 @@ export function NotificationList({ filter, search }: NotificationListProps) {
         <CardHeader className="px-4 sm:px-6 lg:px-8 w-full">
           <CardTitle className="text-base sm:text-lg md:text-xl lg:text-2xl font-bold flex items-center gap-2">
             <Bell className="h-5 w-5 sm:h-6 sm:w-6" />
-            Recent Notifications
+            {t("notifications.list.title")}
           </CardTitle>
         </CardHeader>
         <CardContent className="px-4 sm:px-6 lg:px-8">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <p className="text-muted-foreground">Loading notifications...</p>
+              <p className="text-muted-foreground">
+                {t("notifications.list.loading")}
+              </p>
             </div>
           ) : notifications.length === 0 ? (
             <div className="flex items-center justify-center py-8">
-              <p className="text-muted-foreground">No notifications found</p>
+              <p className="text-muted-foreground">
+                {t("notifications.list.empty")}
+              </p>
             </div>
           ) : (
             <div className="w-full space-y-4 sm:space-y-6 lg:space-y-8">
@@ -138,7 +152,7 @@ export function NotificationList({ filter, search }: NotificationListProps) {
                         {notification.Description}
                       </p>
                       <p className="text-xs sm:text-sm text-muted-foreground/80">
-                        {getTimeAgo(notification.CreatedAt)}
+                        {getTimeAgo(notification.CreatedAt, t)}
                       </p>
                     </div>
                     {!notification.Read && (

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/features/i18n";
 
 interface GeneralTabProps {
   readonly projectName: string;
@@ -47,6 +48,7 @@ export function GeneralTab({
   onSubdomainChange,
 }: GeneralTabProps): ReactElement {
   const [copied, setCopied] = useState(false);
+  const { t } = useTranslation();
   const isNameInvalid = projectName.trim().length === 0;
   const isPublishingLocked = !canPublish && !canManageSubdomain;
   const cleanSubdomain = subdomain.trim().toLowerCase();
@@ -66,18 +68,18 @@ export function GeneralTab({
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Project Identity</CardTitle>
+          <CardTitle className="text-base">{t("projectSettings.general.identityTitle")}</CardTitle>
           <CardDescription>
-            Update the name and description shown in your workspace.
+            {t("projectSettings.general.identityDesc")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="project-name">Project Name</Label>
+              <Label htmlFor="project-name">{t("projectSettings.general.nameLabel")}</Label>
               {isNameInvalid && (
                 <span className="text-xs font-medium text-destructive">
-                  Required
+                  {t("projectSettings.general.required")}
                 </span>
               )}
             </div>
@@ -89,12 +91,12 @@ export function GeneralTab({
               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 onProjectNameChange(event.target.value)
               }
-              placeholder="My Website Project"
+              placeholder={t("projectSettings.general.namePlaceholder")}
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="project-description">Description</Label>
+            <Label htmlFor="project-description">{t("projectSettings.general.descLabel")}</Label>
             <Textarea
               id="project-description"
               value={projectDescription}
@@ -102,7 +104,7 @@ export function GeneralTab({
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
                 onProjectDescriptionChange(event.target.value)
               }
-              placeholder="Describe what this site is for..."
+              placeholder={t("projectSettings.general.descPlaceholder")}
               className="min-h-24 resize-y"
             />
           </div>
@@ -114,14 +116,16 @@ export function GeneralTab({
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Globe className="size-4 text-primary" />
-              Publishing &amp; Domain
+              {t("projectSettings.general.publishingTitle")}
             </CardTitle>
             <Badge variant={isPublished ? "default" : "secondary"}>
-              {isPublished ? "Published" : "Draft"}
+              {isPublished
+                ? t("projectSettings.general.published")
+                : t("projectSettings.general.draft")}
             </Badge>
           </div>
           <CardDescription>
-            Control public site visibility and your project subdomain.
+            {t("projectSettings.general.publishingDesc")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -129,7 +133,7 @@ export function GeneralTab({
             <div className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
               <Lock className="mt-0.5 size-3.5 shrink-0" />
               <span>
-                Only the project owner can change publishing status or subdomain settings.
+                {t("projectSettings.general.ownerOnly")}
               </span>
             </div>
           )}
@@ -137,10 +141,10 @@ export function GeneralTab({
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <Label htmlFor="project-published" className="text-sm font-medium">
-                Publish Site
+                {t("projectSettings.general.publishSite")}
               </Label>
               <span className="text-xs text-muted-foreground">
-                Make your published pages accessible on the web.
+                {t("projectSettings.general.publishSiteDesc")}
               </span>
             </div>
             <Switch
@@ -155,7 +159,7 @@ export function GeneralTab({
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="project-subdomain">Subdomain</Label>
+              <Label htmlFor="project-subdomain">{t("projectSettings.general.subdomain")}</Label>
               {!isSubdomainValid && (
                 <span className="text-xs font-medium text-destructive">
                   Must be 3–63 chars (a-z, 0-9, single -)

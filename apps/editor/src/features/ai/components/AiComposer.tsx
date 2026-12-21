@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/features/i18n";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import type {
   AiAttachment,
@@ -83,6 +84,7 @@ export function AiComposer({
   const paletteRef = useRef<HTMLDivElement>(null);
   const [manualPaletteOpen, setManualPaletteOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const { t } = useTranslation();
 
   const slashTriggered = shouldShowSlashPalette(value);
   const paletteOpen = slashTriggered || manualPaletteOpen;
@@ -266,7 +268,7 @@ export function AiComposer({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Page
+            {t("ai.composer.scopePage")}
           </button>
 
           <button
@@ -279,14 +281,14 @@ export function AiComposer({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Theme
+            {t("ai.composer.scopeTheme")}
           </button>
 
           {selectedElement && (
             <button
               type="button"
-              aria-label="Clear selected element"
-              title="Clear canvas selection"
+              aria-label={t("ai.composer.clearElement")}
+              title={t("ai.composer.clearSelectionTitle")}
               onClick={onClearSelectedElement}
               className="text-muted-foreground hover:text-foreground ml-auto flex size-5 shrink-0 items-center justify-center rounded transition-colors"
             >
@@ -335,7 +337,7 @@ export function AiComposer({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           placeholder={placeholder}
-          aria-label="Prompt message"
+          aria-label={t("ai.composer.promptAria")}
           rows={2}
           className="min-h-[48px] max-h-[156px] resize-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-xs shadow-none focus-visible:ring-0"
         />
@@ -364,8 +366,8 @@ export function AiComposer({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Attach image or file"
-              title="Attach image or file"
+              aria-label={t("ai.composer.attachFile")}
+              title={t("ai.composer.attachFile")}
               onClick={() => fileInputRef.current?.click()}
               className="text-muted-foreground hover:text-foreground size-7"
             >
@@ -375,8 +377,8 @@ export function AiComposer({
               type="button"
               variant={paletteOpen ? "secondary" : "ghost"}
               size="icon"
-              aria-label="Toggle slash commands"
-              title="Slash commands (/)"
+              aria-label={t("ai.composer.toggleSlash")}
+              title={t("ai.composer.slashTitle")}
               onClick={() => {
                 setManualPaletteOpen((prev) => !prev);
                 setActiveIndex(0);
@@ -390,8 +392,8 @@ export function AiComposer({
                 type="button"
                 variant="destructive"
                 size="icon"
-                aria-label="Stop generation"
-                title="Stop generation"
+                aria-label={t("ai.composer.stop")}
+                title={t("ai.composer.stop")}
                 onClick={onStop}
                 className="size-7 rounded-lg"
               >
@@ -401,7 +403,7 @@ export function AiComposer({
               <Button
                 type="button"
                 size="icon"
-                aria-label="Send message"
+                aria-label={t("ai.composer.send")}
                 disabled={!canSend}
                 onClick={onSend}
                 className="size-7 rounded-lg"
