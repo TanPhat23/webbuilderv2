@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Loader2, Globe, EyeOff } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 interface PublishProjectDialogProps {
   open: boolean;
@@ -28,6 +29,7 @@ export function PublishProjectDialog({
   projectName,
   currentlyPublished,
 }: PublishProjectDialogProps) {
+  const { t } = useTranslation();
   const ActionIcon = currentlyPublished ? EyeOff : Globe;
 
   return (
@@ -36,12 +38,14 @@ export function PublishProjectDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
             <ActionIcon className="h-5 w-5" />
-            {currentlyPublished ? "Unpublish Project" : "Publish Project"}
+            {currentlyPublished
+              ? t("dashboard.publish.unpublishTitle")
+              : t("dashboard.publish.publishTitle")}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {currentlyPublished ? (
               <>
-                Are you sure you want to unpublish{" "}
+                {t("dashboard.publish.unpublishConfirmPrefix")}{" "}
                 {projectName ? (
                   <>
                     <span className="font-semibold text-foreground">
@@ -50,15 +54,13 @@ export function PublishProjectDialog({
                     ?
                   </>
                 ) : (
-                  "this project?"
+                  t("dashboard.delete.thisProject")
                 )}{" "}
-                This will make the project inaccessible to public viewers. The
-                project will remain in your dashboard and can be republished at
-                any time.
+                {t("dashboard.publish.unpublishWarning")}
               </>
             ) : (
               <>
-                Are you sure you want to publish{" "}
+                {t("dashboard.publish.publishConfirmPrefix")}{" "}
                 {projectName ? (
                   <>
                     <span className="font-semibold text-foreground">
@@ -67,16 +69,17 @@ export function PublishProjectDialog({
                     ?
                   </>
                 ) : (
-                  "this project?"
+                  t("dashboard.delete.thisProject")
                 )}{" "}
-                This will make the project publicly accessible. Make sure all
-                content is ready and reviewed before publishing.
+                {t("dashboard.publish.publishWarning")}
               </>
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPublishing}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPublishing}>
+            {t("dashboard.publish.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className={
@@ -89,12 +92,16 @@ export function PublishProjectDialog({
             {isPublishing ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {currentlyPublished ? "Unpublishing..." : "Publishing..."}
+                {currentlyPublished
+                  ? t("dashboard.publish.unpublishing")
+                  : t("dashboard.publish.publishing")}
               </>
             ) : (
               <>
                 <ActionIcon className="mr-2 h-4 w-4" />
-                {currentlyPublished ? "Unpublish" : "Publish"}
+                {currentlyPublished
+                  ? t("dashboard.project.unpublish")
+                  : t("dashboard.project.publish")}
               </>
             )}
           </AlertDialogAction>

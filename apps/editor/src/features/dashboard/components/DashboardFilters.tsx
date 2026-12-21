@@ -16,6 +16,7 @@ import {
   Grid,
   List,
 } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 export type SortOption = "name" | "views" | "created" | "modified";
 export type ViewMode = "grid" | "list";
@@ -45,13 +46,14 @@ export function DashboardFilters({
   viewMode,
   onViewModeChange,
 }: DashboardFiltersProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col sm:flex-row gap-4">
       {/* Search Input */}
       <div className="relative flex-1">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search projects..."
+          placeholder={t("dashboard.filters.searchPlaceholder")}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           className="pl-10"
@@ -66,10 +68,10 @@ export function DashboardFilters({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="views">Views</SelectItem>
-            <SelectItem value="name">Name</SelectItem>
-            <SelectItem value="created">Created</SelectItem>
-            <SelectItem value="modified">Modified</SelectItem>
+            <SelectItem value="views">{t("dashboard.filters.sortViews")}</SelectItem>
+            <SelectItem value="name">{t("dashboard.filters.sortName")}</SelectItem>
+            <SelectItem value="created">{t("dashboard.filters.sortCreated")}</SelectItem>
+            <SelectItem value="modified">{t("dashboard.filters.sortModified")}</SelectItem>
           </SelectContent>
         </Select>
 
@@ -78,7 +80,11 @@ export function DashboardFilters({
           variant="outline"
           size="icon"
           onClick={onSortOrderChange}
-          title={`Sort ${sortOrder === "asc" ? "Ascending" : "Descending"}`}
+          title={
+            sortOrder === "asc"
+              ? t("dashboard.filters.sortAsc")
+              : t("dashboard.filters.sortDesc")
+          }
         >
           {sortOrder === "asc" ? (
             <SortAsc className="h-4 w-4" />
@@ -92,7 +98,11 @@ export function DashboardFilters({
           variant={showPublishedOnly ? "default" : "outline"}
           size="icon"
           onClick={onPublishedFilterToggle}
-          title={showPublishedOnly ? "Show all projects" : "Show published only"}
+          title={
+            showPublishedOnly
+              ? t("dashboard.filters.showAll")
+              : t("dashboard.filters.showPublished")
+          }
         >
           <Filter className="h-4 w-4" />
         </Button>
@@ -104,7 +114,7 @@ export function DashboardFilters({
             size="icon"
             onClick={() => onViewModeChange("grid")}
             className="rounded-r-none"
-            title="Grid view"
+            title={t("dashboard.filters.gridView")}
           >
             <Grid className="h-4 w-4" />
           </Button>
@@ -113,7 +123,7 @@ export function DashboardFilters({
             size="icon"
             onClick={() => onViewModeChange("list")}
             className="rounded-l-none"
-            title="List view"
+            title={t("dashboard.filters.listView")}
           >
             <List className="h-4 w-4" />
           </Button>

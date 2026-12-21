@@ -7,24 +7,30 @@ import {
   type EditorSurface,
 } from "@/features/editor/lib/editor-surface";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 
-const SURFACES: readonly { id: EditorSurface; label: string; icon: LucideIcon }[] = [
-  { id: "design", label: "Design", icon: Paintbrush },
-  { id: "wireframe", label: "Wireframe", icon: LayoutTemplate },
-  { id: "cms", label: "CMS", icon: Database },
+const SURFACES: readonly {
+  readonly id: EditorSurface;
+  readonly labelKey: string;
+  readonly icon: LucideIcon;
+}[] = [
+  { id: "design", labelKey: "editor.mode.design", icon: Paintbrush },
+  { id: "wireframe", labelKey: "editor.mode.wireframe", icon: LayoutTemplate },
+  { id: "cms", labelKey: "editor.mode.cms", icon: Database },
 ];
 
 export default function ModeSwitch(): ReactElement {
+  const { t } = useTranslation();
   const { mode, setMode, editingMode, setEditingMode } = useEditorContext();
   const current = toSurface(mode, editingMode);
 
   return (
     <div
       role="radiogroup"
-      aria-label="Editor mode"
+      aria-label={t("editor.mode.ariaLabel")}
       className="flex h-8 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
     >
-      {SURFACES.map(({ id, label, icon: Icon }) => {
+      {SURFACES.map(({ id, labelKey, icon: Icon }) => {
         const active = current === id || (id === "design" && current === "code");
         return (
           <button
@@ -45,7 +51,7 @@ export default function ModeSwitch(): ReactElement {
             )}
           >
             <Icon className={cn("size-3.5", active ? "text-foreground" : "opacity-65")} />
-            <span className="hidden md:inline">{label}</span>
+            <span className="hidden md:inline">{t(labelKey)}</span>
           </button>
         );
       })}

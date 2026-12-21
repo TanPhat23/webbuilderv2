@@ -25,6 +25,7 @@ import {
   CreateProjectSchema,
   type CreateProjectInput,
 } from "@/features/projects/schema/project";
+import { useTranslation } from "@/features/i18n";
 
 type CreateProjectDialogProps = {
   children?: React.ReactNode;
@@ -38,6 +39,7 @@ export function CreateProjectDialog({
   setIsCreateDialogOpen,
 }: CreateProjectDialogProps) {
   const { mutate: createProject, isPending } = useCreateProject();
+  const { t } = useTranslation();
 
   const form = useForm<CreateProjectInput>({
     resolver: zodResolver(CreateProjectSchema),
@@ -64,15 +66,15 @@ export function CreateProjectDialog({
         ) : (
           <Button className="mt-4 sm:mt-0">
             <Plus className="mr-2 h-4 w-4" />
-            Create Project
+            {t("dashboard.create.trigger")}
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create New Project</DialogTitle>
+          <DialogTitle>{t("dashboard.create.title")}</DialogTitle>
           <DialogDescription>
-            Set up a new project to start building your next idea.
+            {t("dashboard.create.description")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -85,9 +87,12 @@ export function CreateProjectDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Project Name</FormLabel>
+                  <FormLabel>{t("dashboard.create.nameLabel")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter project name" {...field} />
+                    <Input
+                      placeholder={t("dashboard.create.namePlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -98,9 +103,12 @@ export function CreateProjectDialog({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description (Optional)</FormLabel>
+                  <FormLabel>{t("dashboard.create.descLabel")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Brief description" {...field} />
+                    <Input
+                      placeholder={t("dashboard.create.descPlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -112,10 +120,12 @@ export function CreateProjectDialog({
                 variant="outline"
                 onClick={() => setIsCreateDialogOpen(false)}
               >
-                Cancel
+                {t("dashboard.create.cancel")}
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? "Creating..." : "Create Project"}
+                {isPending
+                  ? t("dashboard.create.submitting")
+                  : t("dashboard.create.submit")}
               </Button>
             </div>
           </form>

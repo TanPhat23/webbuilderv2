@@ -2,9 +2,11 @@ import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 import KineticText from "./KineticText";
 
 export default function LandingPageCTA({ ctaTo }: { ctaTo: "/sign-up" | "/dashboard" }) {
+  const { t } = useTranslation();
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const mx = useMotionValue(0);
@@ -29,7 +31,7 @@ export default function LandingPageCTA({ ctaTo }: { ctaTo: "/sign-up" | "/dashbo
         <KineticText
           as="h2"
           className="font-display text-[clamp(2.8rem,8.5vw,8rem)] leading-[0.92]"
-          lines={[[{ text: "Start with" }], [{ text: "a blank canvas." }]]}
+          lines={[[{ text: t("landing.cta.line1") }], [{ text: t("landing.cta.line2") }]]}
         />
         <div
           ref={ref}
@@ -43,7 +45,7 @@ export default function LandingPageCTA({ ctaTo }: { ctaTo: "/sign-up" | "/dashbo
               className="grid size-44 place-items-center rounded-full bg-background text-center text-foreground transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:size-52"
             >
               <span className="font-display flex flex-col items-center gap-1 text-2xl leading-none">
-                {ctaTo === "/dashboard" ? "Open dashboard" : "Open the editor"}
+                {ctaTo === "/dashboard" ? t("landing.cta.openDashboard") : t("landing.cta.openEditor")}
                 <ArrowUpRight className="size-6 text-primary" />
               </span>
             </Link>

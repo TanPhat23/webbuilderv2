@@ -17,9 +17,11 @@ import { EditProfileDialog } from "./EditProfileDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { useUserProjects } from "@/features/projects/hooks/useProjects";
+import { useTranslation } from "@/features/i18n";
 
 export function ProfileContent() {
   const { user, isLoaded } = useUser();
+  const { t, locale } = useTranslation();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   
   const { data: projects = [], isLoading: projectsLoading } = useUserProjects();
@@ -28,18 +30,21 @@ export function ProfileContent() {
     if (!user) return null;
 
     const createdAt = user.createdAt ? new Date(user.createdAt) : new Date();
-    const joinDate = createdAt.toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    });
+    const joinDate = createdAt.toLocaleDateString(
+      locale === "vi" ? "vi-VN" : "en-US",
+      {
+        month: "long",
+        year: "numeric",
+      },
+    );
 
     const fullName = `${user.firstName} ${user.lastName}`.trim();
 
     return {
-      name: fullName || user.username || "User",
-      email: user.email || "Not provided",
-      address: user.address || "Not provided",
-      bio: user.bio || "No bio yet",
+      name: fullName || user.username || t("dashboard.userMenu.defaultName"),
+      email: user.email || t("profile.notProvided"),
+      address: user.address || t("profile.notProvided"),
+      bio: user.bio || t("profile.noBio"),
       joinDate,
       avatar: user.imageUrl || "",
       initials:
@@ -47,33 +52,33 @@ export function ProfileContent() {
         "U",
       username: user.username,
     };
-  }, [user]);
+  }, [user, locale, t]);
 
   const stats = useMemo(
     () => [
       {
-        label: "Projects",
+        label: t("profile.stats.projects"),
         value: projectsLoading ? "..." : projects.length.toString(),
         icon: FileText,
         color: "text-blue-500",
         bgColor: "bg-blue-500/10",
       },
       {
-        label: "Published",
+        label: t("profile.stats.published"),
         value: projectsLoading ? "..." : projects.filter((project) => project.published).length.toString(),
         icon: Globe,
         color: "text-pink-500",
         bgColor: "bg-pink-500/10",
       },
       {
-        label: "Activity",
+        label: t("profile.stats.activity"),
         value: "100%",
         icon: TrendingUp,
         color: "text-green-500",
         bgColor: "bg-green-500/10",
       },
     ],
-    [projects, projectsLoading]
+    [projects, projectsLoading, t]
   );
 
   const handleDownload = () => {
@@ -106,7 +111,7 @@ export function ProfileContent() {
       <div className="flex flex-1 items-center justify-center p-4">
         <div className="text-center space-y-4">
           <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-          <p className="text-muted-foreground">Loading profile...</p>
+          <p className="text-muted-foreground">{t("profile.loading")}</p>
         </div>
       </div>
     );
@@ -116,9 +121,9 @@ export function ProfileContent() {
     return (
       <div className="flex flex-1 items-center justify-center p-4">
         <div className="text-center space-y-4">
-          <p className="text-lg font-semibold">Unable to load profile</p>
+          <p className="text-lg font-semibold">{t("profile.loadError")}</p>
           <Link to="/dashboard">
-            <Button variant="outline">Back to Dashboard</Button>
+            <Button variant="outline">{t("profile.backToDashboard")}</Button>
           </Link>
         </div>
       </div>
@@ -130,14 +135,14 @@ export function ProfileContent() {
       <div className="flex flex-1 flex-col gap-4 p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold mb-2">My Profile</h1>
+            <h1 className="text-3xl font-bold mb-2">{t("profile.title")}</h1>
             <p className="text-sm sm:text-base text-muted-foreground mt-1">
-              View and manage your personal information
+              {t("profile.subtitle")}
             </p>
           </div>
           <Button onClick={handleDownload} className="gap-2 w-full sm:w-auto">
             <Download className="h-4 w-4" />
-            Export Data
+            {t("profile.exportData")}
           </Button>
         </div>
 
@@ -156,7 +161,9 @@ export function ProfileContent() {
               <CardContent>
                 <div className="text-2xl font-bold">{stat.value}</div>
                 <p className="text-xs text-muted-foreground font-medium">
-                  Your {stat.label.toLowerCase()} count
+                  {t("profile.stats.countHint", {
+                    label: stat.label.toLowerCase(),
+                  })}
                 </p>
               </CardContent>
             </Card>
@@ -193,7 +200,7 @@ export function ProfileContent() {
                 <path d="m12 19-7-7 7-7" />
                 <path d="M19 12H5" />
               </svg>
-              Back to Dashboard
+              {t("profile.backToDashboard")}
             </Button>
           </Link>
         </div>

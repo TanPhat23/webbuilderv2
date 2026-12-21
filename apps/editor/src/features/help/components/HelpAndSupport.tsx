@@ -10,6 +10,7 @@ import HelpSearch from "./HelpSearch";
 import FAQSection from "./FAQSection";
 import ContactSection from "./ContactSection";
 import GuidesSection from "./GuidesSection";
+import { useTranslation } from "@/features/i18n";
 
 export const faqs = [
   {
@@ -105,6 +106,7 @@ export const faqs = [
 ];
 
 export default function HelpAndSupport() {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFAQ, setExpandedFAQ] = useState<number | null>(null);
 
@@ -136,14 +138,13 @@ export default function HelpAndSupport() {
             className="mb-4 rounded-full border-primary/20 bg-primary/5 px-4 py-1 text-sm font-medium"
           >
             <Sparkles className="mr-1 h-3.5 w-3.5 animate-pulse text-primary" />
-            Help & Support
+            {t("help.badge")}
           </Badge>
           <h1 className="bg-gradient-to-b from-foreground to-foreground/30 bg-clip-text text-4xl font-bold text-transparent sm:text-5xl">
-            Help & Support Center
+            {t("help.title")}
           </h1>
           <p className="max-w-2xl pt-2 text-lg text-muted-foreground">
-            We are always ready to help you. Find quick answers to your
-            questions or contact our professional support team directly.
+            {t("help.subtitle")}
           </p>
         </motion.div>
 
@@ -176,19 +177,19 @@ export default function HelpAndSupport() {
                 value="faq"
                 className="rounded-full data-[state=active]:bg-background data-[state=active]:shadow-sm"
               >
-                FAQ
+                {t("help.tabs.faq")}
               </TabsTrigger>
               <TabsTrigger
                 value="contact"
                 className="rounded-full data-[state=active]:bg-background data-[state=active]:shadow-sm"
               >
-                Contact
+                {t("help.tabs.contact")}
               </TabsTrigger>
               <TabsTrigger
                 value="guides"
                 className="rounded-full data-[state=active]:bg-background data-[state=active]:shadow-sm"
               >
-                Guides
+                {t("help.tabs.guides")}
               </TabsTrigger>
             </TabsList>
 

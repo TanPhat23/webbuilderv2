@@ -2,6 +2,7 @@ import { useRef, type PointerEvent, type ReactElement, type ReactNode } from "re
 import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
+import { LanguageSwitcher, useTranslation } from "@/features/i18n";
 import "./auth.css";
 
 export interface AuthShellCopy {
@@ -12,11 +13,12 @@ export interface AuthShellCopy {
 }
 
 function Wordmark(): ReactElement {
+  const { t } = useTranslation();
   return (
     <Link
       to="/"
       className="inline-flex items-baseline gap-1.5 text-foreground no-underline"
-      aria-label="WebBuilder home"
+      aria-label={t("auth.shell.homeAria")}
     >
       <span
         aria-hidden
@@ -34,6 +36,7 @@ export function AuthShell({
   readonly copy: AuthShellCopy;
   readonly children: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLElement>(null);
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>): void => {
@@ -50,7 +53,7 @@ export function AuthShell({
       <section
         ref={panelRef}
         onPointerMove={handlePointerMove}
-        aria-label="WebBuilder overview"
+        aria-label={t("auth.shell.overviewAria")}
         className="relative isolate hidden flex-col justify-between gap-8 overflow-hidden border-r border-border bg-[var(--auth-canvas-bg)] px-10 py-9 lg:flex"
       >
         <div aria-hidden className="auth-grid-faint pointer-events-none absolute inset-0 -z-20" />
@@ -58,7 +61,10 @@ export function AuthShell({
 
         <div className="relative z-10 flex items-center justify-between">
           <Wordmark />
-          <ThemeSwitcher />
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeSwitcher />
+          </div>
         </div>
 
         <div className="relative z-10 max-w-[440px]">
@@ -87,7 +93,7 @@ export function AuthShell({
               </div>
               <div className="font-mono inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.08em] text-[var(--auth-ok)]">
                 <span className="size-1.5 rounded-full bg-[var(--auth-ok)] shadow-[0_0_0_3px_var(--auth-ok-soft)]" />
-                Live
+                {t("auth.shell.liveBadge")}
               </div>
             </div>
 
@@ -102,7 +108,7 @@ export function AuthShell({
               <div className="mb-2 h-2 w-[68%] bg-foreground/85" />
               <div className="mb-3 h-1.5 w-[48%] bg-foreground/30" />
               <div className="font-mono inline-flex items-center gap-1.5 bg-foreground px-2.5 py-1 text-[10px] font-semibold text-background">
-                Start building →
+                {t("auth.shell.previewCta")}
               </div>
             </div>
 
@@ -124,15 +130,15 @@ export function AuthShell({
         <div className="font-mono-label relative z-10 flex flex-wrap gap-4 border-t border-border pt-4 text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-1 bg-foreground/40" />
-            OIDC + PKCE
+            {t("auth.shell.badgeOidc")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-1 bg-foreground/40" />
-            Live React export
+            {t("auth.shell.badgeExport")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-1 bg-foreground/40" />
-            No localStorage tokens
+            {t("auth.shell.badgeNoLocalStorage")}
           </span>
         </div>
       </section>
@@ -141,7 +147,10 @@ export function AuthShell({
       <main className="flex flex-col justify-center bg-background px-6 py-10 sm:px-11">
         <div className="mb-8 flex items-center justify-between lg:hidden">
           <Wordmark />
-          <ThemeSwitcher />
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeSwitcher />
+          </div>
         </div>
 
         <div className="mx-auto w-full max-w-[368px]">
@@ -150,16 +159,16 @@ export function AuthShell({
           <footer className="mt-6 flex flex-col gap-2 border-t border-border pt-4 text-center text-xs text-muted-foreground">
             <div className="flex items-center justify-center gap-2.5">
               <Link to="/" className="hover:text-foreground hover:underline hover:underline-offset-4">
-                Home
+                {t("auth.shell.footerHome")}
               </Link>
               <span aria-hidden>·</span>
               <Link to="/helppage" className="hover:text-foreground hover:underline hover:underline-offset-4">
-                Help
+                {t("auth.shell.footerHelp")}
               </Link>
             </div>
             <div className="font-mono flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-muted-foreground/80">
               <Lock className="size-3" aria-hidden />
-              Secured by Zitadel OIDC
+              {t("auth.shell.securedBy")}
             </div>
           </footer>
         </div>

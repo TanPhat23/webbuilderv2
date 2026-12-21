@@ -10,8 +10,10 @@ import { useProjectComments } from "@/features/comments/hooks/useProjectComments
 import { useEditorContext } from "@/features/editor/context/EditorContext";
 import { useCommentUiStore } from "@/features/editor/store/element-comment-store";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
+import { useTranslation } from "@/features/i18n";
 
 export default function CommentsToggle(): ReactElement {
+  const { t } = useTranslation();
   const { projectId } = useEditorContext();
   const isCommentMode = useCommentUiStore((s) => s.isCommentMode);
   const toggleCommentMode = useCommentUiStore((s) => s.toggleCommentMode);
@@ -29,7 +31,7 @@ export default function CommentsToggle(): ReactElement {
             size="sm"
             onClick={toggleCommentMode}
             aria-pressed={isCommentMode}
-            aria-label="Drop comment pin (C)"
+            aria-label={t("editor.comments.dropPinAria")}
             className={cn(
               "h-7 w-7 p-0 transition-colors",
               isCommentMode
@@ -41,7 +43,7 @@ export default function CommentsToggle(): ReactElement {
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          Add comment pin <kbd className="ml-1 font-mono text-[10px] opacity-60">C</kbd>
+          {t("editor.comments.addPin")} <kbd className="ml-1 font-mono text-[10px] opacity-60">C</kbd>
         </TooltipContent>
       </Tooltip>
 
@@ -53,7 +55,7 @@ export default function CommentsToggle(): ReactElement {
             size="sm"
             onClick={toggleSidebar}
             aria-pressed={sidebarOpen}
-            aria-label="Toggle comments sidebar"
+            aria-label={t("editor.comments.toggleSidebarAria")}
             className={cn(
               "relative h-7 gap-1 px-1.5 transition-colors",
               sidebarOpen
@@ -70,7 +72,7 @@ export default function CommentsToggle(): ReactElement {
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          {sidebarOpen ? "Hide comments panel" : "Show comments panel"}
+          {sidebarOpen ? t("editor.comments.hidePanel") : t("editor.comments.showPanel")}
         </TooltipContent>
       </Tooltip>
     </div>

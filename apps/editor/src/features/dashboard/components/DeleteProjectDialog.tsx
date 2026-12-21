@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 
 interface DeleteProjectDialogProps {
   open: boolean;
@@ -26,13 +27,14 @@ export function DeleteProjectDialog({
   isDeleting,
   projectName,
 }: DeleteProjectDialogProps) {
+  const { t } = useTranslation();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Project</AlertDialogTitle>
+          <AlertDialogTitle>{t("dashboard.delete.title")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete{" "}
+            {t("dashboard.delete.confirmPrefix")}{" "}
             {projectName ? (
               <>
                 <span className="font-semibold text-foreground">
@@ -41,14 +43,15 @@ export function DeleteProjectDialog({
                 ?
               </>
             ) : (
-              "this project?"
+              t("dashboard.delete.thisProject")
             )}{" "}
-            This action cannot be undone and will permanently remove all
-            associated data, pages, and elements.
+            {t("dashboard.delete.warning")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>
+            {t("dashboard.delete.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -57,10 +60,10 @@ export function DeleteProjectDialog({
             {isDeleting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Deleting...
+                {t("dashboard.delete.deleting")}
               </>
             ) : (
-              "Delete Project"
+              t("dashboard.delete.confirm")
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

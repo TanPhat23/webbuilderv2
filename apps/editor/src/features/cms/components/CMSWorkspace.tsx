@@ -14,6 +14,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/features/i18n";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CMSEditorHost } from "../editor-host";
 import { createPage } from "@/features/projects/api/page.api";
@@ -58,6 +59,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
   } = host;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const {
     contentTypes,
@@ -285,7 +287,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/60 px-6">
               <Terminal className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">MCP &amp; AI Agents</h2>
+              <h2 className="text-sm font-semibold">{t("cms.mcp.title")}</h2>
             </header>
             <div className="flex-1 overflow-y-auto p-6">
               <CMSMcpView
@@ -310,7 +312,10 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                       /{selectedType.slug || selectedType.id}
                     </span>
                     <span className="text-[11px] text-muted-foreground">
-                      {contentItems.length} items · {contentFields.length} fields
+                      {t("cms.stats.summary", {
+                        items: contentItems.length,
+                        fields: contentFields.length,
+                      })}
                     </span>
                   </div>
                 </div>
@@ -323,13 +328,13 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                 >
                   <TabsList className="h-8">
                     <TabsTrigger value="spreadsheet" className="h-7 text-xs">
-                      Spreadsheet
+                      {t("cms.tabs.spreadsheet")}
                     </TabsTrigger>
                     <TabsTrigger value="fields" className="h-7 text-xs">
-                      Schema ({contentFields.length})
+                      {t("cms.tabs.schema", { count: contentFields.length })}
                     </TabsTrigger>
                     <TabsTrigger value="access" className="h-7 text-xs">
-                      Access &amp; API
+                      {t("cms.tabs.access")}
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
@@ -342,7 +347,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                   className="h-8 gap-1.5 text-xs"
                 >
                   <LayoutGrid className="size-3.5" />
-                  Insert on Page
+                  {t("cms.actions.insertOnPage")}
                 </Button>
                 <Button
                   type="button"
@@ -353,7 +358,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                   className="h-8 gap-1.5 text-xs"
                 >
                   <FilePlus2 className="size-3.5" />
-                  Create Detail Page
+                  {t("cms.actions.createDetailPage")}
                 </Button>
               </div>
             </header>
@@ -392,14 +397,13 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                 </div>
                 <h2 className="text-lg font-semibold tracking-tight">
                   {typesLoading
-                    ? "Loading collections..."
+                    ? t("cms.empty.loading")
                     : contentTypes.length === 0
-                      ? "Start with a CMS template"
-                      : "Select a collection"}
+                      ? t("cms.empty.startWithTemplate")
+                      : t("cms.empty.selectCollection")}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Templates create typed fields, access rules, and sample rows
-                  ready to bind onto any page in one click.
+                  {t("cms.empty.description")}
                 </p>
               </div>
 
@@ -420,7 +424,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                           {tpl.name}
                         </span>
                         <span className="text-[10px] text-muted-foreground">
-                          {tpl.fields.length} fields
+                          {t("cms.template.fieldsCount", { count: tpl.fields.length })}
                         </span>
                       </div>
                       <p className="text-xs leading-relaxed text-muted-foreground">
@@ -428,8 +432,10 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                       </p>
                       <span className="mt-auto pt-1 text-[11px] font-medium text-primary">
                         {busy
-                          ? "Creating..."
-                          : `+ Create with ${tpl.sampleItems.length} sample items`}
+                          ? t("cms.actions.creating")
+                          : t("cms.actions.createWithSamples", {
+                              count: tpl.sampleItems.length,
+                            })}
                       </span>
                     </button>
                   );
@@ -440,7 +446,7 @@ function CMSWorkspaceInner({ host }: { readonly host: CMSEditorHost }): React.Re
                   className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                 >
                   <Plus className="size-5" />
-                  <span className="font-medium">Blank Collection</span>
+                  <span className="font-medium">{t("cms.actions.blankCollection")}</span>
                 </button>
               </div>
             </div>

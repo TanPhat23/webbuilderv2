@@ -24,6 +24,7 @@ import { useDynamicPagePreview } from "@/features/editor/hooks/useDynamicPagePre
 import { buildPublicSiteUrl } from "@webbuilder/site-runtime/routing";
 import { createPreviewLaunchUrl } from "@/features/preview/api/preview-ticket.api";
 import { errorMessage } from "@webbuilder/site-runtime/api-error";
+import { LanguageSwitcher, useTranslation } from "@/features/i18n";
 
 interface EditorTopBarProps {
   readonly projectId: string;
@@ -34,6 +35,7 @@ export default function EditorTopBar({
   projectId,
   onShowShortcuts,
 }: EditorTopBarProps): ReactElement {
+  const { t } = useTranslation();
   const { mode, editingMode, setEditingMode } = useEditorContext();
   const surface = toSurface(mode, editingMode);
   const isCodeOpen = surface === "code";
@@ -71,11 +73,11 @@ export default function EditorTopBar({
       if (previewTab && !previewTab.closed) {
         previewTab.close();
       }
-      toast.error(errorMessage(error, "Unable to open preview."));
+      toast.error(errorMessage(error, t("editor.topbar.previewError")));
     } finally {
       setOpeningPreview(false);
     }
-  }, [openingPreview, previewPath, projectId]);
+  }, [openingPreview, previewPath, projectId, t]);
 
   // Cmd/Ctrl+K opens page navigation.
   useEffect(() => {
@@ -114,17 +116,17 @@ export default function EditorTopBar({
                 type="button"
                 variant={isCodeOpen ? "secondary" : "ghost"}
                 size="sm"
-                aria-label="Toggle code view"
+                aria-label={t("editor.topbar.toggleCodeAria")}
                 aria-pressed={isCodeOpen}
                 onClick={() => setEditingMode(isCodeOpen ? "visual" : "code")}
                 className="h-8 gap-1.5 px-2.5 font-mono text-xs font-medium"
               >
                 <Code2 className="size-3.5" />
-                <span className="hidden lg:inline">Code</span>
+                <span className="hidden lg:inline">{t("editor.topbar.code")}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {isCodeOpen ? "Close code" : "Toggle code"}{" "}
+              {isCodeOpen ? t("editor.topbar.closeCode") : t("editor.topbar.toggleCode")}{" "}
               <kbd className="ml-1 font-mono text-[10px] opacity-60">⌘J</kbd>
             </TooltipContent>
           </Tooltip>
@@ -136,7 +138,7 @@ export default function EditorTopBar({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Keyboard shortcuts"
+              aria-label={t("editor.topbar.shortcutsAria")}
               onClick={onShowShortcuts}
               className="size-8 text-muted-foreground hover:text-foreground"
             >
@@ -144,9 +146,11 @@ export default function EditorTopBar({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            Shortcuts <kbd className="ml-1 font-mono text-[10px] opacity-60">?</kbd>
+            {t("editor.topbar.shortcuts")} <kbd className="ml-1 font-mono text-[10px] opacity-60">?</kbd>
           </TooltipContent>
         </Tooltip>
+
+        <LanguageSwitcher className="h-8 text-xs" />
 
         <Separator orientation="vertical" className="mx-1 h-4" />
 
@@ -167,7 +171,7 @@ export default function EditorTopBar({
             ) : (
               <Play data-icon="inline-start" />
             )}
-            Preview
+            {t("editor.topbar.preview")}
           </Button>
         )}
 

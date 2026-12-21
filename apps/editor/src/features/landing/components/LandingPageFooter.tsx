@@ -1,23 +1,25 @@
 import { Link } from "@tanstack/react-router";
+import { useTranslation } from "@/features/i18n";
 import KineticText from "./KineticText";
 
 export default function LandingPageFooter() {
+  const { t } = useTranslation();
   return (
     <footer className="overflow-hidden border-t border-border">
       <div className="container mx-auto flex flex-col gap-8 px-4 py-10 md:flex-row md:items-start md:justify-between lg:px-6">
-        <p className="max-w-xs text-sm text-muted-foreground">A visual editor for teams who ship React.</p>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        <p className="max-w-xs text-sm text-muted-foreground">{t("landing.footer.tagline")}</p>
+        <nav aria-label={t("landing.footer.navAria")} className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
           <a href="#build" className="text-muted-foreground transition-colors hover:text-foreground">
-            How it works
+            {t("landing.footer.howItWorks")}
           </a>
           <a href="#pricing" className="text-muted-foreground transition-colors hover:text-foreground">
-            Pricing
+            {t("landing.footer.pricing")}
           </a>
           <Link to="/helppage" className="text-muted-foreground transition-colors hover:text-foreground">
-            Help
+            {t("landing.footer.help")}
           </Link>
           <Link to="/sign-in" className="text-muted-foreground transition-colors hover:text-foreground">
-            Sign in
+            {t("landing.footer.signIn")}
           </Link>
         </nav>
       </div>

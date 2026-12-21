@@ -8,7 +8,26 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import RootProviders from "@/providers/rootprovider";
 import { Toaster } from "@/components/ui/sonner";
+import { useTranslation } from "@/features/i18n";
 import "./globals.css";
+
+function NotFoundView(): React.ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
+      <h1 className="text-4xl font-bold mb-4">{t("common.error.notFoundTitle")}</h1>
+      <p className="text-muted-foreground mb-8 max-w-md">
+        {t("common.error.notFoundDescription")}
+      </p>
+      <Link
+        to="/"
+        className="px-6 py-2 bg-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity font-medium"
+      >
+        {t("common.error.goBackHome")}
+      </Link>
+    </div>
+  );
+}
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -20,22 +39,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
   }),
   component: RootLayout,
-  notFoundComponent: () => {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-        <h1 className="text-4xl font-bold mb-4">404 - Page Not Found</h1>
-        <p className="text-muted-foreground mb-8 max-w-md">
-          The page you are looking for doesn't exist or has been moved.
-        </p>
-        <Link
-          to="/"
-          className="px-6 py-2 bg-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity font-medium"
-        >
-          Go back home
-        </Link>
-      </div>
-    );
-  },
+  notFoundComponent: NotFoundView,
 });
 
 function RootLayout() {

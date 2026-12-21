@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTranslation } from "@/features/i18n";
 import type { SchemaPlan } from "../interfaces/appdata.interface";
 import { useAppSchema } from "../hooks/useAppSchema";
 import { addTable, nameProblem, removeTable, renameTable, toName } from "../lib/schema-editing";
@@ -45,6 +46,7 @@ export function AppDataWorkspace({
   onManageUsers,
 }: Props): React.ReactElement {
   const s = useAppSchema(projectId);
+  const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pane, setPane] = useState<Pane>("rows");
@@ -64,14 +66,14 @@ export function AppDataWorkspace({
   );
 
   if (s.isLoading) {
-    return <div className="p-6 text-xs text-muted-foreground">Loading your data…</div>;
+    return <div className="p-6 text-xs text-muted-foreground">{t("appdata.loading")}</div>;
   }
   if (s.error) {
     return (
       <div className="flex flex-col items-start gap-2 p-6 text-xs">
-        <p className="text-destructive">{errorMessage(s.error, "Could not load your data")}</p>
+        <p className="text-destructive">{errorMessage(s.error, t("appdata.loadError"))}</p>
         <Button type="button" size="sm" variant="outline" onClick={() => void s.reload()}>
-          Try again
+          {t("appdata.tryAgain")}
         </Button>
       </div>
     );
@@ -82,7 +84,7 @@ export function AppDataWorkspace({
       const plan = await s.plan.mutateAsync();
       setReviewPlan(plan);
     } catch (error) {
-      toast.error(errorMessage(error, "Could not preview changes"));
+      toast.error(errorMessage(error, t("appdata.previewError")));
     }
   };
 
@@ -92,14 +94,14 @@ export function AppDataWorkspace({
       switch (outcome.kind) {
         case "saved":
           setReviewPlan(null);
-          toast.success("Changes saved");
+          toast.success(t("appdata.saveSuccess"));
           return;
         case "needs_confirmation":
           setReviewPlan(outcome.plan);
           return;
         case "stale":
           setReviewPlan(null);
-          toast.error("Someone else updated your data structure. Reloading the latest version.");
+          toast.error(t("appdata.staleError"));
           void s.reload();
           return;
         case "data_conflict":
@@ -115,7 +117,7 @@ export function AppDataWorkspace({
           toast.error(outcome.message);
       }
     } catch (error) {
-      toast.error(errorMessage(error, "Could not save changes"));
+      toast.error(errorMessage(error, t("appdata.saveError")));
     }
   };
 
@@ -220,16 +222,16 @@ export function AppDataWorkspace({
               <Input
                 autoFocus
                 className="h-7 text-xs"
-                placeholder="e.g. Products, Bookings"
+                placeholder={t("appdata.newNamePlaceholder")}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
               />
               <div className="flex justify-end gap-1.5">
                 <Button type="button" variant="ghost" size="xs" onClick={() => setNewName(null)}>
-                  Cancel
+                  {t("appdata.cancel")}
                 </Button>
                 <Button type="submit" size="xs">
-                  Create
+                  {t("appdata.create")}
                 </Button>
               </div>
             </form>
@@ -240,7 +242,7 @@ export function AppDataWorkspace({
         {s.draft.tables.length > 0 && (
           <div className="border-t border-border/50 p-2.5">
             <span className="block px-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Advanced
+              {t("appdata.advanced")}
             </span>
             <button
               type="button"
@@ -253,7 +255,7 @@ export function AppDataWorkspace({
               )}
             >
               <GitBranch className="size-3.5 shrink-0" />
-              <span className="truncate">Schema Map</span>
+              <span className="truncate">{t("appdata.schemaMap")}</span>
               {relationCount > 0 && (
                 <span className="ml-auto rounded-full bg-background/80 px-1.5 font-mono text-[10px] text-muted-foreground">
                   {relationCount}
@@ -269,10 +271,10 @@ export function AppDataWorkspace({
           <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
             <div className="flex max-w-md flex-col gap-1.5">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Add a feature to your site
+                {t("appdata.empty.title")}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Start with a ready-made kit for your business, or create a custom list from scratch.
+                {t("appdata.empty.description")}
               </p>
             </div>
             {canEdit && (
@@ -301,7 +303,7 @@ export function AppDataWorkspace({
                         setPane("columns");
                       }}
                     >
-                      Set up {template.title}
+                      {t("appdata.empty.setupTemplate", { title: template.title })}
                     </Button>
                   </div>
                 ))}
@@ -311,9 +313,11 @@ export function AppDataWorkspace({
                     <div className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Layers className="size-4" />
                     </div>
-                    <span className="text-sm font-semibold text-foreground">Custom List</span>
+                    <span className="text-sm font-semibold text-foreground">
+                      {t("appdata.empty.customList")}
+                    </span>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Track bookings, customer inquiries, team members, or anything else your business needs.
+                      {t("appdata.empty.customListDescription")}
                     </p>
                   </div>
                   <Button
@@ -323,7 +327,7 @@ export function AppDataWorkspace({
                     className="w-full"
                     onClick={() => setNewName("")}
                   >
-                    <Plus className="size-3.5" /> Create custom list
+                    <Plus className="size-3.5" /> {t("appdata.empty.createCustomList")}
                   </Button>
                 </div>
               </div>
@@ -334,12 +338,12 @@ export function AppDataWorkspace({
             <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border/60 bg-card/30 px-4">
               <div className="flex items-center gap-2">
                 <GitBranch className="size-3.5 text-primary" />
-                <h2 className="text-xs font-semibold tracking-tight">Schema Map</h2>
+                <h2 className="text-xs font-semibold tracking-tight">{t("appdata.schemaMap")}</h2>
                 <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px]">
                   v{s.version}
                 </Badge>
                 <span className="hidden text-[11px] text-muted-foreground md:inline">
-                  Drag cards to arrange · Double-click to open
+                  {t("appdata.schemaMapHint")}
                 </span>
               </div>
               {hasShopTables && (
@@ -366,7 +370,7 @@ export function AppDataWorkspace({
                 <Input
                   value={table.name}
                   disabled={!canEdit}
-                  aria-label="List name"
+                  aria-label={t("appdata.listNameAria")}
                   aria-invalid={tableProblem ? true : undefined}
                   onChange={(e) => s.edit((cur) => renameTable(cur, table.id, e.target.value))}
                   className="h-7 w-44 border-transparent bg-transparent px-1.5 font-mono text-xs font-semibold shadow-none focus-visible:border-input"
@@ -377,13 +381,13 @@ export function AppDataWorkspace({
               <Tabs value={activePane} onValueChange={(v) => setPane(v as Pane)}>
                 <TabsList className="h-8">
                   <TabsTrigger value="rows" disabled={!savedTable} className="text-xs">
-                    Records
+                    {t("appdata.tabs.records")}
                   </TabsTrigger>
                   <TabsTrigger value="columns" className="text-xs">
-                    Fields ({table.columns.length})
+                    {t("appdata.tabs.fields", { count: table.columns.length })}
                   </TabsTrigger>
                   <TabsTrigger value="access" className="text-xs">
-                    Permissions
+                    {t("appdata.tabs.permissions")}
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
@@ -401,7 +405,7 @@ export function AppDataWorkspace({
                     variant="ghost"
                     size="icon"
                     className="size-8 text-muted-foreground hover:text-destructive"
-                    title="Delete list"
+                    title={t("appdata.deleteList")}
                     aria-label={`Delete ${table.name}`}
                     onClick={() => s.edit((cur) => removeTable(cur, table.id))}
                   >

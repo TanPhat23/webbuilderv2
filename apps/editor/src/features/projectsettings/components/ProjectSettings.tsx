@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Permission } from "@/features/auth/constants/rbac";
+import { useTranslation } from "@/features/i18n";
 import {
   getProjectById,
   updateProject as updateProjectServer,
@@ -73,53 +74,53 @@ interface SettingsNavGroup {
 
 const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
   {
-    heading: "Project",
+    heading: "projectSettings.group.project",
     items: [
       {
         value: "general",
-        label: "General",
-        description: "Name, description, publishing & subdomain",
+        label: "projectSettings.nav.general",
+        description: "projectSettings.nav.generalDesc",
         icon: SlidersHorizontal,
       },
       {
         value: "auth",
-        label: "Authentication",
-        description: "Built-in visitor login or Supabase Auth",
+        label: "projectSettings.nav.auth",
+        description: "projectSettings.nav.authDesc",
         icon: ShieldCheck,
       },
       {
         value: "tokens",
-        label: "Tokens & MCP",
-        description: "Export design tokens & connect AI agents",
+        label: "projectSettings.nav.tokens",
+        description: "projectSettings.nav.tokensDesc",
         icon: Braces,
       },
     ],
   },
   {
-    heading: "Appearance",
+    heading: "projectSettings.group.appearance",
     items: [
       {
         value: "colors",
-        label: "Colors",
-        description: "Theme presets & semantic color tokens",
+        label: "projectSettings.nav.colors",
+        description: "projectSettings.nav.colorsDesc",
         icon: Palette,
       },
       {
         value: "typography",
-        label: "Typography",
-        description: "Font family & letter tracking",
+        label: "projectSettings.nav.typography",
+        description: "projectSettings.nav.typographyDesc",
         icon: Type,
       },
       {
         value: "layout",
-        label: "Layout & Shape",
-        description: "Spacing scale, border radius & elevation",
+        label: "projectSettings.nav.layout",
+        description: "projectSettings.nav.layoutDesc",
         icon: Layers,
       },
       {
         value: "css",
-        label: "Custom CSS",
-        description: "Global stylesheet overrides",
+        label: "projectSettings.nav.css",
+        description: "projectSettings.nav.cssDesc",
         icon: Code2,
       },
     ],
@@ -183,6 +184,7 @@ export function ProjectSettings({
 }: ProjectSettingsProps = {}): ReactElement {
   const params = useParams({ strict: false });
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const routeProjectId = typeof params.id === "string" ? params.id : "";
   const projectId = projectIdProp ?? routeProjectId;
 
@@ -547,7 +549,7 @@ export function ProjectSettings({
               )}
             >
               <Icon className="size-3.5" />
-              {label}
+              {t(label)}
             </button>
           ))}
         </nav>
@@ -556,7 +558,7 @@ export function ProjectSettings({
           {SETTINGS_NAV_GROUPS.map((group) => (
             <div key={group.heading} className="flex flex-col gap-1">
               <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {group.heading}
+                {t(group.heading)}
               </div>
               {group.items.map(({ value, label, icon: Icon }) => {
                 const active = activeTab === value;
@@ -578,7 +580,7 @@ export function ProjectSettings({
                         active ? "text-primary" : "text-muted-foreground",
                       )}
                     />
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">{t(label)}</span>
                   </button>
                 );
               })}
@@ -600,8 +602,8 @@ export function ProjectSettings({
             <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
               <div className="flex flex-col gap-4 border-b border-border/60 p-5 lg:col-span-5 lg:h-full lg:overflow-y-auto lg:border-b-0 lg:border-r">
                 <div className="flex flex-col gap-0.5">
-                  <h2 className="text-sm font-semibold text-foreground">{activeItem.label}</h2>
-                  <p className="text-xs text-muted-foreground">{activeItem.description}</p>
+                  <h2 className="text-sm font-semibold text-foreground">{t(activeItem.label)}</h2>
+                  <p className="text-xs text-muted-foreground">{t(activeItem.description)}</p>
                 </div>
                 {renderActiveContent()}
               </div>
@@ -631,8 +633,8 @@ export function ProjectSettings({
                 )}
               >
                 <div className="flex flex-col gap-0.5 border-b border-border/60 pb-3">
-                  <h2 className="text-base font-semibold text-foreground">{activeItem.label}</h2>
-                  <p className="text-xs text-muted-foreground">{activeItem.description}</p>
+                  <h2 className="text-base font-semibold text-foreground">{t(activeItem.label)}</h2>
+                  <p className="text-xs text-muted-foreground">{t(activeItem.description)}</p>
                 </div>
                 {renderActiveContent()}
               </div>

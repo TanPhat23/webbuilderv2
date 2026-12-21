@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@webbuilder/site-runtime/lib/utils";
 import { BREAKPOINTS, type Breakpoint } from "./styleModel";
+import { useTranslation } from "@/features/i18n";
 
 export interface BreakpointButtonsProps {
   readonly value: Breakpoint;
@@ -16,10 +17,11 @@ export function BreakpointButtons({
   value,
   onChange,
 }: BreakpointButtonsProps): ReactElement {
+  const { t } = useTranslation();
   return (
     <div
       role="radiogroup"
-      aria-label="Breakpoint"
+      aria-label={t("editor.breakpoint.ariaLabel")}
       className="grid w-full grid-cols-5 gap-0.5 rounded-md border border-border/60 bg-muted/60 p-0.5 dark:bg-background/60"
     >
       {BREAKPOINTS.map((b) => {
@@ -43,7 +45,7 @@ export function BreakpointButtons({
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
-              {b.label}: {b.minWidth}
+              {t("editor.breakpoint.tooltip", { label: b.label, minWidth: b.minWidth })}
             </TooltipContent>
           </Tooltip>
         );

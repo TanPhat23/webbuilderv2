@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { useTranslation } from "@/features/i18n";
 import {
   MessageSquare,
   PanelLeftClose,
@@ -65,6 +66,7 @@ export default function AiChatPanel({
   onClose,
 }: AiChatPanelProps = {}): ReactElement {
   const { getToken } = useAuth();
+  const { t } = useTranslation();
   const { pendingRequest, consumePendingRequest } = useAiChat();
   const { selectedElement, setSelectedElement } = useSelectedElementWithSetter();
   const elements = useElements();
@@ -592,14 +594,14 @@ export default function AiChatPanel({
       <div className="border-border flex h-10 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="text-primary size-3.5 shrink-0" />
-          <span className="truncate text-xs font-semibold">Copilot</span>
+          <span className="truncate text-xs font-semibold">{t("ai.panel.title")}</span>
           {agentEditing && (
             <Badge
               variant="secondary"
               className="h-4 gap-1 px-1.5 font-mono text-[9px] font-normal"
             >
               <span className="bg-primary size-1.5 animate-pulse rounded-full" />
-              Editing
+              {t("ai.panel.editing")}
             </Badge>
           )}
         </div>
@@ -610,8 +612,8 @@ export default function AiChatPanel({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="New conversation"
-              title="New conversation"
+              aria-label={t("ai.panel.newConversation")}
+              title={t("ai.panel.newConversation")}
               disabled={isSending}
               onClick={handleNewChat}
               className="text-muted-foreground hover:text-foreground size-6"
@@ -623,8 +625,8 @@ export default function AiChatPanel({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Close AI assistant"
-            title="Collapse panel"
+            aria-label={t("ai.panel.close")}
+            title={t("ai.panel.collapse")}
             onClick={handleClose}
             className="text-muted-foreground hover:text-foreground size-6"
           >
@@ -646,7 +648,7 @@ export default function AiChatPanel({
           <TabsList className="grid h-7 w-full grid-cols-2 p-0.5">
             <TabsTrigger value="chat" className="gap-1.5 text-[11px]">
               <MessageSquare className="size-3" />
-              <span>Chat</span>
+              <span>{t("ai.panel.tabChat")}</span>
               {messages.length > 0 && (
                 <Badge
                   variant="secondary"
@@ -664,7 +666,7 @@ export default function AiChatPanel({
                 )}
               />
               <Plug className="size-3" />
-              <span>Connect</span>
+              <span>{t("ai.panel.tabConnect")}</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -710,7 +712,7 @@ export default function AiChatPanel({
                 type="button"
                 onClick={() => openConnectTab(selectedProviderId?.startsWith("bridge:") ? "cli" : "api")}
                 className="border-border/70 bg-muted/40 hover:bg-muted text-foreground flex h-7 max-w-[152px] min-w-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors"
-                title="Manage AI connection"
+                title={t("ai.panel.manageConnection")}
               >
                 <span className={cn("size-1.5 shrink-0 rounded-full", providerDotClass)} />
                 <span className="truncate">{activeProviderLabel}</span>

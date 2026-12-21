@@ -14,6 +14,7 @@ import PageProperties from "./PageProperties";
 
 import { ensureInteractionsEditorBridge } from "@/features/editor/lib/registerInteractionsBridge";
 import { BreakpointButtons } from "./style/BreakpointButtons";
+import { useTranslation } from "@/features/i18n";
 
 ensureInteractionsEditorBridge();
 
@@ -39,14 +40,15 @@ function Fallback() {
   );
 }
 
-function CollapseButton() {
+function CollapseButton(): ReactElement {
   const toggleInspector = useEditorChromeStore((s) => s.toggleInspector);
+  const { t } = useTranslation();
   return (
     <Button
       variant="ghost"
       size="icon"
       className="h-6 w-6 text-muted-foreground"
-      aria-label="Collapse inspector"
+      aria-label={t("editor.inspector.collapse")}
       onClick={toggleInspector}
     >
       <PanelRightClose className="h-3.5 w-3.5" />
@@ -59,6 +61,7 @@ function isInspectorTab(value: string): value is InspectorTab {
 }
 
 export default function Inspector(): ReactElement {
+  const { t } = useTranslation();
   const selected = useSelectedElement();
   const tab = useEditorChromeStore((s) => s.inspectorTab);
   const setTab = useEditorChromeStore((s) => s.setInspectorTab);
@@ -67,13 +70,13 @@ export default function Inspector(): ReactElement {
 
   return (
     <aside
-      aria-label="Inspector"
+      aria-label={t("editor.inspector.ariaLabel")}
       className="absolute right-3 top-3 bottom-3 z-30 flex w-[280px] max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-xl border border-border bg-card/95 shadow-xl backdrop-blur-sm"
     >
       {selected && componentSetting(selected) ? (
         <>
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-border pl-3 pr-1.5">
-            <span className="text-xs font-semibold">Component</span>
+            <span className="text-xs font-semibold">{t("editor.inspector.component")}</span>
             <CollapseButton />
           </div>
           <ComponentConfiguration key={selected.id} element={selected} />
@@ -97,19 +100,19 @@ export default function Inspector(): ReactElement {
                 value="style"
                 className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
               >
-                Style
+                {t("editor.inspector.tab.style")}
               </TabsTrigger>
               <TabsTrigger
                 value="settings"
                 className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
               >
-                Settings
+                {t("editor.inspector.tab.settings")}
               </TabsTrigger>
               <TabsTrigger
                 value="interact"
                 className="h-full flex-none rounded-none px-2.5 text-[11px] font-medium group-data-[orientation=horizontal]/tabs:after:bottom-0!"
               >
-                Interact
+                {t("editor.inspector.tab.interact")}
               </TabsTrigger>
             </TabsList>
             <div className="shrink-0">
@@ -150,7 +153,7 @@ export default function Inspector(): ReactElement {
       ) : (
         <>
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-border pl-3 pr-1.5">
-            <span className="text-xs font-semibold">Page</span>
+            <span className="text-xs font-semibold">{t("editor.inspector.page")}</span>
             <CollapseButton />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">

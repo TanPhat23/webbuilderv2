@@ -26,6 +26,7 @@ import type { Project } from "@/features/projects";
 import ConnectCliPanel from "@/features/agent/components/ConnectCliPanel";
 import { ProjectSettingsDialog } from "@/features/projectsettings";
 import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from "@/features/i18n";
 
 interface ProjectListItemProps {
   project: Project;
@@ -39,6 +40,7 @@ export function ProjectListItem({
   onPublish,
 }: ProjectListItemProps) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleClick = () => {
@@ -57,7 +59,7 @@ export function ProjectListItem({
         <div className="flex items-center space-x-4">
           <img
             src={"/placeholder.svg"}
-            alt={project.name ?? "Project thumbnail"}
+            alt={project.name ?? t("dashboard.project.thumbnailAlt")}
             className="w-16 h-16 object-cover rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
             onClick={handleClick}
           />
@@ -70,16 +72,20 @@ export function ProjectListItem({
                 {project.name}
               </h3>
               <Badge variant={project.published ? "default" : "secondary"}>
-                {project.published ? "Published" : "Draft"}
+                {project.published
+                  ? t("dashboard.project.published")
+                  : t("dashboard.project.draft")}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground truncate mb-2">
-              {project.description || "No description provided"}
+              {project.description || t("dashboard.project.noDescription")}
             </p>
             <div className="flex items-center space-x-4 text-sm text-muted-foreground">
               <div className="flex items-center">
                 <Eye className="mr-1 h-4 w-4" />
-                {(project.views ?? 0).toLocaleString()} views
+                {t("dashboard.project.views", {
+                  count: (project.views ?? 0).toLocaleString(),
+                })}
               </div>
               <div className="flex items-center">
                 <Calendar className="mr-1 h-4 w-4" />
@@ -98,7 +104,7 @@ export function ProjectListItem({
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleEditClick}>
                 <Edit className="mr-2 h-4 w-4" />
-                Edit Project
+                {t("dashboard.project.edit")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={(e) => {
@@ -107,7 +113,7 @@ export function ProjectListItem({
                 }}
               >
                 <Settings className="mr-2 h-4 w-4" />
-                Project Settings
+                {t("dashboard.project.settings")}
               </DropdownMenuItem>
               {project.published && project.subdomain && (
                 <DropdownMenuItem asChild>
@@ -118,7 +124,7 @@ export function ProjectListItem({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <ExternalLink className="mr-2 h-4 w-4" />
-                    Visit Live Site
+                    {t("dashboard.project.visitLive")}
                   </a>
                 </DropdownMenuItem>
               )}
@@ -132,12 +138,12 @@ export function ProjectListItem({
                 {project.published ? (
                   <>
                     <EyeOff className="mr-2 h-4 w-4" />
-                    Unpublish
+                    {t("dashboard.project.unpublish")}
                   </>
                 ) : (
                   <>
                     <Globe className="mr-2 h-4 w-4" />
-                    Publish
+                    {t("dashboard.project.publish")}
                   </>
                 )}
               </DropdownMenuItem>
@@ -149,7 +155,7 @@ export function ProjectListItem({
                 }}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Delete
+                {t("dashboard.project.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

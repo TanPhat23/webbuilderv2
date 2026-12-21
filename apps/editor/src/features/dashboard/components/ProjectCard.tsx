@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Project } from "@/features/projects";
+import { useTranslation } from "@/features/i18n";
 
 interface ProjectCardProps {
   project: Project;
@@ -40,6 +41,7 @@ export function ProjectCard({
   onPublish,
 }: ProjectCardProps) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const handleNavigate = (path: string) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -72,12 +74,14 @@ export function ProjectCard({
           <div className="relative overflow-hidden rounded-t-lg">
             <img
               src="/placeholder.svg"
-              alt={project.name ?? "Project thumbnail"}
+              alt={project.name ?? t("dashboard.project.thumbnailAlt")}
               className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-200"
             />
             <div className="absolute top-2 right-2">
               <Badge variant={project.published ? "default" : "secondary"}>
-                {project.published ? "Published" : "Draft"}
+                {project.published
+                  ? t("dashboard.project.published")
+                  : t("dashboard.project.draft")}
               </Badge>
             </div>
           </div>
@@ -103,7 +107,7 @@ export function ProjectCard({
                   onClick={handleNavigate(`/editor/${project.id}`)}
                 >
                   <Edit className="mr-2 h-4 w-4" />
-                  Edit Project
+                  {t("dashboard.project.edit")}
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -113,7 +117,7 @@ export function ProjectCard({
                   }}
                 >
                   <Settings className="mr-2 h-4 w-4" />
-                  Project Settings
+                  {t("dashboard.project.settings")}
                 </DropdownMenuItem>
 
                 {project.published && project.subdomain && (
@@ -125,7 +129,7 @@ export function ProjectCard({
                       onClick={(e) => e.stopPropagation()}
                     >
                       <ExternalLink className="mr-2 h-4 w-4" />
-                      Visit Live Site
+                      {t("dashboard.project.visitLive")}
                     </a>
                   </DropdownMenuItem>
                 )}
@@ -136,12 +140,12 @@ export function ProjectCard({
                   {project.published ? (
                     <>
                       <EyeOff className="mr-2 h-4 w-4" />
-                      Unpublish
+                      {t("dashboard.project.unpublish")}
                     </>
                   ) : (
                     <>
                       <Globe className="mr-2 h-4 w-4" />
-                      Publish
+                      {t("dashboard.project.publish")}
                     </>
                   )}
                 </DropdownMenuItem>
@@ -151,20 +155,20 @@ export function ProjectCard({
                   onClick={handleDelete}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Delete
+                  {t("dashboard.project.delete")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
           <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-            {project.description || "No description provided"}
+            {project.description || t("dashboard.project.noDescription")}
           </p>
 
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <div className="flex items-center">
               <Eye className="mr-1 h-4 w-4" />
-              {viewsCount} views
+              {t("dashboard.project.views", { count: viewsCount })}
             </div>
             <div className="flex items-center">
               <Calendar className="mr-1 h-4 w-4" />

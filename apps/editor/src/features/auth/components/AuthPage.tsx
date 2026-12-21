@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { z } from "zod";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import { useTranslation } from "@/features/i18n";
 import { AuthShell, type AuthShellCopy } from "./AuthShell";
 
 export type AuthPageMode = "signin" | "signup" | "forgot" | "reset" | "verify" | "mfa";
@@ -51,106 +52,69 @@ const ActionResponseSchema = z.object({
   error: z.string().optional(),
 });
 
-interface ErrorDescriptor {
-  readonly title: string;
-  readonly message: string;
-}
-
-const ERROR_COPY: Readonly<Record<string, ErrorDescriptor>> = {
+const ERROR_KEYS: Readonly<Record<string, { readonly titleKey: string; readonly messageKey: string }>> = {
   identity_conflict: {
-    title: "Account already linked",
-    message:
-      "This email is already tied to another sign-in method. Sign in with your original method or link Google in your account settings.",
+    titleKey: "auth.error.identity_conflict.title",
+    messageKey: "auth.error.identity_conflict.message",
   },
   email_unverified: {
-    title: "Verify your email first",
-    message:
-      "Your email address must be verified before it can be linked to an existing WebBuilder account.",
+    titleKey: "auth.error.email_unverified.title",
+    messageKey: "auth.error.email_unverified.message",
   },
   email_required: {
-    title: "Email address required",
-    message: "Your identity provider did not share an email address for this account.",
+    titleKey: "auth.error.email_required.title",
+    messageKey: "auth.error.email_required.message",
   },
   email_exists: {
-    title: "Account already exists",
-    message: "An account with this email already exists. Try signing in instead.",
+    titleKey: "auth.error.email_exists.title",
+    messageKey: "auth.error.email_exists.message",
   },
   invalid_credentials: {
-    title: "Invalid email or password",
-    message: "Check your email and password and try again.",
+    titleKey: "auth.error.invalid_credentials.title",
+    messageKey: "auth.error.invalid_credentials.message",
   },
   invalid_password: {
-    title: "Password doesn't meet requirements",
-    message: "Use 8–69 characters with uppercase, lowercase, a number, and a symbol.",
+    titleKey: "auth.error.invalid_password.title",
+    messageKey: "auth.error.invalid_password.message",
   },
   invalid_code: {
-    title: "Invalid or expired code",
-    message: "Request a new code and try again.",
+    titleKey: "auth.error.invalid_code.title",
+    messageKey: "auth.error.invalid_code.message",
   },
   mfa_failed: {
-    title: "Verification failed",
-    message: "The 6-digit authenticator code was rejected or your session expired.",
+    titleKey: "auth.error.mfa_failed.title",
+    messageKey: "auth.error.mfa_failed.message",
   },
   oauth_error: {
-    title: "Sign-in cancelled",
-    message: "External sign-in was cancelled or denied. No changes were made.",
+    titleKey: "auth.error.oauth_error.title",
+    messageKey: "auth.error.oauth_error.message",
   },
   invalid_callback: {
-    title: "Incomplete sign-in",
-    message: "The sign-in callback was incomplete. Please try again.",
+    titleKey: "auth.error.invalid_callback.title",
+    messageKey: "auth.error.invalid_callback.message",
   },
   invalid_state: {
-    title: "Session expired",
-    message: "Your sign-in session expired before completion. Please try again.",
+    titleKey: "auth.error.invalid_state.title",
+    messageKey: "auth.error.invalid_state.message",
   },
   login_unavailable: {
-    title: "Sign-in temporarily unavailable",
-    message: "Authentication could not be reached right now. Please try again shortly.",
+    titleKey: "auth.error.login_unavailable.title",
+    messageKey: "auth.error.login_unavailable.message",
   },
   auth_failed: {
-    title: "Could not complete sign-in",
-    message: "Something went wrong during authentication. Please try again.",
+    titleKey: "auth.error.auth_failed.title",
+    messageKey: "auth.error.auth_failed.message",
   },
 };
 
-const SHELL_COPY: Readonly<Record<AuthPageMode, AuthShellCopy>> = {
-  signin: {
-    kicker: "Editor access",
-    headlinePrefix: "Back to the",
-    headlineAccent: "canvas.",
-    subtitle: "Design visually with your team, keep every file live, and ship clean React with zero lock-in.",
-  },
-  signup: {
-    kicker: "Free workspace",
-    headlinePrefix: "One file.",
-    headlineAccent: "Live.",
-    subtitle: "Create an account in seconds with Google or email — start editing and exporting React right away.",
-  },
-  forgot: {
-    kicker: "Account recovery",
-    headlinePrefix: "Reset your",
-    headlineAccent: "key.",
-    subtitle: "Enter your email and we'll send a recovery link to set a new password.",
-  },
-  reset: {
-    kicker: "Account recovery",
-    headlinePrefix: "Pick a new",
-    headlineAccent: "password.",
-    subtitle: "Choose a strong password to secure your WebBuilder workspace.",
-  },
-  verify: {
-    kicker: "Email confirmation",
-    headlinePrefix: "Almost",
-    headlineAccent: "inside.",
-    subtitle: "Confirming your email protects your account and lets you safely link Google later.",
-  },
-  mfa: {
-    kicker: "Extra protection",
-    headlinePrefix: "Quick",
-    headlineAccent: "check.",
-    subtitle: "Verify with your authenticator app before opening your workspace.",
-  },
-};
+function getShellCopy(mode: AuthPageMode, t: (key: string) => string): AuthShellCopy {
+  return {
+    kicker: t(`auth.shell.${mode}.kicker`),
+    headlinePrefix: t(`auth.shell.${mode}.headlinePrefix`),
+    headlineAccent: t(`auth.shell.${mode}.headlineAccent`),
+    subtitle: t(`auth.shell.${mode}.subtitle`),
+  };
+}
 
 function sanitizeTarget(raw: string): string {
   const trimmed = raw.trim();
@@ -188,6 +152,7 @@ function OtpInputs({
   readonly onChange: (next: string) => void;
   readonly label: string;
 }): ReactElement {
+  const { t } = useTranslation();
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
 
@@ -227,7 +192,7 @@ function OtpInputs({
           inputMode="numeric"
           maxLength={1}
           value={digit}
-          aria-label={`Digit ${i + 1}`}
+          aria-label={t("auth.otp.digitAria", { index: i + 1 })}
           onChange={(e) => updateDigit(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(i, e)}
           onPaste={handlePaste}
@@ -239,11 +204,12 @@ function OtpInputs({
 }
 
 function PasswordRules({ password }: { readonly password: string }): ReactElement {
+  const { t } = useTranslation();
   const rules = [
-    { key: "len", label: "8+ chars", met: password.length >= 8 && password.length < 70 },
-    { key: "case", label: "Upper & lower", met: /[a-z]/.test(password) && /[A-Z]/.test(password) },
-    { key: "num", label: "Number", met: /\d/.test(password) },
-    { key: "sym", label: "Symbol", met: /[^A-Za-z0-9]/.test(password) },
+    { key: "len", label: t("auth.password.ruleLen"), met: password.length >= 8 && password.length < 70 },
+    { key: "case", label: t("auth.password.ruleCase"), met: /[a-z]/.test(password) && /[A-Z]/.test(password) },
+    { key: "num", label: t("auth.password.ruleNum"), met: /\d/.test(password) },
+    { key: "sym", label: t("auth.password.ruleSym"), met: /[^A-Za-z0-9]/.test(password) },
   ];
   const score = rules.filter((r) => r.met).length;
   const barColor =
@@ -294,6 +260,7 @@ export function AuthPage({
   verifyCode,
   redirect,
 }: AuthPageProps): ReactElement {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<AuthPageMode>(initialMode);
   const [context, setContext] = useState<LoginContextPayload>({
     customLoginEnabled: false,
@@ -316,9 +283,9 @@ export function AuthPage({
   const [activeErrorMsg, setActiveErrorMsg] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(
     verified
-      ? "Email verified. You can sign in now."
+      ? t("auth.notice.verified")
       : resetSuccess
-        ? "Password updated. Sign in with your new password."
+        ? t("auth.notice.resetSuccess")
         : null,
   );
 
@@ -384,11 +351,10 @@ export function AuthPage({
 
   const errorBanner = activeErrorCode
     ? {
-        title: ERROR_COPY[activeErrorCode]?.title ?? ERROR_COPY.auth_failed.title,
+        title: t(ERROR_KEYS[activeErrorCode]?.titleKey ?? ERROR_KEYS.auth_failed.titleKey),
         message:
           activeErrorMsg ??
-          ERROR_COPY[activeErrorCode]?.message ??
-          ERROR_COPY.auth_failed.message,
+          t(ERROR_KEYS[activeErrorCode]?.messageKey ?? ERROR_KEYS.auth_failed.messageKey),
         code: activeErrorCode,
       }
     : null;
@@ -475,7 +441,7 @@ export function AuthPage({
       setActiveVerifyUserId(parsed.success ? parsed.data.userId ?? "" : "");
       setOtp("");
       setMode("verify");
-      setInfoNotice(`We sent a verification code to ${email}.`);
+      setInfoNotice(t("auth.notice.codeSent", { email }));
     } catch {
       setActiveErrorCode("login_unavailable");
     } finally {
@@ -499,7 +465,7 @@ export function AuthPage({
         body: JSON.stringify({ email }),
       });
       setResetSent(true);
-      setInfoNotice("If an account matches that email, a reset link is on its way.");
+      setInfoNotice(t("auth.notice.resetLinkSent"));
     } catch {
       setActiveErrorCode("login_unavailable");
     } finally {
@@ -578,7 +544,7 @@ export function AuthPage({
         body: JSON.stringify({ action: "resend", userId: activeVerifyUserId || undefined }),
       });
       if (res.ok) {
-        setInfoNotice("A fresh verification code has been sent.");
+        setInfoNotice(t("auth.notice.codeResent"));
       } else {
         setActiveErrorCode("auth_failed");
       }
@@ -622,11 +588,11 @@ export function AuthPage({
   const showDirectForms = context.customLoginEnabled || !contextLoaded;
 
   return (
-    <AuthShell copy={SHELL_COPY[mode]}>
+    <AuthShell copy={getShellCopy(mode, t)}>
       {showModeTabs && (
         <div
           role="tablist"
-          aria-label="Account mode"
+          aria-label={t("auth.tabs.aria")}
           className="mb-6 grid grid-cols-2 border border-border bg-muted/40 p-0.5"
         >
           <button
@@ -643,7 +609,7 @@ export function AuthPage({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Sign in
+            {t("auth.tabs.signIn")}
           </button>
           <button
             type="button"
@@ -659,7 +625,7 @@ export function AuthPage({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Create account
+            {t("auth.tabs.createAccount")}
           </button>
         </div>
       )}
@@ -684,7 +650,7 @@ export function AuthPage({
             <strong className="block font-semibold">{errorBanner.title}</strong>
             <span>{errorBanner.message}</span>
             <span className="font-mono mt-1 block text-[10px] opacity-80">
-              code: {errorBanner.code}
+              {t("auth.error.codePrefix")} {errorBanner.code}
             </span>
           </div>
         </div>
@@ -692,9 +658,9 @@ export function AuthPage({
 
       {mode === "signin" && (
         <div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Welcome back</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.signin.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            Sign in to open your projects and live editor.
+            {t("auth.signin.subtitle")}
           </p>
 
           <button
@@ -703,27 +669,27 @@ export function AuthPage({
             className="mt-5 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2.5 border border-foreground/25 bg-card text-[13.5px] font-medium text-foreground transition-colors hover:border-foreground hover:bg-muted/40"
           >
             <GoogleIcon />
-            Continue with Google
+            {t("auth.signin.google")}
           </button>
 
           {showDirectForms && (
             <>
               <div className="font-mono-label my-5 flex items-center gap-3 text-muted-foreground/70">
                 <span className="h-px flex-1 bg-border" />
-                or email
+                {t("auth.signin.orEmail")}
                 <span className="h-px flex-1 bg-border" />
               </div>
 
               <form onSubmit={handlePasswordSignIn} className="space-y-3.5">
                 <div className="space-y-1.5">
                   <label htmlFor="wb-si-email" className="block text-[12.5px] font-medium">
-                    Email
+                    {t("auth.signin.emailLabel")}
                   </label>
                   <input
                     id="wb-si-email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@studio.com"
+                    placeholder={t("auth.signin.emailPlaceholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required={context.customLoginEnabled}
@@ -733,7 +699,7 @@ export function AuthPage({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label htmlFor="wb-si-pw" className="block text-[12.5px] font-medium">
-                      Password
+                      {t("auth.signin.passwordLabel")}
                     </label>
                     <button
                       type="button"
@@ -744,7 +710,7 @@ export function AuthPage({
                       }}
                       className="cursor-pointer border-0 bg-transparent p-0 text-xs text-[var(--auth-signal)] hover:underline hover:underline-offset-4"
                     >
-                      Forgot password?
+                      {t("auth.signin.forgotPassword")}
                     </button>
                   </div>
                   <div className="relative flex items-center">
@@ -752,7 +718,7 @@ export function AuthPage({
                       id="wb-si-pw"
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
-                      placeholder="Enter your password"
+                      placeholder={t("auth.signin.passwordPlaceholder")}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required={context.customLoginEnabled}
@@ -761,7 +727,7 @@ export function AuthPage({
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.password.hide") : t("auth.password.show")}
                       className="absolute right-1.5 grid size-7 cursor-pointer place-items-center text-muted-foreground hover:text-foreground"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -774,7 +740,7 @@ export function AuthPage({
                   className="group mt-1 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-                  Sign in
+                  {t("auth.signin.submit")}
                   {!submitting && <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />}
                 </button>
               </form>
@@ -787,7 +753,7 @@ export function AuthPage({
               onClick={() => window.location.assign(oidcLoginHref)}
               className="group mt-3 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Continue with email
+              {t("auth.signin.continueWithEmail")}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </button>
           )}
@@ -796,9 +762,9 @@ export function AuthPage({
 
       {mode === "signup" && (
         <div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Create your account</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.signup.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            Start building visually and export clean React.
+            {t("auth.signup.subtitle")}
           </p>
 
           <button
@@ -807,14 +773,14 @@ export function AuthPage({
             className="mt-5 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2.5 border border-foreground/25 bg-card text-[13.5px] font-medium text-foreground transition-colors hover:border-foreground hover:bg-muted/40"
           >
             <GoogleIcon />
-            Sign up with Google
+            {t("auth.signup.google")}
           </button>
 
           {showDirectForms && (
             <>
               <div className="font-mono-label my-5 flex items-center gap-3 text-muted-foreground/70">
                 <span className="h-px flex-1 bg-border" />
-                or create with email
+                {t("auth.signup.orEmail")}
                 <span className="h-px flex-1 bg-border" />
               </div>
 
@@ -822,13 +788,13 @@ export function AuthPage({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5">
                     <label htmlFor="wb-su-first" className="block text-[12.5px] font-medium">
-                      First name
+                      {t("auth.signup.firstNameLabel")}
                     </label>
                     <input
                       id="wb-su-first"
                       type="text"
                       autoComplete="given-name"
-                      placeholder="Minh"
+                      placeholder={t("auth.signup.firstNamePlaceholder")}
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       required={context.customLoginEnabled}
@@ -837,13 +803,13 @@ export function AuthPage({
                   </div>
                   <div className="space-y-1.5">
                     <label htmlFor="wb-su-last" className="block text-[12.5px] font-medium">
-                      Last name
+                      {t("auth.signup.lastNameLabel")}
                     </label>
                     <input
                       id="wb-su-last"
                       type="text"
                       autoComplete="family-name"
-                      placeholder="Nguyen"
+                      placeholder={t("auth.signup.lastNamePlaceholder")}
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       required={context.customLoginEnabled}
@@ -853,13 +819,13 @@ export function AuthPage({
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="wb-su-email" className="block text-[12.5px] font-medium">
-                    Work email
+                    {t("auth.signup.emailLabel")}
                   </label>
                   <input
                     id="wb-su-email"
                     type="email"
                     autoComplete="email"
-                    placeholder="you@studio.com"
+                    placeholder={t("auth.signup.emailPlaceholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required={context.customLoginEnabled}
@@ -868,14 +834,14 @@ export function AuthPage({
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="wb-su-pw" className="block text-[12.5px] font-medium">
-                    Password
+                    {t("auth.signup.passwordLabel")}
                   </label>
                   <div className="relative flex items-center">
                     <input
                       id="wb-su-pw"
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
-                      placeholder="At least 8 characters"
+                      placeholder={t("auth.signup.passwordPlaceholder")}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required={context.customLoginEnabled}
@@ -884,7 +850,7 @@ export function AuthPage({
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.password.hide") : t("auth.password.show")}
                       className="absolute right-1.5 grid size-7 cursor-pointer place-items-center text-muted-foreground hover:text-foreground"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -898,7 +864,7 @@ export function AuthPage({
                   className="group mt-1 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-                  Create account
+                  {t("auth.signup.submit")}
                   {!submitting && <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />}
                 </button>
               </form>
@@ -911,7 +877,7 @@ export function AuthPage({
               onClick={() => window.location.assign(oidcLoginHref)}
               className="group mt-3 inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Continue with email
+              {t("auth.signup.continueWithEmail")}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </button>
           )}
@@ -923,22 +889,20 @@ export function AuthPage({
           <div className="mb-4 grid size-11 place-items-center border border-[var(--auth-signal)] bg-[var(--auth-primary-soft)] text-[var(--auth-signal)]">
             <Lock className="size-5" aria-hidden />
           </div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Reset your password</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.forgot.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            {resetSent
-              ? "Check your email for a reset link or enter the code manually."
-              : "Enter the email tied to your account and we'll send a reset link."}
+            {resetSent ? t("auth.forgot.subtitleSent") : t("auth.forgot.subtitle")}
           </p>
           <form onSubmit={handleForgotSubmit} className="mt-5 space-y-3.5">
             <div className="space-y-1.5">
               <label htmlFor="wb-fp-email" className="block text-[12.5px] font-medium">
-                Email
+                {t("auth.forgot.emailLabel")}
               </label>
               <input
                 id="wb-fp-email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@studio.com"
+                placeholder={t("auth.forgot.emailPlaceholder")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -951,7 +915,7 @@ export function AuthPage({
               className="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Send reset link
+              {t("auth.forgot.submit")}
             </button>
             <button
               type="button"
@@ -962,7 +926,7 @@ export function AuthPage({
               className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 border border-border text-[12.5px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" aria-hidden />
-              Back to sign in
+              {t("auth.forgot.back")}
             </button>
           </form>
         </div>
@@ -973,15 +937,15 @@ export function AuthPage({
           <div className="mb-4 grid size-11 place-items-center border border-[var(--auth-signal)] bg-[var(--auth-primary-soft)] text-[var(--auth-signal)]">
             <Lock className="size-5" aria-hidden />
           </div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Choose a new password</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.reset.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            Enter a strong password to finish resetting your account.
+            {t("auth.reset.subtitle")}
           </p>
           <form onSubmit={handleResetSubmit} className="mt-5 space-y-3.5">
             {!verifyCode && (
               <div className="space-y-1.5">
                 <label htmlFor="wb-reset-code" className="block text-[12.5px] font-medium">
-                  Reset code
+                  {t("auth.reset.codeLabel")}
                 </label>
                 <input
                   id="wb-reset-code"
@@ -995,7 +959,7 @@ export function AuthPage({
             )}
             <div className="space-y-1.5">
               <label htmlFor="wb-reset-pw" className="block text-[12.5px] font-medium">
-                New password
+                {t("auth.reset.passwordLabel")}
               </label>
               <input
                 id="wb-reset-pw"
@@ -1014,7 +978,7 @@ export function AuthPage({
               className="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Update password
+              {t("auth.reset.submit")}
             </button>
           </form>
         </div>
@@ -1025,19 +989,19 @@ export function AuthPage({
           <div className="mb-4 grid size-11 place-items-center border border-[var(--auth-signal)] bg-[var(--auth-primary-soft)] text-[var(--auth-signal)]">
             <Mail className="size-5" aria-hidden />
           </div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Check your inbox</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.verify.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            Enter the verification code sent to your email address.
+            {t("auth.verify.subtitle")}
           </p>
           <form onSubmit={handleVerifyEmail}>
-            <OtpInputs value={otp} onChange={setOtp} label="Email verification code" />
+            <OtpInputs value={otp} onChange={setOtp} label={t("auth.verify.otpAria")} />
             <button
               type="submit"
               disabled={submitting || otp.length < 4}
               className="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Verify email
+              {t("auth.verify.submit")}
             </button>
             <button
               type="button"
@@ -1045,7 +1009,7 @@ export function AuthPage({
               onClick={handleResendCode}
               className="mt-2.5 inline-flex h-9 w-full cursor-pointer items-center justify-center border border-border text-[12.5px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground disabled:opacity-50"
             >
-              Resend code
+              {t("auth.verify.resend")}
             </button>
             <button
               type="button"
@@ -1056,7 +1020,7 @@ export function AuthPage({
               className="mt-2 inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 border border-border text-[12.5px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" aria-hidden />
-              Back to sign in
+              {t("auth.verify.back")}
             </button>
           </form>
         </div>
@@ -1067,19 +1031,19 @@ export function AuthPage({
           <div className="mb-4 grid size-11 place-items-center border border-[var(--auth-signal)] bg-[var(--auth-primary-soft)] text-[var(--auth-signal)]">
             <ShieldCheck className="size-5" aria-hidden />
           </div>
-          <h1 className="font-display m-0 text-[26px] leading-tight">Two-factor check</h1>
+          <h1 className="font-display m-0 text-[26px] leading-tight">{t("auth.mfa.title")}</h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-            Enter the 6-digit code from your authenticator app to finish signing in.
+            {t("auth.mfa.subtitle")}
           </p>
           <form onSubmit={handleMfaSubmit}>
-            <OtpInputs value={otp} onChange={setOtp} label="Authenticator code" />
+            <OtpInputs value={otp} onChange={setOtp} label={t("auth.mfa.otpAria")} />
             <button
               type="submit"
               disabled={submitting || otp.length !== 6}
               className="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 bg-[var(--auth-signal)] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Continue to dashboard
+              {t("auth.mfa.submit")}
             </button>
             <button
               type="button"
@@ -1089,7 +1053,7 @@ export function AuthPage({
               }}
               className="mt-2.5 inline-flex h-9 w-full cursor-pointer items-center justify-center border border-border text-[12.5px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground"
             >
-              Use a different account
+              {t("auth.mfa.differentAccount")}
             </button>
           </form>
         </div>

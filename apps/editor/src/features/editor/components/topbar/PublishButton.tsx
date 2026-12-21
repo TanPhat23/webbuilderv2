@@ -30,6 +30,7 @@ import {
   useVerifyCustomDomain,
 } from "@/features/projects/hooks/useProjects";
 import { useEditorPermissions } from "@/features/editor/hooks/useEditorPermissions";
+import { useTranslation } from "@/features/i18n";
 
 interface PublishButtonProps {
   readonly projectId: string;
@@ -41,6 +42,7 @@ export default function PublishButton({
   projectId,
   liveSiteUrl,
 }: PublishButtonProps): ReactElement | null {
+  const { t } = useTranslation();
   const { data: project } = useCurrentProject();
   const { canPublishProject } = useEditorPermissions(projectId);
   const publish = usePublishProject();
@@ -101,7 +103,7 @@ export default function PublishButton({
   const copyText = (value: string, label: string): void => {
     if (typeof navigator === "undefined") return;
     void navigator.clipboard.writeText(value).then(() => {
-      toast.success(`${label} copied`);
+      toast.success(t("editor.publish.copied", { label }));
     });
   };
 
@@ -120,7 +122,7 @@ export default function PublishButton({
             ) : (
               <Globe data-icon="inline-start" />
             )}
-            Publish
+            {t("editor.publish.button")}
           </Button>
         ) : (
           <Button
@@ -142,7 +144,7 @@ export default function PublishButton({
                 />
               </span>
             )}
-            <span>Live</span>
+            <span>{t("editor.publish.live")}</span>
             <ChevronDown className="size-3.5 opacity-60" />
           </Button>
         )}
@@ -152,11 +154,11 @@ export default function PublishButton({
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
             <Badge variant={published ? "default" : "secondary"}>
-              {published ? "Live" : "Draft"}
+              {published ? t("editor.publish.live") : t("editor.publish.draft")}
             </Badge>
             {hasChanges && (
               <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400">
-                Unpublished changes
+                {t("editor.publish.unpublishedChanges")}
               </Badge>
             )}
           </div>
@@ -168,8 +170,8 @@ export default function PublishButton({
                 variant="ghost"
                 size="icon"
                 className="size-7"
-                aria-label="Copy live URL"
-                onClick={() => copyText(effectiveLiveUrl, "Live URL")}
+                aria-label={t("editor.publish.copyLiveUrl")}
+                onClick={() => copyText(effectiveLiveUrl, t("editor.publish.liveUrlLabel"))}
               >
                 <Copy className="size-3.5" />
               </Button>
@@ -179,7 +181,7 @@ export default function PublishButton({
                 size="icon"
                 className="size-7"
                 asChild
-                aria-label="Open live site"
+                aria-label={t("editor.publish.openLiveSite")}
               >
                 <a href={effectiveLiveUrl} target="_blank" rel="noreferrer">
                   <ExternalLink className="size-3.5" />
@@ -194,24 +196,24 @@ export default function PublishButton({
         <Tabs defaultValue="publish" className="w-full">
           <TabsList className="grid w-full grid-cols-3 rounded-none border-b bg-transparent px-2">
             <TabsTrigger value="publish" className="text-xs">
-              Publish
+              {t("editor.publish.tab.publish")}
             </TabsTrigger>
             <TabsTrigger value="domains" className="text-xs">
-              Domains
+              {t("editor.publish.tab.domains")}
             </TabsTrigger>
             <TabsTrigger value="history" className="text-xs">
-              History
+              {t("editor.publish.tab.history")}
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="publish" className="m-0 flex flex-col gap-3 p-4">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="publish-note" className="text-xs text-muted-foreground">
-                Version note (optional)
+                {t("editor.publish.versionNoteLabel")}
               </Label>
               <Input
                 id="publish-note"
-                placeholder="e.g. Updated hero and pricing"
+                placeholder={t("editor.publish.versionNotePlaceholder")}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={280}
@@ -232,7 +234,11 @@ export default function PublishButton({
                 ) : (
                   <Globe data-icon="inline-start" />
                 )}
-                {published ? (hasChanges ? "Publish changes" : "Republish snapshot") : "Publish site"}
+                {published
+                  ? hasChanges
+                    ? t("editor.publish.publishChanges")
+                    : t("editor.publish.republishSnapshot")
+                  : t("editor.publish.publishSite")}
               </Button>
 
               {published && (
@@ -245,7 +251,7 @@ export default function PublishButton({
                   onClick={() => publish.mutate({ projectId, publish: false })}
                 >
                   <GlobeLock data-icon="inline-start" />
-                  Unpublish
+                  {t("editor.publish.unpublish")}
                 </Button>
               )}
             </div>
@@ -255,10 +261,10 @@ export default function PublishButton({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="publish-subdomain" className="text-xs">
-                  Subdomain
+                  {t("editor.publish.subdomain")}
                 </Label>
                 {!isSubdomainValid && (
-                  <span className="text-[11px] text-destructive">Invalid subdomain</span>
+                  <span className="text-[11px] text-destructive">{t("editor.publish.invalidSubdomain")}</span>
                 )}
               </div>
               <div className="flex gap-2">
@@ -277,7 +283,7 @@ export default function PublishButton({
                   disabled={!subdomainChanged || !isSubdomainValid || updateProject.isPending}
                   onClick={handleSaveSubdomain}
                 >
-                  Save
+                  {t("editor.publish.save")}
                 </Button>
               </div>
             </div>
@@ -287,7 +293,7 @@ export default function PublishButton({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="publish-custom-domain" className="text-xs">
-                  Custom Domain
+                  {t("editor.publish.customDomain")}
                 </Label>
                 {project.customDomain && (
                   <Badge
@@ -297,10 +303,10 @@ export default function PublishButton({
                     {project.customDomainVerified ? (
                       <>
                         <CheckCircle2 className="size-3" />
-                        Verified
+                        {t("editor.publish.verified")}
                       </>
                     ) : (
-                      "Pending DNS"
+                      t("editor.publish.pendingDns")
                     )}
                   </Badge>
                 )}
@@ -322,18 +328,16 @@ export default function PublishButton({
                   disabled={!domainChanged || updateDomain.isPending}
                   onClick={handleSaveDomain}
                 >
-                  Save
+                  {t("editor.publish.save")}
                 </Button>
               </div>
 
               {project.customDomain && !project.customDomainVerified && project.customDomainToken && (
                 <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-2.5 text-[11px]">
                   <p className="text-muted-foreground">
-                    Add a <strong>TXT</strong> record for{" "}
-                    <code className="font-mono text-foreground">
-                      _webbuilder.{project.customDomain}
-                    </code>
-                    :
+                    {t("editor.publish.txtRecordPrompt", {
+                      host: `_webbuilder.${project.customDomain}`,
+                    })}
                   </p>
                   <div className="flex items-center justify-between gap-2 rounded bg-background px-2 py-1 font-mono text-[11px]">
                     <span className="truncate">{project.customDomainToken}</span>
@@ -342,7 +346,7 @@ export default function PublishButton({
                       variant="ghost"
                       size="icon"
                       className="size-6 shrink-0"
-                      onClick={() => copyText(project.customDomainToken!, "TXT value")}
+                      onClick={() => copyText(project.customDomainToken!, t("editor.publish.txtValueLabel"))}
                     >
                       <Copy className="size-3" />
                     </Button>
@@ -359,7 +363,7 @@ export default function PublishButton({
                     ) : (
                       <ShieldCheck data-icon="inline-start" />
                     )}
-                    Verify DNS
+                    {t("editor.publish.verifyDns")}
                   </Button>
                 </div>
               )}
@@ -370,12 +374,12 @@ export default function PublishButton({
             {snapshots.isLoading ? (
               <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
                 <Loader2 className="mr-2 size-3.5 animate-spin" />
-                Loading versions...
+                {t("editor.publish.loadingVersions")}
               </div>
             ) : !snapshots.data || snapshots.data.length === 0 ? (
               <div className="flex flex-col items-center gap-1 py-6 text-center text-xs text-muted-foreground">
                 <History className="size-4 opacity-60" />
-                <span>No published snapshots yet.</span>
+                <span>{t("editor.publish.noSnapshots")}</span>
               </div>
             ) : (
               snapshots.data.map((snap) => (
@@ -388,7 +392,7 @@ export default function PublishButton({
                       <span className="text-xs font-medium">v{snap.version}</span>
                       {snap.isActive && (
                         <Badge variant="default" className="h-4 px-1.5 text-[10px]">
-                          Active
+                          {t("editor.publish.active")}
                         </Badge>
                       )}
                     </div>
@@ -410,7 +414,7 @@ export default function PublishButton({
                       onClick={() => rollback.mutate({ projectId, snapshotId: snap.id })}
                     >
                       <RotateCcw data-icon="inline-start" className="size-3" />
-                      Rollback
+                      {t("editor.publish.rollback")}
                     </Button>
                   )}
                 </div>

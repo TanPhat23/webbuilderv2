@@ -36,6 +36,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 import type { Project } from "@/features/projects";
+import { LanguageSwitcher, useTranslation } from "@/features/i18n";
 
 type NavigationItem = {
   title: string;
@@ -56,17 +57,17 @@ type DashboardSidebarProps = React.ComponentProps<typeof Sidebar> & {
 
 const navigationItems: NavigationItem[] = [
   {
-    title: "Dashboard",
+    title: "dashboard.nav.dashboard",
     url: "/dashboard",
     icon: Home,
   },
   {
-    title: "Projects",
+    title: "dashboard.nav.projects",
     url: "/dashboard",
     icon: FolderOpen,
   },
   {
-    title: "Notifications",
+    title: "dashboard.nav.notifications",
     url: "/notifications",
     icon: Bell,
   },
@@ -74,17 +75,17 @@ const navigationItems: NavigationItem[] = [
 
 const quickActions: QuickActionItem[] = [
   {
-    title: "New Project",
+    title: "dashboard.quickActions.newProject",
     icon: Plus,
     action: "create-project",
   },
   {
-    title: "Settings",
+    title: "dashboard.quickActions.settings",
     url: "/settings",
     icon: Settings,
   },
   {
-    title: "Help & Support",
+    title: "dashboard.quickActions.help",
     url: "/help",
     icon: HelpCircle,
   },
@@ -119,13 +120,15 @@ function SidebarBrand({
 function SidebarUserMenu() {
   const { user } = useUser();
   const { signOut } = useAuth();
+  const { t } = useTranslation();
 
   if (!user) {
     return null;
   }
 
   const fullName =
-    [user.firstName, user.lastName].filter(Boolean).join(" ") || "User";
+    [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+    t("dashboard.userMenu.defaultName");
 
   const initials = `${(user.firstName || "U").charAt(0)}${(user.lastName || "").charAt(0)}`;
 
@@ -165,13 +168,13 @@ function SidebarUserMenu() {
             <DropdownMenuItem asChild>
               <Link to="/profile">
                 <User className="mr-2 h-4 w-4" />
-                <span>Profile</span>
+                <span>{t("dashboard.userMenu.profile")}</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link to="/profile">
                 <Settings className="mr-2 h-4 w-4" />
-                <span>Settings</span>
+                <span>{t("dashboard.userMenu.settings")}</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -181,7 +184,7 @@ function SidebarUserMenu() {
               }}
             >
               <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
+              <span>{t("dashboard.userMenu.logout")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -191,6 +194,7 @@ function SidebarUserMenu() {
 }
 
 function RecentProjectsSection({ projects }: { projects: Project[] }) {
+  const { t } = useTranslation();
   const recentProjects = React.useMemo(() => {
     return [...projects]
       .sort((a, b) => {
@@ -207,16 +211,19 @@ function RecentProjectsSection({ projects }: { projects: Project[] }) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Recent Projects</SidebarGroupLabel>
+      <SidebarGroupLabel>{t("dashboard.nav.recentProjects")}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
           {recentProjects.map((project) => (
             <SidebarMenuItem key={project.id}>
-              <SidebarMenuButton asChild tooltip={project.name ?? "Project"}>
+              <SidebarMenuButton
+                asChild
+                tooltip={project.name ?? t("dashboard.project.fallback")}
+              >
                 <Link to="/dashboard">
                   <FolderOpen />
                   <span className="truncate">
-                    {project.name ?? "Untitled project"}
+                    {project.name ?? t("dashboard.project.untitled")}
                   </span>
                 </Link>
               </SidebarMenuButton>
@@ -234,6 +241,7 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState(false);
   const { user, isLoaded } = useUser();
+  const { t } = useTranslation();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -244,13 +252,13 @@ export function DashboardSidebar({
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarBrand
-          title="ProjectHub"
+          title={t("dashboard.brand.title")}
           subtitle={
             !isLoaded
-              ? "Loading..."
+              ? t("dashboard.brand.loading")
               : isAuthenticated
-                ? "Dashboard"
-                : "Not signed in"
+                ? t("dashboard.brand.subtitle")
+                : t("dashboard.brand.notSignedIn")
           }
         />
       </SidebarHeader>
@@ -259,7 +267,7 @@ export function DashboardSidebar({
         <>
           <SidebarContent>
             <SidebarGroup>
-              <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+              <SidebarGroupLabel>{t("dashboard.nav.label")}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {navigationItems.map((item) => (
@@ -270,7 +278,7 @@ export function DashboardSidebar({
                       >
                         <Link to={item.url}>
                           <item.icon />
-                          <span>{item.title}</span>
+                          <span>{t(item.title)}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -280,7 +288,9 @@ export function DashboardSidebar({
             </SidebarGroup>
 
             <SidebarGroup>
-              <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
+              <SidebarGroupLabel>
+                {t("dashboard.quickActions.label")}
+              </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {quickActions.map((item) =>
@@ -294,7 +304,7 @@ export function DashboardSidebar({
                             onClick={() => setIsCreateDialogOpen(true)}
                           >
                             <item.icon />
-                            <span>{item.title}</span>
+                            <span>{t(item.title)}</span>
                           </SidebarMenuButton>
                         </CreateProjectDialog>
                       </SidebarMenuItem>
@@ -303,7 +313,7 @@ export function DashboardSidebar({
                         <SidebarMenuButton asChild>
                           <Link to={item.url!}>
                             <item.icon />
-                            <span>{item.title}</span>
+                            <span>{t(item.title)}</span>
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
@@ -317,6 +327,9 @@ export function DashboardSidebar({
           </SidebarContent>
 
           <SidebarFooter>
+            <div className="px-2 pb-1 group-data-[collapsible=icon]:hidden">
+              <LanguageSwitcher className="w-full justify-between" />
+            </div>
             <SidebarUserMenu />
           </SidebarFooter>
         </>
