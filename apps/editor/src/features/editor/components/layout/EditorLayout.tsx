@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { PanelRightOpen } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { useEditorContext } from "@/features/editor/context/EditorContext";
+import { useTranslation } from "@/features/i18n";
 import { useCanvasViewportStore } from "@/features/editor/store/canvas-viewport-store";
 import { useCommentUiStore } from "@/features/editor/store/element-comment-store";
 import { useEditorChromeStore } from "@/features/editor/store/editor-chrome-store";
@@ -28,6 +29,7 @@ export default function EditorLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const { editingMode, mode, projectId, setMode, setEditingMode } = useEditorContext();
   const activePanel = useEditorChromeStore((s) => s.activePanel);
   const panelOpen = useEditorChromeStore((s) => s.panelOpen);
@@ -40,7 +42,6 @@ export default function EditorLayout({
   const commentsOpen = useCommentUiStore((s) => s.sidebarOpen);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const didInitialFitRef = useRef(false);
 
   const isCodeMode = editingMode === "code";
 
@@ -82,8 +83,9 @@ export default function EditorLayout({
   const showInspector = showRail && mode !== "wireframe";
   const isInspectorVisible = isCodeMode ? codeInspectorOpen : inspectorOpen;
 
-  // Keep live floating overlay insets updated for explicit Fit/preset actions
-  // without ever re-zooming or reflowing the iframe when panels toggle.
+  // Keep live floating overlay insets updated and re-fit the frame inside the
+  // unobstructed stage whenever the user is in fit zoom mode so panels (Insert,
+  // Code, Inspector, Comments) never clip the left or right edge of the canvas.
   useEffect(() => {
     const leftPanelWidth = showPanel ? (railItem(activePanel).width ?? 240) + OVERLAY_EDGE_GAP_PX : 0;
     const codeWidth = isCodeMode ? codeOverlayWidth + OVERLAY_EDGE_GAP_PX : 0;
@@ -97,8 +99,7 @@ export default function EditorLayout({
     const viewportStore = useCanvasViewportStore.getState();
     viewportStore.setOverlayInsets({ left, right });
 
-    if (hydrated && !didInitialFitRef.current && viewportStore.zoomMode === "fit") {
-      didInitialFitRef.current = true;
+    if (hydrated && viewportStore.zoomMode === "fit") {
       viewportStore.resetZoomToFit();
     }
   }, [
@@ -134,7 +135,7 @@ export default function EditorLayout({
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="Show inspector"
+                aria-label={t("editor.layout.showInspector")}
                 onClick={toggleInspector}
                 className="absolute right-3 top-3 z-30 h-7 w-7 bg-card/95 shadow-md backdrop-blur-sm"
               >

@@ -11,6 +11,7 @@ import {
 import { SelectionStore } from "@/features/editor/store/selection-store";
 import { showSuccessToast } from "@/utils/errors/errorToast";
 import type { EditorElement } from "@webbuilder/site-runtime/types/global.type";
+import { useTranslation } from "@/features/i18n";
 import { InlineItemEditor } from "./InlineItemEditor";
 
 interface DynamicTextConfigurationProps {
@@ -41,6 +42,7 @@ function readVisibleCanvasText(elementId: string): string | undefined {
 export function DynamicTextConfiguration({
   element,
 }: DynamicTextConfigurationProps): React.ReactElement | null {
+  const { t } = useTranslation();
   const updateElement = useUpdateElement();
   const elements = useElementStore((s) => s.elements);
   const { editor, setMode, setEditingMode } = useEditorContext();
@@ -51,7 +53,10 @@ export function DynamicTextConfiguration({
   }
 
   const disabled = Boolean(editor.isReadOnly || editor.isLocked);
-  const sourceLabel = binding.sourceLabel ?? "data";
+  const sourceLabel =
+    binding.sourceLabel === "Dynamic binding"
+      ? t("editor.dynamic.bindingLabel")
+      : (binding.sourceLabel ?? t("editor.dynamic.defaultSource"));
 
   const selectRepeatAncestor = (): void => {
     if (!binding.repeatAncestorId) return;
@@ -71,9 +76,9 @@ export function DynamicTextConfiguration({
               <Layers className="h-3 w-3" />
             </div>
             <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-medium text-foreground">Shared card element</p>
+              <p className="text-xs font-medium text-foreground">{t("editor.dynamic.sharedTitle")}</p>
               <p className="text-[11px] leading-snug text-muted-foreground">
-                This element is part of a repeating {sourceLabel.toLowerCase()} template. Style or text edits apply to every card.
+                {t("editor.dynamic.sharedDesc", { source: sourceLabel.toLowerCase() })}
               </p>
             </div>
           </div>
@@ -86,7 +91,7 @@ export function DynamicTextConfiguration({
               className="h-7 w-full justify-start gap-1.5 text-[11px]"
             >
               <Database className="h-3 w-3" />
-              Select list data source
+              {t("editor.dynamic.selectSource")}
             </Button>
           )}
         </div>
@@ -102,17 +107,17 @@ export function DynamicTextConfiguration({
       content: nextContent,
       settings: nextSettings,
     } as Parameters<typeof updateElement>[1]);
-    showSuccessToast("Replaced with fixed text — double-click on the canvas to edit");
+    showSuccessToast(t("editor.dynamic.replacedToast"));
   };
 
   const primaryDataLabel =
     binding.sourceKind === "appData"
-      ? "Open Data table"
+      ? t("editor.dynamic.openAppData")
       : binding.sourceKind === "cms"
-        ? "Open CMS collection"
+        ? t("editor.dynamic.openCmsCollection")
         : binding.sourceKind === "api"
-          ? "Edit API source"
-          : "Open CMS / Data";
+          ? t("editor.dynamic.editApiSource")
+          : t("editor.dynamic.openCmsData");
 
   const handlePrimaryDataAction = (): void => {
     if (binding.sourceKind === "api") {
@@ -132,26 +137,26 @@ export function DynamicTextConfiguration({
         </div>
         <div className="min-w-0 space-y-1">
           <p className="text-xs font-medium text-foreground">
-            Dynamic text · {sourceLabel}
+            {t("editor.dynamic.title", { source: sourceLabel })}
           </p>
           <p className="text-[11px] leading-snug text-muted-foreground">
             {binding.isInsideRepeat
-              ? "Each card fills this text automatically from its source data. Edit the item values in CMS/Data, or replace it with fixed text for all cards."
-              : "This text updates automatically from your site's data or code."}
+              ? t("editor.dynamic.repeatDesc")
+              : t("editor.dynamic.singleDesc")}
           </p>
         </div>
       </div>
 
       {binding.friendlyText && (
         <div className="rounded border border-border bg-background px-2 py-1 text-[11px] text-foreground truncate">
-          <span className="text-muted-foreground">Field: </span>
+          <span className="text-muted-foreground">{t("editor.dynamic.field")}</span>
           <span className="font-medium">{binding.friendlyText}</span>
         </div>
       )}
 
       <div className="space-y-1.5">
         <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-          Where to edit
+          {t("editor.dynamic.whereToEdit")}
         </p>
         <div className="flex flex-col gap-1.5">
           <Button
@@ -176,7 +181,7 @@ export function DynamicTextConfiguration({
             className="h-7 justify-start gap-1.5 text-[11px]"
           >
             <Type className="h-3 w-3" />
-            Replace with fixed text
+            {t("editor.dynamic.replaceFixed")}
           </Button>
           <div className="grid grid-cols-2 gap-1.5">
             {binding.repeatAncestorId && binding.sourceKind !== "api" ? (
@@ -188,7 +193,7 @@ export function DynamicTextConfiguration({
                 className="h-7 justify-start gap-1.5 text-[11px]"
               >
                 <Layers className="h-3 w-3" />
-                Select list
+                {t("editor.dynamic.selectList")}
               </Button>
             ) : (
               <Button
@@ -199,7 +204,7 @@ export function DynamicTextConfiguration({
                 className="h-7 justify-start gap-1.5 text-[11px]"
               >
                 <Database className="h-3 w-3" />
-                Open CMS
+                {t("editor.dynamic.openCms")}
               </Button>
             )}
             <Button
@@ -210,7 +215,7 @@ export function DynamicTextConfiguration({
               className="h-7 justify-start gap-1.5 text-[11px]"
             >
               <Code2 className="h-3 w-3" />
-              Edit code
+              {t("editor.dynamic.editCode")}
             </Button>
           </div>
         </div>

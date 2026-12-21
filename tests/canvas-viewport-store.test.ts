@@ -36,6 +36,7 @@ const { useEditor } = await import("../apps/editor/src/features/editor/hooks/use
 const { useElementStore } = await import("../apps/editor/src/features/editor/store/element-store");
 const { useSelectionStore } = await import("../apps/editor/src/features/editor/store/selection-store");
 const { editorValue, withEditor } = await import("./support/sidebar-fixtures");
+const { I18nProvider } = await import("../apps/editor/src/features/i18n");
 const { default: ViewportControls } = await import(
   "../apps/editor/src/features/editor/components/editor/header/ViewportControls"
 );
@@ -151,15 +152,19 @@ test("ViewportControls and Inspector synchronize breakpoints, presets, and zoom 
 
   const legacyCalls: string[] = [];
   const r = await render(
-    withEditor(
-      editorValue(),
-      h(
-        "div",
-        null,
-        h(ViewportControls, { setCurrentView: (v) => legacyCalls.push(v) }),
-        h(Inspector),
+    h(
+      I18nProvider,
+      null,
+      withEditor(
+        editorValue(),
+        h(
+          "div",
+          null,
+          h(ViewportControls, { setCurrentView: (v) => legacyCalls.push(v) }),
+          h(Inspector),
+        ),
+        EditorContext,
       ),
-      EditorContext,
     ),
   );
   await flush(10);
